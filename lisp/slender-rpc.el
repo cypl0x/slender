@@ -98,6 +98,10 @@ Signal an error when the server fails or time runs out."
          (deadline (+ (float-time) (or timeout 10))))
     (while (and (not done) (< (float-time) deadline)
                 (process-live-p (slender-conn-process conn)))
+      ;; Keys win.  Emacs must never sit in here while the user wants something else.
+      (when (input-pending-p)
+        (slender-rpc-cancel conn id)
+        (user-error "%s: cancelled by input" method))
       (accept-process-output (slender-conn-process conn) 0.01))
     (cond (err (error "%s: %s" method (plist-get err :message)))
           (done value)

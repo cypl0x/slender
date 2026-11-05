@@ -224,10 +224,18 @@
      (slender-rpc-request-sync slender--conn "textDocument/prepareRename"
                                (slender-doc-position-params) 5)
      (list (read-string "Rename to: " (thing-at-point 'symbol t)))))
-  (slender--apply-workspace-edit
-   (slender-rpc-request-sync slender--conn "textDocument/rename"
-                             (append (slender-doc-position-params) (list :newName name))
-                             30)))
+  ;; A rename reads the references of the whole project: never wait for it.
+  (let ((buffer (current-buffer)))
+    (message "Renaming…")
+    (slender-rpc-request
+     slender--conn "textDocument/rename"
+     (append (slender-doc-position-params) (list :newName name))
+     (lambda (edit)
+       (when (buffer-live-p buffer)
+         (with-current-buffer buffer
+           (slender--apply-workspace-edit edit)
+           (message "Renamed to %s" name))))
+     (lambda (e) (message "Rename failed: %s" (plist-get e :message))))))
 
 (defun slender--line-diagnostics (beg end)
   "Return raw diagnostics overlapping BEG..END."

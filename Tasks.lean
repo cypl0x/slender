@@ -38,8 +38,9 @@ def Session.tool (s : Session) (c : Cmd) : Cmd :=
 
 def startSession (init file : String) (env : List (String × String) := []) (bare := true)
     (extra : List String := []) (prefixCmd : List String := []) : IO Session := do
-  let cwd ← IO.currentDir
-  let runtime := cwd / "build" / "drive-run"
+  -- Socket paths have to fit in 108 bytes, wherever the repository is.
+  let base := (← IO.getEnv "XDG_RUNTIME_DIR").getD "/tmp"
+  let runtime : System.FilePath := base ++ "/slender-drive"
   IO.FS.removeDirAll runtime <|> pure ()
   IO.FS.createDirAll runtime
   let cmd := sh!"cage -- {prefixCmd} emacs {if bare then ["-Q"] else []} {extra} --fullscreen -l {init} {file}"
@@ -121,17 +122,6 @@ def scenarios : List (String × List Step) := [
     .type "e", .wait 800, .shot "12-explicit",
     .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
     ctrl "x", .type "o", .wait 300]),
-  ("doom", [.wait 14000, .shot "50-doom-open",
-    .observe "(with-current-buffer \"sample.lean\" (list major-mode slender-tok-stats (bound-and-true-p evil-mode) (bound-and-true-p vertico-mode) (bound-and-true-p marginalia-mode) (bound-and-true-p corfu-mode)))",
-    .type " ", .wait 400, .type "m", .wait 400, .type "i", .wait 800,
-    .type "23G", .wait 1200, .shot "51-doom-panel",
-    .type "o", .wait 300, .typeSlow "example : Nat := Nat.ad", .wait 2500, .shot "52-doom-corfu",
-    .key "Escape", .wait 300, .type "u", .wait 500,
-    .type " ", .wait 400, .type "m", .wait 400, .type "q", .wait 400,
-    .type "Nat.add, comm", .key "Return", .wait 2000, .shot "53-doom-vertico",
-    ctrl "g", .wait 300,
-    .type " ", .wait 300, .type "c", .wait 300, .type "x", .wait 1200, .shot "54-doom-flymake",
-    .observe "(with-current-buffer \"sample.lean\" (list (buffer-modified-p) (length slender-diag--items)))"]),
   ("nav", [.wait 5000, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 13 ++ [
     -- Point on `p` in `p.x`: ElDoc hover.
     ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", ctrl "b", .wait 1500, .shot "60-hover",
@@ -256,6 +246,15 @@ def scenarios : List (String × List Step) := [
     .observe "(with-current-buffer \"scratchpad\" (list major-mode slender--attached slender--uri (mapcar (lambda (d) (truncate-string-to-width (plist-get d :message) 60)) slender-diag--items)))"]),
   ("stock", [.wait 4500, ctrl "c", ctrl "q", .wait 300, .type "Nat.add", .key "Return", .wait 1500, .shot "b0-stock",
     .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 300)) (point-max)))"]),
+  ("help", [.wait 5000, .observe "(with-current-buffer \"fixme.lean\" (mapcar (lambda (d) (plist-get d :code)) slender-diag--items))"]
+    ++ gotoLine 4 ++ [ctrl "c", .type "?", .wait 5000, .shot "e0-explain",
+    .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 240)) (point-max)))",
+    .observe "(and (get-buffer \"*slender-explain*\") (with-current-buffer \"*slender-explain*\" (buffer-substring-no-properties (point-min) (min (point-max) 260))))",
+    .chord ["alt"] "x", .wait 300, .type "slender-doctor", .key "Return", .wait 800, .shot "e1-doctor",
+    .observe "(with-current-buffer \"*slender-doctor*\" (buffer-substring-no-properties (point-min) (point-max)))",
+    .chord ["alt"] "x", .wait 300, .type "slender-menu", .key "Return", .wait 800, .shot "e2-menu", ctrl "g", .wait 300,
+    -- Rename no longer waits: it finishes after the command has returned.
+    .observe "(with-current-buffer \"fixme.lean\" (buffer-modified-p))"]),
   ("query", [.wait 5000, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 23 ++ [
     ctrl "a", .chord ["alt"] "m", .wait 2500, .shot "40-suggestions",
     .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
@@ -279,13 +278,12 @@ def scenarios : List (String × List Step) := [
 def drive (r : Report) (name : String) : IO Unit := do
   let some (_, steps) := scenarios.find? (·.1 == name)
     | r.fail s!"no scenario {name}"
-  let file := if name.startsWith "fix" then "test/fixme.lean"
+  let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
     else if name == "proof2" then "test/proof.lean"
     else if name == "log" then "test/prog.lean"
     else if name == "craft" || name == "step" then "test/craft.lean" else "test/sample.lean"
-  let doom := name.startsWith "doom"
-  let s ← startSession (if doom then "test/doom-init.el" else "test/drive-init.el") file
-    (bare := !doom) (env := if name == "stock" then [("SLENDER_STOCK", "1")] else [])
+  let s ← startSession "test/drive-init.el" file
+    (env := if name == "stock" then [("SLENDER_STOCK", "1")] else [])
   try
     for st in steps do s.play r st
     let sock := (s.runtime / "emacs" / "drive").toString

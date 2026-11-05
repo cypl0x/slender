@@ -12,6 +12,8 @@ observes a running program without pausing it.
 import Lean.Server.Rpc.RequestHandling
 import Lean.Server.Requests
 import Slender.Server.Verify
+import Lean.Elab.ErrorExplanation
+import Lean.ToExpr
 
 namespace Slender.Server.Eval
 open Lean Server RequestM
@@ -78,7 +80,36 @@ def handleText (_ : TextParams) : RequestM (RequestTask TextResult) := do
   let doc ← readDoc
   return .pure { text := doc.meta.text.source, version := doc.meta.version }
 
+structure ExplainParams where
+  position : Lsp.Position
+  code : String
+  deriving FromJson, ToJson, RpcEncodable
+
+structure ExplainResult where
+  summary : String
+  doc : String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+/-- Summaries of Lean's named errors, read while this file compiles. -/
+elab "errorExplanationTable%" : term => do
+  let entries := (errorExplanationExt.getState (← getEnv)).toList.map fun (name, e) =>
+    (name.toString, e.metadata.summary)
+  return toExpr entries
+
+/--
+Baked in, because a worker sees explanations only when its file happens to import them, and it
+cannot load them itself. Lean ships summaries; the long text is in the online manual.
+-/
+def explanationTable : List (String × String) := errorExplanationTable%
+
+/-- What Lean says about a named error. -/
+def handleExplain (p : ExplainParams) : RequestM (RequestTask ExplainResult) :=
+  return .pure {
+    summary := (explanationTable.lookup p.code).getD "Lean has no explanation for this error."
+    doc := "" }
+
 builtin_initialize
+  registerBuiltinRpcProcedure `Slender.explain ExplainParams ExplainResult handleExplain
   registerBuiltinRpcProcedure `Slender.documentText TextParams TextResult handleText
   registerBuiltinRpcProcedure `Slender.eval Params Result handle
 

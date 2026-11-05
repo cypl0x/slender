@@ -141,6 +141,8 @@
                       (lambda (r) (setq value r done t))
                       (lambda (e) (setq failure (plist-get e :message) done t)))
     (while (and (not done) (< (float-time) deadline))
+      (when (input-pending-p)
+        (user-error "%s: cancelled by input" method))
       (accept-process-output nil 0.01))
     (when failure (user-error "%s" failure))
     (unless done (user-error "%s timed out" method))
@@ -299,10 +301,26 @@ Replaces a `sorry' at point.  Recursive types get `induction'."
 (defun slender-minimize ()
   "Remove tactics this proof does not need, keeping it verified."
   (interactive)
-  (let* ((r (slender--call "Slender.minimize" (list :position (slender-doc-position)) 60))
-         (removed (plist-get r :removed)))
-    (if (= 0 (length removed))
-        (message "Nothing to remove")
+  (slender-require-server)
+  (slender-doc-flush)
+  (let ((buffer (current-buffer)) (version slender--version) (pos (slender-doc-position)))
+    (message "Minimizing…")
+    (slender-rpc-call
+     "Slender.minimize" (list :position pos) pos
+     (lambda (r)
+       (when (buffer-live-p buffer)
+         (with-current-buffer buffer
+           (slender--minimize-apply r version))))
+     (lambda (e) (message "Minimize failed: %s" (plist-get e :message))))))
+
+(defun slender--minimize-apply (r version)
+  "Install the minimized proof R, computed for VERSION of this buffer."
+  (let ((removed (plist-get r :removed)))
+    (cond
+     ((= 0 (length removed)) (message "Nothing to remove"))
+     ;; It runs for seconds; text typed since then must not be overwritten.
+     ((/= version slender--version) (message "The buffer changed: minimize again"))
+     (t
       (save-excursion
         (goto-char (point-min))
         (forward-line (plist-get r :start))
@@ -310,7 +328,7 @@ Replaces a `sorry' at point.  Recursive types get `induction'."
           (forward-line (- (plist-get r :stop) (plist-get r :start)))
           (delete-region beg (pos-eol))
           (insert (plist-get r :newText))))
-      (message "Removed %d line(s) the proof did not need" (length removed)))))
+      (message "Removed %d line(s) the proof did not need" (length removed))))))
 
 ;;; Fix everything
 
@@ -382,13 +400,22 @@ Replaces a `sorry' at point.  Recursive types get `induction'."
   "Show which axioms each declaration of this file depends on.
 A theorem marked ✗ rests on `sorry', maybe through another declaration."
   (interactive)
-  (let* ((source (current-buffer))
-         (items (save-excursion
-                  (goto-char (point-max))
-                  (skip-chars-backward " \t\n")
-                  (slender--call "Slender.audit" (list :position (slender-doc-position)) 60)))
-         (rows (cl-map 'list (lambda (it) (slender-audit--row it source)) items))
-         (bad (cl-count-if (lambda (it) (plist-get it :sorry_)) items)))
+  (slender-require-server)
+  (slender-doc-flush)
+  (let ((source (current-buffer))
+        (pos (save-excursion
+               (goto-char (point-max))
+               (skip-chars-backward " \t\n")
+               (slender-doc-position))))
+    (message "Auditing…")
+    (slender-rpc-call "Slender.audit" (list :position pos) pos
+                      (lambda (items) (slender-audit--show items source))
+                      (lambda (e) (message "Audit failed: %s" (plist-get e :message))))))
+
+(defun slender-audit--show (items source)
+  "Show the audit ITEMS of buffer SOURCE."
+  (let ((rows (cl-map 'list (lambda (it) (slender-audit--row it source)) items))
+        (bad (cl-count-if (lambda (it) (plist-get it :sorry_)) items)))
     (with-current-buffer (get-buffer-create "*slender-audit*")
       (slender-audit-mode)
       (setq slender-audit--source source

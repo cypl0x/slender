@@ -117,6 +117,9 @@
         :n "]g" #'slender-step-forward
         :n "[g" #'slender-step-backward
         :localleader
+        :desc "Menu"              "m" #'slender-menu
+        :desc "Explain error"     "?" #'slender-explain
+        :desc "Doctor"            "d" #'slender-doctor
         :desc "Goal panel"        "i" #'slender-panel-toggle
         :desc "Code action"       "a" #'slender-code-action
         :desc "Next step"         "n" #'slender-next-step

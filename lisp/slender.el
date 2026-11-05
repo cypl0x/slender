@@ -360,6 +360,11 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 (require 'slender-proof)
 (require 'slender-live)
 (require 'slender-craft)
+(autoload 'slender-menu "slender-help" nil t)
+(autoload 'slender-doctor "slender-help" nil t)
+(autoload 'slender-explain "slender-help" nil t)
+(define-key slender-mode-map (kbd "C-c RET") #'slender-menu)
+(define-key slender-mode-map (kbd "C-c ?") #'slender-explain)
 ;; Org is heavy, so it comes in only with Org.
 (with-eval-after-load 'ob (require 'ob-slender))
 (define-key slender-mode-map (kbd "C-c C-n") #'slender-step-forward)
