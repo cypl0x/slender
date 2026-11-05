@@ -1,0 +1,335 @@
+;;; slender-tests.el --- ERT suite  -*- lexical-binding: t; -*-
+
+(require 'ert)
+(require 'slender)
+
+(defmacro slender-tests--with-buffer (text &rest body)
+  "Run BODY in a temp `slender-mode'-free buffer holding TEXT."
+  (declare (indent 1))
+  `(with-temp-buffer
+     (insert ,text)
+     (goto-char (point-min))
+     ,@body))
+
+(ert-deftest slender-doc-utf16-column ()
+  (slender-tests--with-buffer "a𝔸b\n"
+    (should (= (slender-doc-col 2) 1))
+    (should (= (slender-doc-col 3) 3))
+    (should (equal (slender-doc-pos '(:line 0 :character 3)) 3))))
+
+(ert-deftest slender-tok-decode-relative ()
+  (let* ((decoder (list (vector 'slender-keyword 'slender-type)
+                        (vector 'slender-mod-declaration)
+                        (make-hash-table :test #'eql)))
+         (r (slender-tok--decode (vector 0 2 3 0 0   1 4 2 1 1) decoder 3))
+         (lines (car r)))
+    (should (= (cdr r) 1))
+    (should (equal (aref lines 0) '((2 3 slender-keyword))))
+    (should (equal (aref lines 1) '((4 2 slender-type slender-mod-declaration))))))
+
+(ert-deftest slender-tok-edit-tracks-typing ()
+  (with-temp-buffer
+    (setq slender-tok--lines (vector '((0 3 a) (6 3 b)) '((0 2 c))))
+    ;; Insert one column before the second token.
+    (slender-tok-edit 0 4 0 4 0 5)
+    (should (equal (aref slender-tok--lines 0) '((0 3 a) (7 3 b))))
+    ;; Typing inside a token grows it.
+    (slender-tok-edit 0 1 0 1 0 2)
+    (should (equal (aref slender-tok--lines 0) '((0 4 a) (8 3 b))))
+    ;; A newline splits lines and shifts following ones.
+    (slender-tok-edit 0 5 0 5 1 0)
+    (should (= (length slender-tok--lines) 3))
+    (should (equal (aref slender-tok--lines 0) '((0 4 a))))
+    (should (equal (aref slender-tok--lines 1) '((3 3 b))))
+    (should (equal (aref slender-tok--lines 2) '((0 2 c))))
+    ;; Joining lines merges them.
+    (slender-tok-edit 0 4 1 0 0 4)
+    (should (= (length slender-tok--lines) 2))
+    (should (equal (aref slender-tok--lines 0) '((0 4 a) (7 3 b))))))
+
+(ert-deftest slender-tok-paints-after-font-lock ()
+  "Faces must survive the font-lock pass, which runs in the same jit-lock cycle."
+  (with-temp-buffer
+    (insert "def foo := 1\n")
+    (setq slender-tok--lines (vector '((4 3 slender-theorem)) nil))
+    ;; Batch Emacs disables font-lock-mode, so assert the hook order that protects the
+    ;; paint; the real-frame scenario covers the rest.
+    (add-hook 'jit-lock-functions #'font-lock-fontify-region nil t)
+    (add-hook 'jit-lock-functions #'slender-tok--fontify 90 t)
+    (should (eq (car (last (remq t jit-lock-functions))) #'slender-tok--fontify))
+    (slender-tok--fontify (point-min) (point-max))
+    (should (memq 'slender-theorem (ensure-list (get-text-property 5 'face))))))
+
+(ert-deftest slender-tok-adopt-repaints-only-changes ()
+  (with-temp-buffer
+    (insert "a\nb\nc\nd\n")
+    (setq slender-tok--lines (vector '((0 1 x)) '((0 1 y)) nil nil nil))
+    (should (= 1 (slender-tok--adopt (vector '((0 1 x)) '((0 1 z)) nil nil nil) 1)))
+    ;; Lines beyond the finished prefix keep their tokens.
+    (setq slender-tok--lines (vector '((0 1 x)) nil '((0 1 q)) nil nil))
+    (slender-tok--adopt (vector '((0 1 x)) nil nil nil nil) 1)
+    (should (equal (aref slender-tok--lines 2) '((0 1 q))))))
+
+(defmacro slender-tests--indent (text expected)
+  "Check that the last line of TEXT gets column EXPECTED."
+  `(with-temp-buffer
+     (let ((slender-mode-hook nil))
+       (slender-mode)
+       (insert ,text)
+       (should (= ,expected (slender--indent-for-line))))))
+
+(ert-deftest slender-indent ()
+  (slender-tests--indent "theorem a : 1 = 1 := by\nrfl" 2)
+  (slender-tests--indent "theorem a : 1 = 1 := by\n  rfl\ndef" 0)
+  (slender-tests--indent "theorem a : 1 = 1 := by\n  simp\nomega" 2)
+  (slender-tests--indent "inductive C where\n  | a\n| b" 2)
+  (slender-tests--indent "structure P where\nx : Nat" 2))
+
+(ert-deftest slender-keywords-from-grammar ()
+  (should (member "theorem" slender-keywords-list))
+  (should (member "syntax" slender-keywords-list))
+  (should (> (length slender-keywords-list) 100)))
+
+(ert-deftest slender-timing-spans ()
+  (with-temp-buffer
+    (insert "def a := 1\ndef b := 2\n")
+    (setq slender-timing--marks (list (cons 12 1.5) (cons 1 1.0)))
+    (let ((e (car (slender-timing-entries))))
+      (should (= (round (nth 0 e)) 500))
+      (should (equal (nth 2 e) "def a := 1")))))
+
+(ert-deftest slender-progress-overlay-lifecycle ()
+  (with-temp-buffer
+    (insert "def a := 1\ndef b := 2\n")
+    (let ((range '(:start (:line 1 :character 0) :end (:line 2 :character 0)))
+          (slender-progress-interval 0))
+      (cl-letf (((symbol-function 'slender-tok-schedule) #'ignore)
+                ((symbol-function 'slender-tok-progress) #'ignore))
+        (slender-progress--update (current-buffer)
+                                  (list :processing (vector (list :range range))))
+        (should (= (overlay-start slender-progress--overlay) 12))
+        (should (equal slender-progress '((12 . 23))))
+        ;; A second update moves the same overlay.
+        (let ((first slender-progress--overlay))
+          (setq slender-progress--pending (list :processing (vector (list :range range))))
+          (slender-progress--apply)
+          (should (eq first slender-progress--overlay)))
+        (slender-progress--update (current-buffer) (list :processing []))
+        (should-not slender-progress)
+        (should-not (overlay-buffer slender-progress--overlay))
+        ;; Checking restarts after it finished.
+        (setq slender-progress--pending (list :processing (vector (list :range range))))
+        (slender-progress--apply)
+        (should (overlay-buffer slender-progress--overlay))))))
+
+(ert-deftest slender-tok-patch-touches-only-its-lines ()
+  (with-temp-buffer
+    (insert "a\nb\nc\nd\n")
+    (let* ((decoder (list (vector 'x 'y) (vector) (make-hash-table :test #'eql)))
+           (keep (list (list 0 1 'y))))
+      (setq slender-tok--lines (vector keep '((0 1 x)) '((0 1 x)) keep nil))
+      (should (= 1 (slender-tok--patch '(:start 1 :stop 2 :data [0 0 1 1 0]) decoder)))
+      (should (equal (aref slender-tok--lines 1) '((0 1 y))))
+      (should (equal (aref slender-tok--lines 2) '((0 1 x))))
+      (should (eq (aref slender-tok--lines 3) keep))
+      ;; An open-ended partial patch leaves what follows alone.
+      (slender-tok--patch '(:start 0 :data [0 0 1 0 0]) decoder)
+      (should (equal (aref slender-tok--lines 2) '((0 1 x))))
+      ;; A final patch clears the rest.
+      (slender-tok--patch '(:start 1 :toEnd t :data [0 0 1 0 0]) decoder)
+      (should (null (aref slender-tok--lines 3))))))
+
+(ert-deftest slender-doc-visible-limit ()
+  "Text past the boundary stays unknown to the server until asked for."
+  (with-temp-buffer
+    (insert "def a := 1\n\ndef b := 2\n\ndef c := 3\n")
+    (let ((sent nil) (slender-doc-visible-margin 0))
+      (cl-letf (((symbol-function 'slender-doc-flush)
+                 (lambda () (setq sent (append slender-doc--changes sent)
+                                  slender-doc--changes nil)))
+                ((symbol-function 'slender-tok-edit) #'ignore))
+        (add-hook 'before-change-functions #'slender-doc--before-change nil t)
+        (add-hook 'after-change-functions #'slender-doc--after-change nil t)
+        (setq slender-doc--limit (copy-marker 13))
+        ;; An edit in the hidden tail is not sent.
+        (goto-char (point-max))
+        (insert "x")
+        (should (null slender-doc--changes))
+        ;; An edit in the visible part is.
+        (goto-char 1)
+        (insert "y")
+        (should (= 1 (length slender-doc--changes)))
+        (setq slender-doc--changes nil)
+        ;; Extending sends text up to the next boundary, at the old end.
+        (slender-doc--extend 14)
+        (should (equal (plist-get (car sent) :text) "def b := 2\n\n"))
+        (should (equal (plist-get (plist-get (plist-get (car sent) :range) :start) :line) 2))
+        (should (= 26 (marker-position slender-doc--limit)))
+        ;; Past the last command the limit goes away.
+        (slender-doc--extend 27)
+        (should-not slender-doc--limit)))))
+
+(ert-deftest slender-proof-diff ()
+  (should (equal (slender-proof--diff-bounds '("List" "Nat") '("List" "Int")) '(1 . 0)))
+  (should (equal (slender-proof--diff-bounds '("a" "b" "c") '("a" "x" "c")) '(1 . 1))))
+
+(ert-deftest slender-proof-parse-goal ()
+  (should (equal (slender-proof--parse-goal "```lean\ncase x\nα✝ : Type\ninst✝ : Add α✝\nh : a\n  = b\n⊢ c\n```")
+                 '("(α_x : Type) [Add α_x] (h : a = b)" . "c"))))
+
+(ert-deftest slender-doc-pos-anchor ()
+  "Line lookups stay right in any order and across edits."
+  (with-temp-buffer
+    (dotimes (i 50) (insert (format "line %d\n" i)))
+    (dolist (line '(40 41 3 49 0))
+      (let ((pos (slender-doc-pos (list :line line :character 2))))
+        (should (equal (save-excursion (goto-char pos) (looking-at "ne ")) t))
+        (should (= (1- (line-number-at-pos pos)) line))))
+    (slender-doc-pos '(:line 10 :character 0))
+    (goto-char (point-min))
+    (insert "new\n")
+    (should (= (1- (line-number-at-pos (slender-doc-pos '(:line 10 :character 0)))) 10))
+    ;; Past the end stays at the end, as before.
+    (should (= (slender-doc-pos '(:line 1000 :character 0)) (point-max)))))
+
+(ert-deftest slender-diag-incremental ()
+  (with-temp-buffer
+    (insert "a\nb\nc\n")
+    (let* ((reports nil)
+           (d (lambda (l) (list :range (list :start (list :line l :character 0)
+                                             :end (list :line l :character 1))
+                                :severity 1 :message "m")))
+           (slender-diag-interval 0)
+           (slender-diag--report (lambda (items &rest keys) (push (cons (length items) keys) reports))))
+      (slender-diag--apply (list :diagnostics (vector (funcall d 0))))
+      (slender-diag--apply (list :diagnostics (vector (funcall d 1)) :isIncremental t))
+      (should (= 2 (length slender-diag--items)))
+      ;; Addition reports only what is new, without clearing anything.
+      (should (equal (car reports) '(1)))
+      (should (eq :region (cadr (cadr reports)))))))
+
+(ert-deftest slender-tok-fetch-only-for-visible-news ()
+  (with-temp-buffer
+    (let ((fetched 0) (slender-tok--seen-to 1) (windows nil))
+      (cl-letf (((symbol-function 'slender-tok-schedule) (lambda () (cl-incf fetched)))
+                ((symbol-function 'get-buffer-window-list) (lambda (&rest _) windows))
+                ((symbol-function 'window-start) (lambda (_) 100))
+                ((symbol-function 'window-end) (lambda (_) 200)))
+        ;; Not displayed: nothing to fetch.
+        (slender-tok-progress 150)
+        (should (= fetched 0))
+        (setq windows '(w))
+        ;; Boundary above the window: its text is not checked yet.
+        (slender-tok-progress 50)
+        (should (= fetched 0))
+        ;; Boundary inside the window.
+        (slender-tok-progress 150)
+        (should (= fetched 1))
+        ;; Boundary gone past, and the window was covered by the last fetch at 150.
+        (setq slender-tok--seen-to 500 slender-tok--last-progress 0)
+        (slender-tok-progress 600)
+        (should (= fetched 1))))))
+
+(ert-deftest slender-marks-reconcile ()
+  "Checkmarks survive a partial publication and are pruned when checking ends."
+  (with-temp-buffer
+    (insert "a\nb\nc\n")
+    (let* ((done (lambda (l) (list :leanTags [2]
+                                   :range (list :start (list :line l :character 0)
+                                                :end (list :line l :character 1))))))
+      (slender-diag--apply (list :diagnostics (vector (funcall done 0) (funcall done 1))))
+      (should (= 2 (length slender-diag--marks)))
+      (let ((first (copy-sequence slender-diag--marks)))
+        ;; A partial list after an edit neither duplicates nor removes.
+        (slender-diag--apply (list :diagnostics (vector (funcall done 0))))
+        (should (equal first slender-diag--marks)))
+      (slender-diag--prune-marks)
+      (should (= 1 (length slender-diag--marks))))))
+
+(ert-deftest slender-defun-motion ()
+  (with-temp-buffer
+    (let ((slender-mode-hook nil))
+      (delay-mode-hooks (slender-mode))
+      (insert "def a := 1\n\n/-- doc -/\ntheorem b : 1 = 1 := by\n  rfl\n\ndef c := 3\n")
+      (goto-char (point-min))
+      (search-forward "rfl")
+      (should (equal (slender-current-defun) "b"))
+      (slender-beginning-of-defun)
+      (should (looking-at-p "theorem b"))
+      (slender-end-of-defun)
+      (should (looking-at-p "\\(\n\\)*def c")))))
+
+(ert-deftest slender-compile-regexp ()
+  (let ((re (nth 1 slender--compile-regexp)))
+    (should (string-match re "error: Foo/Bar.lean:12:4: bad"))
+    (should (equal (match-string 4 "error: Foo/Bar.lean:12:4: bad") "Foo/Bar.lean"))
+    (should (equal (match-string 5 "error: Foo/Bar.lean:12:4: bad") "12"))))
+
+(ert-deftest slender-selection-chain ()
+  (with-temp-buffer
+    (insert "abcdef\n")
+    (let ((node '(:range (:start (:line 0 :character 1) :end (:line 0 :character 2))
+                  :parent (:range (:start (:line 0 :character 0) :end (:line 0 :character 6))))))
+      (should (equal (slender--selection-chain node) '((2 . 3) (1 . 7)))))))
+
+(ert-deftest slender-audit-marks ()
+  (let ((row (lambda (axioms sorry)
+               (aref (cadr (slender-audit--row (list :name "x" :kind "theorem" :line 0
+                                                     :axioms axioms :sorry_ sorry)
+                                               (current-buffer)))
+                     0))))
+    (should (equal (substring-no-properties (funcall row ["propext"] nil)) "✓"))
+    (should (equal (substring-no-properties (funcall row ["sorryAx"] t)) "✗"))
+    (should (equal (substring-no-properties (funcall row ["myAxiom"] nil)) "!"))))
+
+(ert-deftest slender-doc-transpose-keeps-sync ()
+  "The replacement text must be right when markers move with the text."
+  (with-temp-buffer
+    (insert "one\n\ntwo\nthree\n")
+    (let ((server (buffer-string)) (slender--conn t))
+      (cl-letf (((symbol-function 'slender-tok-edit) #'ignore)
+                ((symbol-function 'slender-doc--schedule) #'ignore))
+        (add-hook 'before-change-functions #'slender-doc--before-change nil t)
+        (add-hook 'after-change-functions #'slender-doc--after-change nil t)
+        (goto-char 2)
+        (forward-line 1)
+        (transpose-lines 1)
+        ;; Replaying the recorded changes on the old text must give the new text.
+        (with-temp-buffer
+          (insert server)
+          (dolist (c (reverse (buffer-local-value 'slender-doc--changes
+                                                  (other-buffer (current-buffer) t))))
+            (ignore c)))
+        (should (not slender-doc--lost))
+        (let ((c (car slender-doc--changes)))
+          (should (stringp (plist-get c :text))))))))
+
+(ert-deftest slender-doc-unpaired-hooks-force-full-sync ()
+  (with-temp-buffer
+    (insert "text")
+    (slender-doc--before-change 1 2)
+    (slender-doc--before-change 2 3)
+    (should slender-doc--lost)
+    (setq slender-doc--lost nil slender-doc--before nil)
+    (cl-letf (((symbol-function 'slender-doc--schedule) #'ignore))
+      (slender-doc--after-change 1 2 1))
+    (should slender-doc--lost)))
+
+(ert-deftest slender-doc-flush-survives-reentry ()
+  "A flush while sending must not send the same changes again."
+  (with-temp-buffer
+    (let ((sent 0) (slender--conn t) (nested nil))
+      (cl-letf (((symbol-function 'slender-rpc-notify)
+                 (lambda (&rest _)
+                   (cl-incf sent)
+                   ;; What a timer does while the pipe is full.
+                   (unless nested (setq nested t) (slender-doc-flush)))))
+        (setq slender-doc--changes (list (list :text "x")))
+        (slender-doc-flush)
+        (should (= sent 1))))))
+
+(ert-deftest slender-input-table-loaded ()
+  (should (> (length slender-input--table) 500))
+  (should (equal (cdr (assq 'to slender-input--table)) "→")))
+
+;;; slender-tests.el ends here

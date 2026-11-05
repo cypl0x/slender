@@ -1,0 +1,5 @@
+# name: inductive
+# key: ind
+# --
+inductive ${1:Name} where
+  | ${2:ctor}$0

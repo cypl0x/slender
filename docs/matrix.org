@@ -1,0 +1,108 @@
+#+title: slender-mode: feature matrix against the systems named in the goal
+#+date: [2026-11-05 Do]
+
+Status legend. *V*: exercised in a real frame with real key events, screenshot inspected.
+*T*: unit tested or exercised headless only. *-*: not implemented. Competitor columns
+come from reading their source (=.refs=) or their manuals, see =docs/research.org=.
+
+* Lean integrations
+
+| Feature                                | slender | lean4-mode | nael     | Eglot only  |
+|----------------------------------------+---------+------------+----------+-------------|
+| Semantic types actually distinguished  | 14+ V   | 4          | 4        | 4           |
+| Semantic modifiers                     | 6 V     | 0          | 0        | 0           |
+| Tokens complete without further edits  | V       | no         | no       | no          |
+| Client-side token tracking while typing| V       | no         | no       | no          |
+| Live checked/unchecked boundary in text| V       | fringe     | no       | no          |
+| Goals via RPC, interactive subterms    | V       | plain text | ElDoc    | no          |
+| Term goal                              | V       | V          | ElDoc    | no          |
+| Pinned panels, several at once         | V       | no         | no       | no          |
+| Goal diff colours                      | V       | no         | no       | no          |
+| Hover (ElDoc)                          | V       | lsp-mode   | Eglot    | Eglot       |
+| Go to definition, references           | V       | lsp-mode   | Eglot    | Eglot       |
+| Completion through capf                | V       | lsp-mode   | Eglot    | Eglot       |
+| Code actions                           | V       | lsp-mode   | Eglot    | Eglot       |
+| Verified fixes, zero bad suggestions   | V       | no         | no       | no          |
+| Verified suggestions in panel          | V       | no         | no       | no          |
+| Local theorem search                   | V       | no         | no       | no          |
+| Timing per command, sorted, jump       | V       | no         | no       | no          |
+| Rename, call hierarchy, folding        | V       | lsp-mode   | partial  | Eglot       |
+| Inlay hints                            | V       | lsp-mode   | no       | Eglot       |
+| Unicode input                          | V       | V          | abbrev   | no          |
+| Indentation                            | T       | V          | V        | no          |
+| Saving rechecks open dependents        | V       | manual     | no       | no          |
+| Lazy trace expansion                   | V       | no         | no       | no          |
+| User widgets (JS)                      | fallback text only, V | no | no | no          |
+
+Only vscode-lean4 has user widgets, by running JavaScript. Emacs cannot, short of xwidgets.
+
+* Isabelle/PIDE (jEdit manual, Oct 2026)
+
+| PIDE feature                        | slender                                      |
+|-------------------------------------+----------------------------------------------|
+| Continuous checking                 | V, from Lean's own worker                    |
+| Parallel, incremental               | V, =Elab.async=, =Language.Lean.process=      |
+| Checking state in the text          | V, dimming, =slender-progress=                |
+| State panel, several, frozen        | V                                            |
+| Output panel                        | V, in the goal panel                         |
+| Query panel                         | V, =slender-query=                            |
+| Timing panel                        | V, sampled at the progress boundary, so       |
+|                                     | parallel theorem bodies are not attributed   |
+| Auto tools over states with sendback| V, at every proof state, 0.5 s after point rests |
+| Sledgehammer                        | V, partly: =grind=, =exact?=, =simp_all= raced, no external provers |
+| Tooltips, hyperlinks                | V                                            |
+| Formal scopes (highlight uses)      | V                                            |
+| Semantic completion                 | V                                            |
+| Spell check of prose only           | T, by syntax, not by prover markup           |
+| Symbols                             | V, input method                              |
+| Unsaved edits through imports       | V, shadow oleans behind =lake setup-file=, 1 s after a pause |
+| Visibility-driven checking          | V, opt-in =slender-check-visible=             |
+| Prover-language debugger            | partly V: eval at any point, logpoints in =IO= code, proof tree; no stopping or stepping |
+| Document preview                    | V, =slender-preview=, docstrings only, no Verso rendering |
+| Semantic selection                  | V, =textDocument/selectionRange= added to the server |
+
+* Agda, Idris, Rocq, Dafny, Metamath, Elisp
+
+| Unique strength                     | Source              | slender                         |
+|-------------------------------------+---------------------+---------------------------------|
+| Live "checking here" colouring      | agda2-mode          | V, equivalent                   |
+| Abort a running command             | agda2-mode          | V, every edit cancels; no key   |
+| Holes: give, refine, case split     | agda2, idris-mode   | V, case split with verified alternatives, next-step search with goal preview |
+| Rewrite a term in place             | idris-mode          | V, =e= in the panel             |
+| Lemma from goal                     | company-coq         | V, =slender-extract-lemma=      |
+| Unification failure diff            | company-coq         | T, word diff, single-line types only |
+| Prooftree                           | Proof General       | V, text tree with goal counts   |
+| Proof finished alerts               | company-coq         | V, fringe checkmarks            |
+| Per-line verification gutter        | Dafny               | V, fringe marks per proof       |
+| Counterexamples                     | Dafny               | V, arithmetic goals via =omega= |
+| Binding-aware fontification         | Elisp (Emacs 31)    | V, stronger: from the elaborator |
+| Unification-derived steps           | Yamma, mmj2         | -                               |
+| Whole-document goals, per-sentence  | rocq-lsp            | -                               |
+| memory in hover                     |                     |                                 |
+
+* Beyond the systems above
+
+Features with no counterpart found in the surveyed tools. That survey is not exhaustive.
+
+| Feature                                    | Status |
+|--------------------------------------------+--------|
+| Fixes elaborated before they are offered   | V      |
+| Next step search, each with its result goal| V      |
+| Proof minimizer, each removal verified     | V      |
+| Trust audit per declaration                | V      |
+| Goal lens beside each tactic               | V      |
+| Logpoints on a private copy                | V      |
+| Unsaved text through imports for Lean      | V      |
+| MCP server exposing verified tools to agents | T, over stdio, no live agent session |
+
+Org Babel: V for evaluation; =C-c '= uses the same path as scratch buffers.
+
+* What was not achieved
+
+- "Excels every programming language integration in Emacs" and "excels everything in theory
+  and imaginary" have no test. The measurable part is the table above and =docs/bench.org=.
+- Dash lines in this file are real gaps.
+- Mathlib itself was not used; the large-file row uses a
+  5427-line core file. Files with far heavier imports are unmeasured.
+- Bench figures are one machine, two files, headless software rendering.
+- Typing during recheck on the large file is behind Eglot, see =docs/bench.org=.

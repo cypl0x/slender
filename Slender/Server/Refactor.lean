@@ -1,0 +1,165 @@
+/-
+Proof editing that cannot make things worse: every result is elaborated before it is returned.
+
+`Slender.caseSplit` is Agda's case split from the type at the goal. `Slender.minimize` removes
+tactics a proof does not need.
+-/
+import Lean.Server.Rpc.RequestHandling
+import Lean.Server.Requests
+import Lean.Meta.Basic
+import Lean.Elab.InfoTree
+import Slender.Server.Verify
+import Slender.Server.Tree
+
+namespace Slender.Server.Refactor
+open Lean Server RequestM Elab
+
+private def snapsAround (doc : FileWorker.EditableDocument) (pos : String.Pos.Raw) :
+    Option (Snapshots.Snapshot × Snapshots.Snapshot) :=
+  let (snaps, _) := (doc.cmdSnaps.waitUntil (·.endPos >= pos)).get
+  let list := snaps.toArray
+  match list.back? with
+  | none => none
+  | some containing =>
+    some (if h : list.size ≥ 2 then list[list.size - 2] else containing, containing)
+
+private def splice (src : String) (s e : String.Pos.Raw) (t : String) : String :=
+  String.Pos.Raw.extract src 0 s ++ t ++ String.Pos.Raw.extract src e ⟨src.utf8ByteSize⟩
+
+private def shift (stop : String.Pos.Raw) (removed : Nat) (added : Nat) : String.Pos.Raw :=
+  ⟨stop.byteIdx + added - removed⟩
+
+/-! ## Case split -/
+
+structure CaseParams where
+  position : Lsp.Position
+  name : String
+  range : Lsp.Range
+  deriving FromJson, ToJson, RpcEncodable
+
+structure CaseResult where
+  ok : Bool
+  newText : String
+  message : String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+/-- Field names of a constructor, usable as binders. -/
+private def fieldNames (ctor : ConstructorVal) : Array String := Id.run do
+  let mut ty := ctor.type
+  for _ in [:ctor.numParams] do
+    if let .forallE _ _ b _ := ty then ty := b
+  let mut out := #[]
+  for i in [:ctor.numFields] do
+    if let .forallE n _ b _ := ty then
+      let base := n.eraseMacroScopes.toString
+      let base := if base.isEmpty || base == "[anonymous]" || base.startsWith "a✝" then s!"a{i}" else base
+      out := out.push (if out.contains base then s!"{base}{i}" else base)
+      ty := b
+  return out
+
+/-- The alternatives for splitting on `name`, from the goal at `pos`. -/
+private def alternatives (tree : InfoTree) (text : FileMap) (pos : String.Pos.Raw) (name : String) :
+    IO (Except String (Array String × Bool)) := do
+  let some gi := (tree.goalsAt? text pos).head? | return .error "no goal here"
+  let goals := if gi.useAfter then gi.tacticInfo.goalsAfter else gi.tacticInfo.goalsBefore
+  let mctx := if gi.useAfter then gi.tacticInfo.mctxAfter else gi.tacticInfo.mctxBefore
+  let some g := goals.head? | return .error "no goal here"
+  gi.ctxInfo.runMetaM {} <| Meta.withMCtx mctx <| g.withContext do
+    let some decl := (← getLCtx).findFromUserName? name.toName
+      | return .error s!"no variable {name} in this goal"
+    let ty ← Meta.whnf (← instantiateMVars decl.type)
+    let .const ind _ := ty.getAppFn | return .error s!"{name} has no inductive type"
+    let some (.inductInfo info) := (← getEnv).find? ind
+      | return .error s!"{name} has no inductive type"
+    let alts ← info.ctors.toArray.mapM fun c => do
+      let some (.ctorInfo cv) := (← getEnv).find? c | return ""
+      let short := (c.replacePrefix ind .anonymous).toString
+      let fields := fieldNames cv
+      return " ".intercalate (short :: fields.toList)
+    return .ok (alts, info.isRec)
+
+def handleCaseSplit (p : CaseParams) : RequestM (RequestTask CaseResult) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  withWaitFindSnapAtPos p.position fun snap => do
+    let pos := text.lspPosToUtf8Pos p.position
+    let some (before, containing) := snapsAround doc pos
+      | return { ok := false, newText := "", message := "not ready" }
+    match ← alternatives snap.infoTree text pos p.name with
+    | .error e => return { ok := false, newText := "", message := e }
+    | .ok (alts, recursive) =>
+      let pad := String.ofList (List.replicate p.range.start.character ' ')
+      let head := s!"{if recursive then "induction" else "cases"} {p.name} with"
+      let body := alts.toList.map fun a => s!"{pad}| {a} => sorry"
+      let newText := "\n".intercalate (head :: body)
+      let s := text.lspPosToUtf8Pos p.range.start
+      let e := text.lspPosToUtf8Pos p.range.end
+      let src := splice text.source s e newText
+      let stop := shift containing.endPos (e.byteIdx - s.byteIdx) newText.utf8ByteSize
+      let v ← Verify.check before src doc.meta.mod.toString stop
+      if v.errors == 0 then return { ok := true, newText, message := "" }
+      else return { ok := false, newText := "", message := "\n".intercalate v.errorTexts.toList }
+
+/-! ## Minimize -/
+
+structure MinParams where
+  position : Lsp.Position
+  deriving FromJson, ToJson, RpcEncodable
+
+structure MinResult where
+  removed : Array Nat
+  newText : String
+  start : Nat
+  stop : Nat
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+/-- Lines holding exactly one tactic, last first, so earlier positions stay valid. -/
+private def removable (steps : Array Tree.Step) (text : FileMap) : Array (Nat × Nat) := Id.run do
+  let mut out := #[]
+  for s in steps do
+    if s.text == "by" || s.text.startsWith "by " then continue
+    let lineStart := text.lspPosToUtf8Pos ⟨s.line, 0⟩
+    let tacStart := text.lspPosToUtf8Pos ⟨s.line, s.character⟩
+    let lead := String.Pos.Raw.extract text.source lineStart tacStart
+    if lead.all Char.isWhitespace then
+      out := out.push (s.line, s.endLine)
+  return (out.qsort (·.1 > ·.1)).toList.eraseDups.toArray
+
+def handleMinimize (p : MinParams) : RequestM (RequestTask MinResult) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  withWaitFindSnapAtPos p.position fun snap => do
+    let pos := text.lspPosToUtf8Pos p.position
+    let some (before, containing) := snapsAround doc pos
+      | return { removed := #[], newText := "", start := 0, stop := 0 }
+    let steps := Tree.walk text 0 snap.infoTree #[]
+    let file := doc.meta.mod.toString
+    let mut src := text.source
+    let mut stop := containing.endPos
+    let mut removed := #[]
+    let base ← Verify.check before src file stop
+    if base.clean then
+      for (l, e) in (removable steps text).extract 0 40 do
+        RequestM.checkCancelled
+        let s := text.lspPosToUtf8Pos ⟨l, 0⟩
+        let t := text.lspPosToUtf8Pos ⟨e + 1, 0⟩
+        -- Candidates run last to first, so `s` and `t` are valid in the edited text.
+        let cand := splice src s t ""
+        let stop' := shift stop (t.byteIdx - s.byteIdx) 0
+        let v ← Verify.check before cand file stop'
+        if v.clean then
+          src := cand
+          stop := stop'
+          removed := removed.push l
+    let cmdStart := containing.stx.getPos?.getD before.endPos
+    let cmdStop := containing.stx.getTailPos?.getD containing.endPos
+    let delta := text.source.utf8ByteSize - src.utf8ByteSize
+    let newText := String.Pos.Raw.extract src cmdStart ⟨cmdStop.byteIdx - delta⟩
+    return { removed, newText, start := (text.utf8PosToLspPos cmdStart).line,
+             stop := (text.utf8PosToLspPos cmdStop).line }
+
+builtin_initialize
+  registerBuiltinRpcProcedure `Slender.caseSplit CaseParams CaseResult handleCaseSplit
+  registerBuiltinRpcProcedure `Slender.minimize MinParams MinResult handleMinimize
+
+end Slender.Server.Refactor

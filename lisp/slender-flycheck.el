@@ -1,0 +1,69 @@
+;;; slender-flycheck.el --- Flycheck front end for slender  -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; Diagnostics are pushed by the server, whereas Flycheck pulls.  The checker therefore
+;; answers from what has already arrived, and each publication asks Flycheck to look.
+;; Everything built on Flycheck, like sideline and popups, then works unchanged.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'flycheck nil t)
+(require 'slender-doc)
+
+(declare-function flycheck-error-new-at "flycheck")
+(declare-function flycheck-define-generic-checker "flycheck")
+(declare-function flycheck-buffer "flycheck")
+(declare-function flycheck-mode "flycheck")
+(declare-function flycheck-select-checker "flycheck")
+(defvar flycheck-checkers)
+(defvar flycheck-check-syntax-automatically)
+
+(defvar slender-diag--items)
+(defvar slender-diag-update-hook)
+(declare-function slender-diag--tagged "slender-diag")
+
+(defun slender-flycheck--error (d checker)
+  "Return the Flycheck error of raw diagnostic D for CHECKER."
+  (let* ((range (plist-get d :range))
+         (start (plist-get range :start))
+         (end (plist-get range :end)))
+    (flycheck-error-new-at
+     (1+ (plist-get start :line)) (1+ (plist-get start :character))
+     (pcase (plist-get d :severity) (1 'error) (2 'warning) (_ 'info))
+     (plist-get d :message)
+     :checker checker
+     :buffer (current-buffer)
+     :end-line (1+ (plist-get end :line))
+     :end-column (1+ (plist-get end :character)))))
+
+(defun slender-flycheck--start (checker callback)
+  "Report stored diagnostics for CHECKER through CALLBACK."
+  (funcall callback 'finished
+           (cl-loop for d in slender-diag--items
+                    unless (or (plist-get d :isSilent) (slender-diag--tagged d 2))
+                    collect (slender-flycheck--error d checker))))
+
+(with-eval-after-load 'flycheck
+  (flycheck-define-generic-checker 'slender
+    "Lean diagnostics as they come from the language server."
+    :start #'slender-flycheck--start
+    :modes '(slender-mode)
+    :predicate (lambda () (bound-and-true-p slender--attached)))
+  (add-to-list 'flycheck-checkers 'slender))
+
+(defun slender-flycheck--refresh ()
+  "Let Flycheck show what the server just published."
+  (when (bound-and-true-p flycheck-mode)
+    (flycheck-buffer)))
+
+(defun slender-flycheck-enable ()
+  "Show diagnostics of this buffer through Flycheck."
+  (setq-local flycheck-check-syntax-automatically nil)
+  (flycheck-mode 1)
+  (flycheck-select-checker 'slender)
+  (add-hook 'slender-diag-update-hook #'slender-flycheck--refresh nil t))
+
+(provide 'slender-flycheck)
+;;; slender-flycheck.el ends here

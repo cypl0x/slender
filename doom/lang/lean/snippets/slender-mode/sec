@@ -1,0 +1,8 @@
+# name: section
+# key: sec
+# --
+section ${1:Name}
+
+$0
+
+end $1

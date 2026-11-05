@@ -1,0 +1,242 @@
+/-
+Fixes that were proven to work before anyone sees them.
+
+Candidates come from the diagnostics at the cursor. Each one is applied to a copy of the
+text and elaborated with `Verify.check`. Only candidates leaving the command free of errors
+and of `sorry` become code actions.
+-/
+import Lean.Server.CodeActions.Basic
+import Slender.Server.Verify
+
+namespace Slender.Server.Fix
+open Lean Lsp Server RequestM
+
+/-- Tactics tried in place of `sorry` or after unsolved goals. Cheap ones first. -/
+def tactics : Array String :=
+  #["rfl", "trivial", "simp", "omega", "decide", "simp_all", "grind", "exact?"]
+
+structure Candidate where
+  title : String
+  start : String.Pos.Raw
+  stop : String.Pos.Raw
+  newText : String
+
+private def splice (src : String) (c : Candidate) : String :=
+  (String.Pos.Raw.extract src 0 c.start) ++ c.newText ++
+    (String.Pos.Raw.extract src c.stop ⟨src.utf8ByteSize⟩)
+
+/-- Levenshtein distance, cut off above `limit`. -/
+def distance (a b : String) (limit : Nat) : Nat := Id.run do
+  let xs := a.toList.toArray
+  let ys := b.toList.toArray
+  if (xs.size - ys.size) + (ys.size - xs.size) > limit then return limit + 1
+  let mut row := (List.range (ys.size + 1)).toArray
+  for i in [:xs.size] do
+    let mut next := #[i + 1]
+    for j in [:ys.size] do
+      let cost := if xs[i]! == ys[j]! then 0 else 1
+      next := next.push (min (min (row[j + 1]! + 1) (next[j]! + 1)) (row[j]! + cost))
+    row := next
+  return row[ys.size]!
+
+/-- Constants whose last name component is close to `name`, closest first. -/
+def similarConstants (env : Environment) (name : String) (max := 6) : Array String := Id.run do
+  let last := (name.splitOn ".").getLast!
+  let limit := if last.length ≤ 3 then 1 else 2
+  let mut hits : Array (Nat × String) := #[]
+  for (n, _) in env.constants.map₁.toList do
+    if n.isInternal then continue
+    if let .str _ s := n then
+      let d := distance last s limit
+      -- Distance 0 is the right name in a namespace the file has not opened.
+      if d ≤ limit && n.toString != name then hits := hits.push (d, n.toString)
+  for (n, _) in env.constants.map₂.toList do
+    if let .str _ s := n then
+      let d := distance last s limit
+      if d ≤ limit && n.toString != name then hits := hits.push (d, n.toString)
+  let sorted := hits.qsort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2.length < b.2.length)
+  return (sorted.extract 0 max).map (·.2)
+
+private def unknownIdent? (msg : String) : Option String :=
+  match msg.splitOn "`" with
+  | _ :: name :: _ =>
+    if msg.startsWith "Unknown identifier" || msg.startsWith "unknown identifier"
+        || msg.startsWith "Unknown constant" then some name else none
+  | _ => none
+
+/-- The `sorry` token touching `pos` in `src`, as a range. -/
+private def sorryAt? (src : String) (pos : String.Pos.Raw) : Option (String.Pos.Raw × String.Pos.Raw) := Id.run do
+  let word := "sorry"
+  for back in [:6] do
+    let s : String.Pos.Raw := ⟨pos.byteIdx - back⟩
+    let e : String.Pos.Raw := ⟨s.byteIdx + word.utf8ByteSize⟩
+    if String.Pos.Raw.extract src s e == word then return some (s, e)
+    if s.byteIdx == 0 then break
+  return none
+
+private def candidatesFor (env : Environment) (text : FileMap) (p : CodeActionParams) :
+    IO (Array Candidate) := do
+  let src := text.source
+  let mut out : Array Candidate := #[]
+  let pos := text.lspPosToUtf8Pos p.range.start
+  if let some (s, e) := sorryAt? src pos then
+    for t in tactics do
+      out := out.push { title := t, start := s, stop := e, newText := t }
+  for d in p.context.diagnostics do
+    let s := text.lspPosToUtf8Pos d.range.start
+    let e := text.lspPosToUtf8Pos d.range.end
+    if let some name := unknownIdent? d.message then
+      for c in similarConstants env name do
+        out := out.push { title := c, start := s, stop := e, newText := c }
+    if d.message.startsWith "unsolved goals" then
+      let line := d.range.end.line
+      let eol := text.lspPosToUtf8Pos ⟨line, 100000⟩
+      let indent := d.range.start.character + 2
+      let pad := String.ofList (List.replicate indent ' ')
+      for t in tactics do
+        out := out.push { title := s!"finish with {t}", start := eol, stop := eol,
+                          newText := s!"\n{pad}{t}" }
+  return out
+
+/-- The `exact?` family answers with a suggestion, which is what should land in the text. -/
+private def concrete (c : Candidate) (v : Verify.Verdict) : Candidate :=
+  match v.infos.findSome? fun i => (i.splitOn "Try this:")[1]? with
+  | some s =>
+    let s := s.trimAscii.toString
+    let s := (s.dropPrefix "[apply]").trimAscii.toString
+    { c with title := s, newText := c.newText.replace "exact?" s }
+  | none => c
+
+/-- Keeps the candidates that verify. They are checked in parallel. -/
+def verified (before : Snapshots.Snapshot) (fileName src : String) (stop : String.Pos.Raw)
+    (cs : Array Candidate) : IO (Array Candidate) := do
+  let tasks ← cs.mapM fun c => do
+    IO.asTask do
+      let delta : Int := c.newText.utf8ByteSize - (c.stop.byteIdx - c.start.byteIdx : Nat)
+      let stop' : String.Pos.Raw := ⟨(stop.byteIdx + delta).toNat⟩
+      let v ← Verify.check before (splice src c) fileName stop'
+      return if v.clean then some (concrete c v) else none
+  let mut out := #[]
+  for t in tasks do
+    if let .ok (some c) := (← IO.wait t) then out := out.push c
+  return out
+
+/--
+Requested kind for the auto tools: finish the proof from the current line, whatever follows.
+Answers also carry `omega`'s counterexample when the goal looks false.
+-/
+def finishKind : String := "source.slender.finish"
+
+/-- Replacements of everything from the first word on `line` to `stop`. -/
+private def finishCandidates (text : FileMap) (line : Nat) (stop : String.Pos.Raw) :
+    Array Candidate := Id.run do
+  let lineStart := text.lspPosToUtf8Pos ⟨line, 0⟩
+  let src := text.source
+  let mut start := lineStart
+  while start < stop && (String.Pos.Raw.get src start).isWhitespace do
+    start := String.Pos.Raw.next src start
+  if start >= stop then return #[]
+  return tactics.map fun t =>
+    { title := s!"finish with {t}", start, stop, newText := t }
+
+/-- Requested kind for the step search: what could come next, and where it leads. -/
+def stepKind : String := "source.slender.step"
+
+/-- Tactics that make progress without finishing. -/
+def stepTactics : Array String :=
+  #["intros", "constructor", "simp", "simp_all", "split", "ext", "funext",
+    "apply And.intro", "exists", "rfl", "omega", "decide"]
+
+/-- The goal text printed by `trace_state`, without the hypotheses. -/
+private def targetOf (state : String) : String :=
+  match (state.splitOn "⊢").getLast? with
+  | some t => t.trimAscii.toString
+  | none => state
+
+/-- Tries `tac` at the proof position and returns the goal it leaves, if it works and helps. -/
+private def tryStep (before : Snapshots.Snapshot) (fileName src : String) (stop : String.Pos.Raw)
+    (c : Candidate) (indent : String) (tac : String) : IO (Option (String × String)) := do
+  let probe := s!"{tac}\n{indent}trace_state\n{indent}sorry"
+  let v ← Verify.check before (splice src { c with newText := probe }) fileName
+    ⟨(stop.byteIdx + (probe.utf8ByteSize - (c.stop.byteIdx - c.start.byteIdx) : Int)).toNat⟩
+  if v.errors == 0 then
+    return some (tac, match v.infos.back? with
+      | some s => targetOf s
+      | none => "")
+  -- A closing tactic leaves nothing for `trace_state`, which then reports no goals.
+  let plain ← Verify.check before (splice src { c with newText := tac }) fileName
+    ⟨(stop.byteIdx + (tac.utf8ByteSize - (c.stop.byteIdx - c.start.byteIdx) : Int)).toNat⟩
+  return if plain.clean then some (tac, "done") else none
+
+/-- What each step would do to the goal at `line`, unchanged goals left out. -/
+private def steps (before : Snapshots.Snapshot) (file src : String) (stop : String.Pos.Raw)
+    (text : FileMap) (line : Nat) (tail : String.Pos.Raw) : IO (Array (String × String)) := do
+  let some c := (finishCandidates text line tail)[0]? | return #[]
+  let indent := String.ofList <| List.replicate (text.utf8PosToLspPos c.start).character ' '
+  let current := (← tryStep before file src stop c indent "skip").map (·.2)
+  let tasks ← stepTactics.mapM fun t => IO.asTask (tryStep before file src stop c indent t)
+  let mut out := #[]
+  for t in tasks do
+    if let .ok (some r) := ← IO.wait t then
+      -- A step that leaves the goal as it was is no step.
+      if some r.2 != current then out := out.push r
+  return out
+
+/-- What `omega` says about the goal when it fails with a counterexample. -/
+private def counterexample? (before : Snapshots.Snapshot) (fileName src : String)
+    (stop : String.Pos.Raw) (c : Candidate) : IO (Option String) := do
+  let c := { c with newText := "omega" }
+  let delta : Int := c.newText.utf8ByteSize - (c.stop.byteIdx - c.start.byteIdx : Nat)
+  let v ← Verify.check before (splice src c) fileName ⟨(stop.byteIdx + delta).toNat⟩
+  return v.errorTexts.find? (·.contains "counterexample")
+
+private def toAction (doc : FileWorker.EditableDocument) (c : Candidate) : LazyCodeAction :=
+  let text := doc.meta.text
+  { eager := {
+      title := s!"✓ {c.title}"
+      kind? := some "quickfix"
+      edit? := some <| .ofTextEdit doc.versionedIdentifier {
+        range := text.utf8RangeToLspRange ⟨c.start, c.stop⟩
+        newText := c.newText } } }
+
+/-- Code action provider offering only verified edits. -/
+def provider : CodeActionProvider := fun p snap => do
+  let doc ← readDoc
+  let text := doc.meta.text
+  let pos := text.lspPosToUtf8Pos p.range.end
+  let finishing := p.context.only?.any (·.contains finishKind)
+  let stepping := p.context.only?.any (·.contains stepKind)
+  let plain ← candidatesFor snap.env text p
+  if plain.isEmpty && !finishing && !stepping then return #[]
+  -- `snap` is the command at `pos`, so everything awaited here is already finished.
+  let (snaps, _) := (doc.cmdSnaps.waitUntil (·.endPos >= pos)).get
+  let list := snaps.toArray
+  let some containing := list.back? | return #[]
+  let before := if h : list.size ≥ 2 then list[list.size - 2] else containing
+  let tail := containing.stx.getTailPos?.getD containing.endPos
+  if stepping then
+    let found ← steps before doc.meta.mod.toString text.source containing.endPos text
+      p.range.start.line tail
+    let some c := (finishCandidates text p.range.start.line tail)[0]? | return #[]
+    let indent := String.ofList <| List.replicate (text.utf8PosToLspPos c.start).character ' '
+    return found.map fun (tac, goal) =>
+      { eager := {
+          title := s!"→ {tac}  ⟶  {goal}"
+          kind? := some stepKind
+          edit? := some <| .ofTextEdit doc.versionedIdentifier {
+            range := text.utf8RangeToLspRange ⟨c.start, c.start⟩
+            newText := s!"{tac}\n{indent}" } } }
+  let cs := if finishing then finishCandidates text p.range.start.line tail else plain
+  let file := doc.meta.mod.toString
+  let good ← verified before file text.source containing.endPos cs
+  let mut out := good.map (toAction doc)
+  if finishing && good.isEmpty then
+    if let some c := cs[0]? then
+      if let some msg ← counterexample? before file text.source containing.endPos c then
+        out := out.push { eager := { title := s!"✗ {msg}", kind? := some finishKind } }
+  return out
+
+builtin_initialize
+  addBuiltinCodeActionProvider `Slender.Server.Fix.provider provider
+
+end Slender.Server.Fix

@@ -1,0 +1,85 @@
+{
+  description = "slender-mode: Lean 4 integration for Emacs";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # Reference sources for research. Pinned by flake.lock, never built.
+    # Tag must match pkgs.lean4.version so that source reading matches the binary.
+    ref-lean4 = { url = "github:leanprover/lean4/v4.35.0"; flake = false; };
+    ref-vscode-lean4 = { url = "github:leanprover/vscode-lean4"; flake = false; };
+    ref-lean4-mode = { url = "github:leanprover-community/lean4-mode"; flake = false; };
+    ref-nael = { url = "git+https://codeberg.org/mekeor/nael"; flake = false; };
+    ref-agda = { url = "github:agda/agda"; flake = false; };
+    ref-idris-mode = { url = "github:idris-hackers/idris-mode"; flake = false; };
+    ref-proof-general = { url = "github:ProofGeneral/PG"; flake = false; };
+    ref-company-coq = { url = "github:cpitclaudel/company-coq"; flake = false; };
+  };
+
+  outputs = { self, nixpkgs, ... }@inputs:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+      lib = nixpkgs.lib;
+
+      refNames = lib.filter (lib.hasPrefix "ref-") (lib.attrNames inputs);
+
+      # The server has no Lake dependencies, so the build needs no network.
+      slender = pkgs.stdenv.mkDerivation {
+        pname = "slender";
+        version = "0.1.0";
+        src = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [
+            ./lakefile.lean
+            ./Main.lean
+            ./Tasks.lean
+            ./Slender
+          ];
+        };
+        nativeBuildInputs = [ pkgs.lean4 pkgs.makeWrapper ];
+        buildPhase = ''
+          export HOME=$TMPDIR
+          lake build slender
+        '';
+        installPhase = ''
+          install -Dm755 .lake/build/bin/slender $out/bin/slender
+          wrapProgram $out/bin/slender \
+            --set-default LEAN_SYSROOT ${pkgs.lean4} \
+            --prefix PATH : ${pkgs.lean4}/bin
+        '';
+        # Lean's own runtime paths live in the binary and must stay.
+        dontStrip = true;
+        dontPatchELF = true;
+      };
+
+      slender-el = pkgs.emacsPackages.trivialBuild {
+        pname = "slender";
+        version = "0.1.0";
+        src = ./lisp;
+        # slender-input.el reads this table while it compiles.
+        preInstall = ''
+          mkdir -p $out/share/emacs/site-lisp
+          cp abbreviations.json $out/share/emacs/site-lisp/
+        '';
+      };
+    in
+    {
+      packages.${system} = {
+        default = slender;
+        inherit slender slender-el;
+        refs = pkgs.linkFarm "slender-refs"
+          (map (name: { name = lib.removePrefix "ref-" name; path = inputs.${name}; }) refNames);
+      };
+
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [
+          pkgs.lean4
+          # Real-frame verification: headless compositor, key injection, screenshots.
+          pkgs.cage
+          pkgs.wtype
+          pkgs.grim
+        ];
+      };
+    };
+}

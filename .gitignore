@@ -1,0 +1,6 @@
+.refs
+.lake
+build
+*.elc
+*.eln
+result

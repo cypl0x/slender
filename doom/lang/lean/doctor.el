@@ -1,0 +1,40 @@
+;;; lang/lean/doctor.el -*- lexical-binding: t; -*-
+
+(assert! (or (not (and (modulep! +lsp) (not (modulep! +slender))))
+             (modulep! :tools lsp))
+         "This module requires (:tools lsp)")
+
+(when (modulep! +v3)
+  (unless (executable-find "lean")
+    (error! "lean executable is missing. Most lean-* commands won't work")))
+
+(if (not (modulep! +slender))
+    (unless (executable-find "lake")
+      (error! "lake executable is missing. Lean 4 support will be limited"))
+  (unless (fboundp 'json-parse-buffer)
+    (error! "This Emacs lacks the native JSON parser, which +slender needs"))
+  (when (modulep! +lsp)
+    (let ((program (+lean-slender-find-program)))
+      (if (not (executable-find program))
+          (progn
+            (warn! "The slender binary is missing: rich tokens, verified fixes and proof tools are off")
+            (explain! "Lean files fall back to the stock server. Build the binary with\n"
+                      "`nix build .#slender' in the slender-mode repository, or `lake build'.")
+            (unless (or (executable-find "lake") (executable-find "lean"))
+              (error! "Neither lake nor lean is available, so there is no language server at all")))
+        (with-temp-buffer
+          (if (= 0 (call-process program nil t nil "lean-version"))
+              (let ((version (string-trim (buffer-string))))
+                (when (executable-find "lean")
+                  (let ((project (string-trim (shell-command-to-string "lean --short-version"))))
+                    (unless (equal version project)
+                      (warn! "slender is built for Lean %s, but `lean' here is %s" version project)
+                      (explain! "Projects pinned to another version use their own `lake serve'\n"
+                                "and lose the slender-only features.")))))
+            (warn! "%s does not answer `lean-version'" program))))))
+  (unless (modulep! :completion vertico)
+    (warn! "Without :completion vertico, theorem search has no live results"))
+  (when (and (modulep! :checkers syntax)
+             (not (modulep! :checkers syntax +flymake))
+             (not (locate-library "flycheck")))
+    (error! "flycheck is missing, but :checkers syntax selects it")))

@@ -1,0 +1,155 @@
+/-
+What a document is made of: syntax for selection, tactics for the proof lens, and trust.
+-/
+import Lean.Server.Rpc.RequestHandling
+import Lean.Server.Requests
+import Lean.Util.CollectAxioms
+import Lean.DeclarationRange
+import Lean.PrettyPrinter
+import Lean.Meta.Basic
+import Slender.Server.Tree
+
+namespace Slender.Server.Structure
+open Lean Server RequestM Elab
+
+/-! ## Selection ranges: LSP asks for them, Lean core has none -/
+
+structure SelectionParams where
+  textDocument : Lsp.TextDocumentIdentifier
+  positions : Array Lsp.Position
+  deriving FromJson, ToJson
+
+instance : Lsp.FileSource SelectionParams where
+  fileSource p := p.textDocument.uri
+
+/-- Ranges of syntax around `pos`, outermost first. -/
+partial def enclosing (stx : Syntax) (pos : String.Pos.Raw) (acc : Array Syntax.Range := #[]) :
+    Array Syntax.Range :=
+  let acc :=
+    match stx.getRange? with
+    | some r => if r.start <= pos && pos <= r.stop then
+        if acc.back? == some r then acc else acc.push r
+      else acc
+    | none => acc
+  stx.getArgs.foldl (fun acc a =>
+    match a.getRange? with
+    | some r => if r.start <= pos && pos <= r.stop then enclosing a pos acc else acc
+    | none => acc) acc
+
+private def toJsonChain (text : FileMap) (ranges : Array Syntax.Range) : Json :=
+  ranges.foldl (init := Json.null) fun parent r =>
+    let range := toJson (text.utf8RangeToLspRange r)
+    if parent.isNull then Json.mkObj [("range", range)]
+    else Json.mkObj [("range", range), ("parent", parent)]
+
+def handleSelection (p : SelectionParams) : RequestM (RequestTask (Array Json)) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  let some pos := p.positions[0]? | return .pure #[]
+  withWaitFindSnapAtPos pos fun snap =>
+    return p.positions.map fun q =>
+      toJsonChain text (enclosing snap.stx (text.lspPosToUtf8Pos q))
+
+/-! ## Proof lens: the goal after each tactic -/
+
+structure LensParams where
+  position : Lsp.Position
+  deriving FromJson, ToJson, RpcEncodable
+
+structure LensItem where
+  line : Nat
+  goals : Nat
+  target : String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+private def targetAfter (ci : ContextInfo) (ti : TacticInfo) : IO String :=
+  match ti.goalsAfter.head? with
+  | none => pure ""
+  | some g => ci.runMetaM {} <| Meta.withMCtx ti.mctxAfter <| g.withContext do
+    let target ← instantiateMVars (← g.getType)
+    return (← Meta.ppExpr target).pretty 100000
+
+private partial def collectTactics (text : FileMap) (t : InfoTree) (ctx? : Option ContextInfo)
+    (acc : Array (ContextInfo × TacticInfo)) : Array (ContextInfo × TacticInfo) :=
+  match t with
+  | .context c t => collectTactics text t (c.mergeIntoOuter? ctx?) acc
+  | .hole _ => acc
+  | .node i cs =>
+    let acc := match i, ctx? with
+      | .ofTacticInfo ti, some ci =>
+        if ti.stx.getRange? (canonicalOnly := true) |>.isSome then
+          acc.push ({ ci with mctx := ti.mctxAfter }, ti)
+        else acc
+      | _, _ => acc
+    let ctx? := i.updateContext? ctx?
+    cs.foldl (fun acc c => collectTactics text c ctx? acc) acc
+
+private def lastPerLine (text : FileMap) (items : Array (ContextInfo × TacticInfo)) :
+    Array (Nat × ContextInfo × TacticInfo) := Id.run do
+  let mut byLine : Std.HashMap Nat (ContextInfo × TacticInfo) := {}
+  for (ci, ti) in items do
+    if let some r := ti.stx.getRange? (canonicalOnly := true) then
+      let line := (text.utf8PosToLspPos r.stop).line
+      -- Larger syntax comes first in the tree, so the last write is the innermost tactic.
+      byLine := byLine.insert line (ci, ti)
+  return byLine.toArray.map fun (l, v) => (l, v.1, v.2)
+
+def handleLens (p : LensParams) : RequestM (RequestTask (Array LensItem)) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  withWaitFindSnapAtPos p.position fun snap => do
+    let items := collectTactics text snap.infoTree none #[]
+    (lastPerLine text items).mapM fun (line, ci, ti) => do
+      let target ← targetAfter ci ti
+      return { line, goals := ti.goalsAfter.length, target }
+
+/-! ## Trust: what each declaration of this file rests on -/
+
+structure AuditParams where
+  position : Lsp.Position
+  deriving FromJson, ToJson, RpcEncodable
+
+structure AuditItem where
+  name : String
+  kind : String
+  line : Nat
+  axioms : Array String
+  sorry_ : Bool
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+private def kindOf : ConstantInfo → Option String
+  | .thmInfo _ => some "theorem"
+  | .defnInfo _ => some "def"
+  | .opaqueInfo _ => some "opaque"
+  | .axiomInfo _ => some "axiom"
+  | .inductInfo _ => some "inductive"
+  | _ => none
+
+def handleAudit (p : AuditParams) : RequestM (RequestTask (Array AuditItem)) := do
+  withWaitFindSnapAtPos p.position fun snap => do
+    let env := snap.env
+    let text := (← readDoc).meta.text
+    let locals := env.constants.map₂.toList.filter fun (n, c) =>
+      !n.isInternalDetail && !isPrivateName n && (kindOf c).isSome
+    let items ← RequestM.runCoreM snap do
+      locals.toArray.filterMapM fun (n, c) => do
+        let some kind := kindOf c | return none
+        let some ranges ← findDeclarationRanges? n | return none
+        -- Compiler-generated names borrow the range of their parent, whose name is
+        -- what stands in the source.
+        let sel := ranges.selectionRange
+        let written := String.Pos.Raw.extract text.source
+          (text.ofPosition sel.pos) (text.ofPosition sel.endPos)
+        unless n.toString.endsWith written do return none
+        let ax ← collectAxioms n
+        return some {
+          name := n.toString, kind, line := ranges.range.pos.line - 1
+          axioms := ax.map toString, sorry_ := ax.contains ``sorryAx : AuditItem }
+    return items.qsort (·.line < ·.line)
+
+builtin_initialize
+  registerLspRequestHandler "textDocument/selectionRange" SelectionParams (Array Json) handleSelection
+  registerBuiltinRpcProcedure `Slender.proofLens LensParams (Array LensItem) handleLens
+  registerBuiltinRpcProcedure `Slender.audit AuditParams (Array AuditItem) handleAudit
+
+end Slender.Server.Structure

@@ -1,0 +1,81 @@
+#+title: slender-mode
+
+Lean 4 for Emacs, written from scratch: a pure Emacs Lisp client and a language server in
+Lean that hosts Lean's own watchdog and worker and adds to them.
+
+* What is different
+- Semantic tokens that mean something: theorems, instances, classes, structures, constructors,
+  axioms, tactics, implicit binders, deprecation, all from the elaborator.
+- Fixes are proven before they are offered. Each candidate is elaborated on a copy of the
+  text, and only those that leave the command free of errors and =sorry= appear.
+- No external worker: the C JSON parser handles 200k tokens in 30 ms. Tokens are kept per
+  line, follow edits immediately, and only changed lines travel and repaint.
+- Standard interfaces only, so Vertico, Corfu, Consult, Embark, Marginalia and Flymake work.
+
+* Use
+#+begin_src emacs-lisp
+(add-to-list 'load-path "~/dev/slender-mode/lisp")
+(require 'slender)
+#+end_src
+The server is =nix build .#slender=, then put =slender= on =exec-path=. Without it the client
+falls back to =lake serve= or =lean --server=, with core tokens only and no verified fixes. A
+project pinning a different Lean version also falls back, since oleans do not transfer.
+
+For Doom, before =(doom! ...)= add =(add-to-list 'doom-module-load-path "~/dev/slender-mode/doom")=,
+then use =(lean +slender +lsp)= and run =doom sync=. Without =+slender= the module is Doom's own.
+See =doom/lang/lean/README.org=.
+
+| Key       | Doom      | Command                       |
+|-----------+-----------+-------------------------------|
+| C-c C-i   | SPC m i   | goal panel                    |
+| C-c C-a   | SPC m a   | code action, verified first   |
+| C-c C-q   | SPC m q   | theorem search                |
+| C-c C-s   | SPC m T   | timing per command            |
+| C-c C-p   | SPC m p   | proof tree                    |
+| C-c C-e   | SPC m e   | evaluate at point             |
+| C-c C-b   | SPC m b   | logpoint on this line         |
+| C-c C-o   | SPC m o   | document preview              |
+| C-c C-l   | SPC m l   | lemma from goal               |
+| C-c C-r   | SPC m r   | rename                        |
+| C-c C-h   | SPC m h   | call hierarchy                |
+| C-c C-f   | SPC m f   | fold                          |
+| C-c C-t   | SPC m t   | go to type definition         |
+| C-c C-k   | SPC m k   | how to type this character    |
+| M-.       | gd        | definition                    |
+
+| C-c C-g   | SPC m g   | next step, with the goal each leaves |
+| C-c C-z   | SPC m s   | case split on a variable      |
+| C-c C-j   | SPC m m   | remove tactics not needed     |
+| C-c C-y   | SPC m F   | apply every verified fix      |
+| C-c C-d   | SPC m A   | audit: axioms and sorry per declaration |
+| C-c C-v   | SPC m v   | lens: goal beside each tactic |
+| C-c C-n, C-c C-u | SPC m n, N | step through a proof   |
+| C-c C-SPC | SPC m SPC | expand selection by syntax    |
+| C-c C-c   | SPC m c   | lake build, errors for next-error |
+
+In the panel: RET describes a subterm, applies a suggestion or expands a trace. =e= rewrites a
+subterm with implicits, =M-.= jumps, =p= pins, =i t l= filter.
+
+Set =slender-check-visible= to check long files only as far as they are read.
+Saving a file rechecks open files importing it.
+
+* For AI agents
+=slender mcp= is an MCP server over stdio for the project in its working directory. Tools:
+=lean_check=, =lean_goal=, =lean_fixes= (verified), =lean_finish= (verified, or a
+counterexample), =lean_next_step= (each with its resulting goal), =lean_search=, =lean_eval=,
+=lean_audit=. Lines are 1-based. For Claude Code: =claude mcp add lean -- slender mcp=.
+
+* Develop
+Inside =nix develop=:
+| =lake build=                 | server                                      |
+| =lake exe tasks check=       | byte-compile strict, ERT, Lean tests        |
+| =lake exe tasks drive NAME=  | scenario in a real headless frame           |
+| =lake exe tasks bench=       | compare clients, needs local lsp-mode       |
+| =lake exe tasks visible=     | visibility-driven checking on a long file   |
+| =lake exe tasks multi=       | cross-file rechecking in a Lake project     |
+| =lake exe tasks doom=        | the Doom module in a sandbox copy of Doom   |
+| =emacs --batch -l test/fuzz.el SEED OPS= | random edits against a real server |
+| =lake exe tasks mcp=         | talk to the MCP server as an agent would    |
+| =lake exe tasks gen=         | regenerate the keyword table from Lean      |
+
+See =docs/research.org=, =docs/matrix.org=, =docs/bench.org=.

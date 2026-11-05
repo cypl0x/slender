@@ -1,0 +1,15 @@
+import Lake
+open Lake DSL
+
+package slender where
+  leanOptions := #[⟨`autoImplicit, false⟩]
+
+lean_lib Slender
+
+lean_exe tasks where
+  root := `Tasks
+
+@[default_target]
+lean_exe slender where
+  root := `Main
+  supportInterpreter := true

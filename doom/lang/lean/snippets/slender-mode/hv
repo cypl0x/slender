@@ -1,0 +1,4 @@
+# name: have
+# key: hv
+# --
+have ${1:h} : ${2:statement} := by ${0:simp}

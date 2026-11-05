@@ -1,0 +1,164 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1793726008,
+        "narHash": "sha256-jQp1wKvbwWdLBASTXkSi/VYmDJ5AbBi1WvcMt9HWJC8=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "1d060086d60cb76a40cf37109f979d88a5bd6396",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "ref-agda": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793776997,
+        "narHash": "sha256-rTs/ejR9tmL3B/UYb4AxDATybn5MuwWUDIy+OXo5Sn4=",
+        "owner": "agda",
+        "repo": "agda",
+        "rev": "ec45c73baa385bd90ad8db80f0a9d21cdafe8dc5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "agda",
+        "repo": "agda",
+        "type": "github"
+      }
+    },
+    "ref-company-coq": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1771867269,
+        "narHash": "sha256-mybG7IsLKxKdphPKzSGudMOQkjkAno9v95+eU5d5mko=",
+        "owner": "cpitclaudel",
+        "repo": "company-coq",
+        "rev": "1fc1d8f2d56e460b33c6d41a659488dce7b214f9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cpitclaudel",
+        "repo": "company-coq",
+        "type": "github"
+      }
+    },
+    "ref-idris-mode": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1778099586,
+        "narHash": "sha256-sNDs8yw8u1h560gNoO7mU1GRBpYIya/iEyOX02sPU+Y=",
+        "owner": "idris-hackers",
+        "repo": "idris-mode",
+        "rev": "22cc1bf237428b24de5f4f228db747e93a4ae619",
+        "type": "github"
+      },
+      "original": {
+        "owner": "idris-hackers",
+        "repo": "idris-mode",
+        "type": "github"
+      }
+    },
+    "ref-lean4": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1791820275,
+        "narHash": "sha256-WjyIRo2BvfnNq13r+YSnTc6VaYupKJIsgfQhFBMa0aU=",
+        "owner": "leanprover",
+        "repo": "lean4",
+        "rev": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "leanprover",
+        "ref": "v4.35.0",
+        "repo": "lean4",
+        "type": "github"
+      }
+    },
+    "ref-lean4-mode": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793422248,
+        "narHash": "sha256-Zn2f98bm9tykyg/T0TfP+KbiI+OVCT636anJ2+zkCuA=",
+        "owner": "leanprover-community",
+        "repo": "lean4-mode",
+        "rev": "32daa3e56120e6bfc88fcdfa297c4af04b3c08b0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "leanprover-community",
+        "repo": "lean4-mode",
+        "type": "github"
+      }
+    },
+    "ref-nael": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1773060800,
+        "narHash": "sha256-X3yw0pBgUN71TdPcEPznjq//U5X8P+zctik3nw11RSI=",
+        "ref": "refs/heads/release",
+        "rev": "c1d349746731bbff6bf1887c51eb7a1f3bea5c4c",
+        "revCount": 453,
+        "type": "git",
+        "url": "https://codeberg.org/mekeor/nael"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://codeberg.org/mekeor/nael"
+      }
+    },
+    "ref-proof-general": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793889749,
+        "narHash": "sha256-JRfR/7j4n1vMftx5NLZoz7y7E//UGWgiNnwlxywCGJI=",
+        "owner": "ProofGeneral",
+        "repo": "PG",
+        "rev": "33c32215ac2f2708fbda54e2d1de3f1076a0478e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ProofGeneral",
+        "repo": "PG",
+        "type": "github"
+      }
+    },
+    "ref-vscode-lean4": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793184322,
+        "narHash": "sha256-dmuzBfhfHRik39Fo2YGzYAe1VPsXB5rQ/Nptm46e7Mg=",
+        "owner": "leanprover",
+        "repo": "vscode-lean4",
+        "rev": "939ccf20a33406c7c3b4518f152f11630fbd071f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "leanprover",
+        "repo": "vscode-lean4",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "ref-agda": "ref-agda",
+        "ref-company-coq": "ref-company-coq",
+        "ref-idris-mode": "ref-idris-mode",
+        "ref-lean4": "ref-lean4",
+        "ref-lean4-mode": "ref-lean4-mode",
+        "ref-nael": "ref-nael",
+        "ref-proof-general": "ref-proof-general",
+        "ref-vscode-lean4": "ref-vscode-lean4"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

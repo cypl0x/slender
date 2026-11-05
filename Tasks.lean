@@ -1,0 +1,561 @@
+/-
+Project tasks. Run with `lake exe tasks <command>` inside `nix develop`.
+
+Every step runs even after a failure, so one run reports all problems.
+-/
+import Slender.Cli
+import Slender.Sh
+
+open Slender Sh Cli Slender.Sh.Template
+
+def lispFiles : IO (List String) := do
+  let entries ← System.FilePath.readDir "lisp"
+  return (entries.toList.map (·.path.toString)).filter (·.endsWith ".el")
+
+/-- Byte-compiles all Lisp with warnings as failures. -/
+def lint (r : Report) : IO Unit := do
+  let files ← lispFiles
+  r.step "byte-compile" <|
+    sh!"emacs --batch -L lisp --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile {files}"
+  for f in files do
+    let elc := f ++ "c"
+    if ← System.FilePath.pathExists elc then IO.FS.removeFile elc
+
+def ert (r : Report) : IO Unit :=
+  r.step "ert" <| sh!"emacs --batch -L lisp -l test/slender-tests.el -f ert-run-tests-batch-and-exit"
+
+def leanTests (r : Report) : IO Unit :=
+  for t in ["test/TokensTest.lean", "test/ShTest.lean"] do
+    r.step t <| sh!"lake env lean {t}"
+
+/-- A headless Wayland session with Emacs in it. -/
+structure Session where
+  child : IO.Process.Child {}
+  runtime : System.FilePath
+
+def Session.tool (s : Session) (c : Cmd) : Cmd :=
+  (c.withEnv "WAYLAND_DISPLAY" "wayland-0").withEnv "XDG_RUNTIME_DIR" s.runtime.toString
+
+def startSession (init file : String) (env : List (String × String) := []) (bare := true)
+    (extra : List String := []) (prefixCmd : List String := []) : IO Session := do
+  let cwd ← IO.currentDir
+  let runtime := cwd / "build" / "drive-run"
+  IO.FS.removeDirAll runtime <|> pure ()
+  IO.FS.createDirAll runtime
+  let cmd := sh!"cage -- {prefixCmd} emacs {if bare then ["-Q"] else []} {extra} --fullscreen -l {init} {file}"
+    |>.withEnv "WLR_BACKENDS" "headless"
+    |>.withEnv "WLR_RENDERER" "pixman"
+    |>.withEnv "WLR_LIBINPUT_NO_DEVICES" "1"
+    |>.withEnv "XDG_RUNTIME_DIR" runtime.toString
+    |>.withEnv "WAYLAND_DISPLAY" ""
+    |>.withEnv "GDK_BACKEND" "wayland"
+  let cmd := env.foldl (fun c (k, v) => c.withEnv k v) cmd
+  let child ← IO.Process.spawn { cmd.toSpawn with toStdioConfig := {} }
+  let sock := runtime / "wayland-0"
+  for _ in [:100] do
+    unless ← sock.pathExists do IO.sleep 100
+  return { child, runtime }
+
+inductive Step where
+  | type (text : String)
+  /-- Types at a fast human pace, 25 ms per key. -/
+  | typeSlow (text : String)
+  | key (name : String)
+  | chord (mods : List String) (key : String)
+  | wait (ms : Nat)
+  | shot (name : String)
+  /-- Reads state from the live Emacs. Observation only, input stays real key events. -/
+  | observe (expr : String)
+
+def Session.play (s : Session) (r : Report) : Step → IO Unit
+  | .type t => do
+    let code ← (s.tool sh!"wtype -s 200 {t}").status
+    if code != 0 then r.fail s!"wtype {t}"
+  | .typeSlow t => do
+    let code ← (s.tool sh!"wtype -s 200 -d 25 {t}").status
+    if code != 0 then r.fail s!"wtype {t}"
+  | .key k => do
+    let code ← (s.tool sh!"wtype -s 200 -k {k}").status
+    if code != 0 then r.fail s!"wtype -k {k}"
+  | .chord mods k => do
+    let press := mods.flatMap fun m => ["-M", m]
+    let release := mods.flatMap fun m => ["-m", m]
+    -- The pause lets the client take the new keymap before the key arrives.
+    let code ← (s.tool sh!"wtype -s 200 {press} {k} {release}").status
+    if code != 0 then r.fail s!"chord {mods} {k}"
+  | .wait ms => IO.sleep ms.toUInt32
+  | .observe expr => do
+    let sock := (s.runtime / "emacs" / "drive").toString
+    let (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
+    IO.println s!"observe {expr}\n  → {out.trimAscii}"
+    if code != 0 then r.fail s!"observe {expr}"
+  | .shot name => do
+    IO.FS.createDirAll "build/shots"
+    let code ← (s.tool sh!"grim build/shots/{name}.png").status
+    if code != 0 then r.fail s!"grim {name}"
+
+def ctrl (k : String) : Step := .chord ["ctrl"] k
+
+/-- Goes to line `n` with M-g g, as a user would. -/
+def gotoLine (n : Nat) : List Step :=
+  [.chord ["alt"] "g", .type "g", .wait 100, .type (toString n), .key "Return", .wait 300]
+
+def actionAt (line : Nat) : List Step :=
+  gotoLine line ++ [ctrl "a", .chord ["alt"] "m", .wait 300, ctrl "c", ctrl "a", .wait 2500]
+
+def scenarios : List (String × List Step) := [
+  ("fix", [.wait 4000, .shot "30-fix-open"] ++ actionAt 2 ++ [
+    .shot "31-fix-menu", .key "Return", .wait 1500, .shot "32-fix-applied",
+    .observe "(with-current-buffer \"fixme.lean\" (list (buffer-substring-no-properties 1 60) slender-diag--items))"]
+    ++ gotoLine 4 ++ [ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "f", ctrl "b", ctrl "c", ctrl "a", .wait 2500,
+    .shot "33-typo-menu", .key "Return", .wait 1500, .shot "34-typo-applied",
+    .observe "(with-current-buffer \"fixme.lean\" (save-excursion (goto-char (point-min)) (forward-line 3) (buffer-substring-no-properties (pos-bol) (pos-eol))))",
+    .observe "(with-current-buffer \"fixme.lean\" (mapcar (lambda (d) (plist-get d :message)) slender-diag--items))"]),
+  ("proof", [.wait 5000, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 23 ++ [
+    ctrl "a", .chord ["alt"] "m", .wait 1200, .shot "10-goal",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
+    -- Into the panel: first subterm of the goal, ask for the explicit form.
+    .chord ["ctrl"] "x", .type "o", .wait 300,
+    .chord ["alt"] "<", .wait 100, ctrl "n", ctrl "n", ctrl "f", ctrl "f", ctrl "f", .wait 200,
+    .key "Return", .wait 800, .shot "11-describe",
+    .type "e", .wait 800, .shot "12-explicit",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
+    ctrl "x", .type "o", .wait 300]),
+  ("doom", [.wait 14000, .shot "50-doom-open",
+    .observe "(with-current-buffer \"sample.lean\" (list major-mode slender-tok-stats (bound-and-true-p evil-mode) (bound-and-true-p vertico-mode) (bound-and-true-p marginalia-mode) (bound-and-true-p corfu-mode)))",
+    .type " ", .wait 400, .type "m", .wait 400, .type "i", .wait 800,
+    .type "23G", .wait 1200, .shot "51-doom-panel",
+    .type "o", .wait 300, .typeSlow "example : Nat := Nat.ad", .wait 2500, .shot "52-doom-corfu",
+    .key "Escape", .wait 300, .type "u", .wait 500,
+    .type " ", .wait 400, .type "m", .wait 400, .type "q", .wait 400,
+    .type "Nat.add, comm", .key "Return", .wait 2000, .shot "53-doom-vertico",
+    ctrl "g", .wait 300,
+    .type " ", .wait 300, .type "c", .wait 300, .type "x", .wait 1200, .shot "54-doom-flymake",
+    .observe "(with-current-buffer \"sample.lean\" (list (buffer-modified-p) (length slender-diag--items)))"]),
+  ("nav", [.wait 5000, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 13 ++ [
+    -- Point on `p` in `p.x`: ElDoc hover.
+    ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", ctrl "b", .wait 1500, .shot "60-hover",
+    .observe "(with-current-buffer \"sample.lean\" (let (r) (list (slender--eldoc-hover (lambda (s &rest _) (setq r s))) (progn (sit-for 0.7) r) eldoc-documentation-functions eldoc-documentation-strategy (seq-filter (lambda (e) (eq (nth 1 e) '!)) (slender-conn-log slender--conn)))))"]
+    ++ gotoLine 20 ++ [
+    -- M-. on `Point.add`, then back.
+    ctrl "a", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f",
+    ctrl "f", ctrl "f", ctrl "f", .wait 300,
+    .observe "(with-current-buffer \"sample.lean\" (thing-at-point 'symbol t))",
+    .chord ["alt"] ".", .wait 1200, .shot "61-goto",
+    .observe "(with-current-buffer \"sample.lean\" (line-number-at-pos))",
+    .chord ["alt"] ",", .wait 500]
+    ++ gotoLine 19 ++ [ctrl "n", ctrl "e", .wait 1000]
+    ++ gotoLine 16 ++ [ctrl "e", .wait 1200,
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))"]
+    ++ gotoLine 18 ++ [ctrl "e", .wait 1200,
+    -- Into the panel: pin it, then keep moving in the source.
+    ctrl "x", .type "o", .wait 300, .type "p", .wait 500, ctrl "x", .type "o", .wait 300]
+    ++ gotoLine 23 ++ [ctrl "a", .chord ["alt"] "m", .wait 1200, .shot "62-pinned",
+    .observe "(mapcar #'buffer-name (seq-filter (lambda (b) (string-prefix-p \"*slender-goal\" (buffer-name b))) (buffer-list)))"]),
+  ("fixpanel", [.wait 4000, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 2 ++ [
+    ctrl "a", .chord ["alt"] "m", .wait 3500, .shot "70-panel-suggestions",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
+    -- Into the panel: `n + 0` of the goal, explicit form.
+    ctrl "x", .type "o", .wait 300, .chord ["alt"] "<", ctrl "s", .type "⊢", .key "Return",
+    ctrl "f", ctrl "f", .wait 200, .type "e", .wait 900, .shot "71-explicit",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
+    ctrl "s", .type "✓", .key "Return", .wait 200, .key "Return", .wait 1800, .shot "72-sendback",
+    .observe "(with-current-buffer \"fixme.lean\" (buffer-substring-no-properties 1 50))"]),
+  ("lsp", [.wait 5000] ++ gotoLine 12 ++ [
+    ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", ctrl "b", .wait 300,
+    .observe "(with-current-buffer \"sample.lean\" (thing-at-point 'symbol t))",
+    .chord ["alt"] "?", .wait 1500, .shot "80-references",
+    .observe "(and (get-buffer \"*xref*\") (with-current-buffer \"*xref*\" (buffer-substring-no-properties (point-min) (point-max))))",
+    .type "q", .wait 300]
+    ++ gotoLine 12 ++ [ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", ctrl "b", ctrl "c", ctrl "h", .wait 1500,
+    .shot "81-calls",
+    .observe "(and (get-buffer \"*slender-calls*\") (with-current-buffer \"*slender-calls*\" (buffer-string)))",
+    .type "q", .wait 300]
+    ++ gotoLine 12 ++ [ctrl "a", ctrl "c", ctrl "f", .wait 800, .shot "82-fold",
+    .observe "(with-current-buffer \"sample.lean\" (mapcar (lambda (o) (list (overlay-start o) (overlay-end o))) slender--folds))",
+    ctrl "c", ctrl "f", .wait 500]
+    ++ gotoLine 12 ++ [ctrl "a", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f",
+    ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f", ctrl "f",
+    .wait 300, .observe "(with-current-buffer \"sample.lean\" (thing-at-point 'symbol t))",
+    ctrl "c", ctrl "r", .wait 800, ctrl "a", ctrl "k", .type "pp", .key "Return", .wait 2000, .shot "83-rename",
+    .observe "(with-current-buffer \"sample.lean\" (save-excursion (goto-char (point-min)) (forward-line 11) (buffer-substring-no-properties (point) (progn (forward-line 2) (point)))))"]),
+  ("proof2", [.wait 4500, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 2 ++ [
+    ctrl "a", .chord ["alt"] "m", .wait 3000, .shot "90-auto-any-state",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))"]
+    ++ gotoLine 11 ++ [ctrl "a", .chord ["alt"] "m", .wait 3000, .shot "91-counterexample",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))"]
+    ++ gotoLine 2 ++ [ctrl "c", ctrl "p", .wait 1200, .shot "92-proof-tree",
+    .observe "(with-current-buffer \"*slender-tree*\" (buffer-substring-no-properties (point-min) (point-max)))"]
+    ++ gotoLine 7 ++ [ctrl "a", .chord ["alt"] "m", .wait 600, ctrl "c", ctrl "l", .wait 500,
+    .type "extracted", .key "Return", .wait 2500, .shot "93-lemma",
+    .observe "(with-current-buffer \"proof.lean\" (buffer-substring-no-properties 60 240))",
+    .observe "(with-current-buffer \"proof.lean\" (slender-doc-flush) (mapcar (lambda (d) (plist-get d :message)) slender-diag--items))",
+    .chord ["ctrl"] "x", .type "u", .wait 1500]
+    ++ gotoLine 13 ++ [ctrl "e", ctrl "b", .wait 1500, .shot "94-mismatch",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))"]
+    ++ gotoLine 16 ++ [ctrl "e", ctrl "b", .wait 1800, .shot "95-trace",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (min (point-max) 400)))",
+    ctrl "x", .type "o", .wait 200, ctrl "x", .type "o", .wait 300,
+    .chord ["alt"] "<", ctrl "s", .type "▸", .key "Return", ctrl "b",
+    .wait 200, .key "Return", .wait 1200, .shot "96-trace-expanded",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (min (point-max) 500)))",
+    ctrl "x", .type "o", .wait 300] ++ gotoLine 25 ++ [ctrl "e", ctrl "b", .wait 2000, .shot "89-widget",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))"]
+    ++ gotoLine 23 ++ [.wait 800,
+    .observe "(with-current-buffer \"proof.lean\" (list (length slender--inlays) (mapcar (lambda (o) (overlay-get o 'after-string)) slender--inlays)))"]),
+  ("eval", [.wait 5000] ++ gotoLine 20 ++ [
+    ctrl "c", ctrl "e", .wait 400, ctrl "a", ctrl "k", .type "(Point.add (Point.mk 1 2) (Point.mk 3 4)).x + 1",
+    .key "Return", .wait 1500, .shot "97-eval",
+    .observe "(with-current-buffer \"sample.lean\" (and slender-eval--overlay (overlay-get slender-eval--overlay 'after-string)))",
+    ctrl "c", ctrl "e", .wait 400, ctrl "a", ctrl "k", .type "#check Point.add", .key "Return", .wait 1500,
+    .observe "(with-current-buffer \"sample.lean\" (overlay-get slender-eval--overlay 'after-string))",
+    ctrl "c", ctrl "e", .wait 400, ctrl "a", ctrl "k", .type "nosuchthing", .key "Return", .wait 1500,
+    .observe "(with-current-buffer \"sample.lean\" (overlay-get slender-eval--overlay 'after-string))",
+    .observe "(with-current-buffer \"sample.lean\" (buffer-modified-p))",
+    ctrl "c", ctrl "o", .wait 700, .shot "98-preview",
+    .observe "(with-current-buffer \"*slender-preview*\" (buffer-substring-no-properties (point-min) (point-max)))"]),
+  ("log", [.wait 4500] ++ gotoLine 4 ++ [
+    ctrl "c", ctrl "b", .wait 400, .type "i, acc", .key "Return", .wait 400]
+    ++ gotoLine 7 ++ [ctrl "c", ctrl "e", .wait 400, ctrl "a", ctrl "k", .type "sumTo 3", .key "Return", .wait 2000,
+    .shot "88-logpoint",
+    .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 200)) (point-max)))",
+    .observe "(with-current-buffer \"prog.lean\" (list (buffer-modified-p) (overlay-get slender-eval--overlay 'after-string)))"]),
+  ("craft", let buf := "(with-current-buffer \"craft.lean\" "; [.wait 4500, ctrl "c", ctrl "i", .wait 400] ++
+    -- Motion and selection.
+    gotoLine 16 ++ [ctrl "a", .chord ["alt"] "m", .wait 300,
+    .observe (buf ++ "(progn (require 'which-func) (list (which-function) (slender-current-defun))))"),
+    ctrl "c", ctrl "@", .wait 800, ctrl "c", ctrl "@", .wait 500,
+    .observe (buf ++ "(buffer-substring-no-properties (region-beginning) (region-end)))"), ctrl "g",
+    -- Lens on the chatty proof, then the stepper.
+    ctrl "c", ctrl "v", .wait 1500, .shot "a0-lens",
+    .observe (buf ++ "(mapcar (lambda (o) (substring-no-properties (overlay-get o 'after-string))) slender-lens--overlays))"),
+    ctrl "c", ctrl "u", .wait 1000, ctrl "c", ctrl "u", .wait 1000, .shot "a1-step",
+    .observe (buf ++ "(list (line-number-at-pos) (current-message)))")]
+    -- Minimize removes the two useless lines.
+    ++ gotoLine 16 ++ [ctrl "c", ctrl "j", .wait 4000, .shot "a2-minimize",
+    .observe (buf ++ "(save-excursion (goto-char (point-min)) (search-forward \"theorem chatty\") (buffer-substring-no-properties (pos-bol) (+ (point) 70))))")]
+    -- Case split on `t` at sorry.
+    ++ gotoLine 12 ++ [ctrl "a", .chord ["alt"] "m", .wait 400, ctrl "c", ctrl "z", .wait 400, .type "t", .key "Return", .wait 3000,
+    .shot "a3-split",
+    .observe (buf ++ "(save-excursion (goto-char (point-min)) (search-forward \"theorem size_pos\") (buffer-substring-no-properties (pos-bol) (+ (point) 110))))"),
+    -- Fix all: the namespace error.
+    ctrl "c", ctrl "y", .wait 9000, .shot "a4-fixall",
+    .observe (buf ++ "(list (current-message) (save-excursion (goto-char (point-min)) (search-forward \"theorem typo\") (buffer-substring-no-properties (pos-bol) (pos-eol)))))"),
+    -- Audit.
+    ctrl "c", ctrl "d", .wait 2500, .shot "a5-audit",
+    .observe "(with-current-buffer \"*slender-audit*\" (concat header-line-format \"\n\" (buffer-substring-no-properties (point-min) (point-max))))",
+    .type "q", .wait 300]),
+  ("org", [.wait 3500, .observe "(progn (require 'org) (require 'ob-slender) (org-babel-do-load-languages 'org-babel-load-languages nil) (with-temp-buffer (org-mode) (insert \"#+begin_src lean\\n#eval 1 + 41\\n#+end_src\\n\") (goto-char (point-min)) (let ((org-confirm-babel-evaluate nil)) (org-babel-execute-src-block nil nil '((:results . \"output silent\"))))))"]),
+  ("step", [.wait 4500] ++ gotoLine 31 ++ [ctrl "a", .chord ["alt"] "m", .wait 400,
+    ctrl "c", ctrl "g", .wait 2500, .chord ["alt"] "?", .wait 300, .type "?", .wait 800, .shot "a6-steps",
+    ctrl "g", .wait 200, ctrl "g", .wait 300,
+    .observe "(with-current-buffer \"craft.lean\" (mapcar (lambda (a) (plist-get a :title)) (slender-rpc-request-sync slender--conn \"textDocument/codeAction\" (list :textDocument (slender-doc-identifier) :range (list :start (slender-doc-position) :end (slender-doc-position)) :context (list :diagnostics [] :only [\"source.slender.step\"])) 30)))"]),
+  ("scratch", [.wait 2500, ctrl "x", .type "b", .wait 300, .type "scratchpad", .key "Return", .wait 300,
+    .chord ["alt"] "x", .wait 300, .type "slender-mode", .key "Return", .wait 800,
+    .typeSlow "theorem x : 1 = 2 := rfl", .wait 3500, .shot "a7-scratch",
+    .observe "(with-current-buffer \"scratchpad\" (list major-mode slender--attached slender--uri (mapcar (lambda (d) (truncate-string-to-width (plist-get d :message) 60)) slender-diag--items)))"]),
+  ("stock", [.wait 4500, ctrl "c", ctrl "q", .wait 300, .type "Nat.add", .key "Return", .wait 1500, .shot "b0-stock",
+    .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 300)) (point-max)))"]),
+  ("query", [.wait 5000, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 23 ++ [
+    ctrl "a", .chord ["alt"] "m", .wait 2500, .shot "40-suggestions",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
+    ctrl "c", ctrl "q", .wait 300, .type "Nat.add, comm", .key "Return", .wait 2000,
+    .shot "41-query-results", ctrl "g", .wait 300,
+    ctrl "c", ctrl "s", .wait 800, .shot "42-timing",
+    .observe "(with-current-buffer \"*slender-timing*\" (buffer-substring-no-properties (point-min) (min (point-max) 400)))"]),
+  ("typing", [.wait 5000] ++ gotoLine 13 ++ [
+    ctrl "e", .type " ", .wait 50, .type "Point.add", .wait 20, .shot "20-typed-instant",
+    .wait 1500, .shot "21-typed-settled",
+    .observe "(with-current-buffer \"sample.lean\" slender-tok-stats)",
+    .key "Return", .type "def nn : ", .type "\\", .type "nat", .type " := 0", .wait 2000,
+    .shot "22-input-method",
+    .observe "(with-current-buffer \"sample.lean\" (buffer-substring-no-properties (line-beginning-position) (line-end-position)))"]),
+  ("basic", [
+    .wait 6000, .shot "01-open",
+    .observe "(with-current-buffer \"sample.lean\" slender-tok-stats)",
+    ctrl "c", ctrl "i", .wait 300] ++ gotoLine 15 ++ [.wait 1500, .shot "02-goal"])
+]
+
+def drive (r : Report) (name : String) : IO Unit := do
+  let some (_, steps) := scenarios.find? (·.1 == name)
+    | r.fail s!"no scenario {name}"
+  let file := if name.startsWith "fix" then "test/fixme.lean"
+    else if name == "proof2" then "test/proof.lean"
+    else if name == "log" then "test/prog.lean"
+    else if name == "craft" || name == "step" then "test/craft.lean" else "test/sample.lean"
+  let doom := name.startsWith "doom"
+  let s ← startSession (if doom then "test/doom-init.el" else "test/drive-init.el") file
+    (bare := !doom) (env := if name == "stock" then [("SLENDER_STOCK", "1")] else [])
+  try
+    for st in steps do s.play r st
+    let sock := (s.runtime / "emacs" / "drive").toString
+    let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval slender-rpc-errors").capture
+    if out.trimAscii.toString != "nil" then r.fail s!"handler errors: {out}"
+  finally
+    s.child.kill
+
+/-- Copies the benchmark file outside any Lake project, so no client picks up `lake`. -/
+def benchFile (source := "Lean/Meta/SynthInstance.lean") : IO String := do
+  let dir : System.FilePath := (← IO.getEnv "TMPDIR").getD "/tmp" ++ "/slender-bench"
+  IO.FS.createDirAll dir
+  let target := dir / (System.FilePath.mk source).fileName.get!
+  let text ← IO.FS.readFile (".refs/lean4/src" / source)
+  IO.FS.writeFile target text
+  return target.toString
+
+def benchSteps (client : String) (settleMs lastLine : Nat) : List Step :=
+  let report (label : String) := Step.observe s!"(bench-report \"{label}\")"
+  [.wait 1200, .shot s!"{client}-checking", .wait 4800, report "open",
+   .wait settleMs, report "settled", .shot s!"{client}-top"]
+    ++ gotoLine lastLine
+    ++ [.wait 4000, report "eof-before-edit", .shot s!"{client}-eof"]
+    ++ (if client.startsWith "slender" then [.observe "(with-current-buffer (window-buffer (frame-first-window)) (list slender-progress (slender-tok-verify)))"] else [])
+    ++ gotoLine 200
+    ++ [ctrl "e", .wait 3000, report "reset", .observe "(profiler-start 'cpu)",
+        .typeSlow " /- typing into a real buffer while the server rechecks everything below -/",
+        .wait 2000, report "typing", .shot s!"{client}-typed",
+        .observe "(bench-profile-report)"]
+
+/-- Lean sees a long file only as far as it was shown, and jumping extends it. -/
+def visibleCheck (r : Report) : IO Unit := do
+  let file ← benchFile
+  let s ← startSession "test/bench-init.el" file
+    [("BENCH_CLIENT", "slender"), ("SLENDER_VISIBLE", "1")]
+  let state := "(with-current-buffer (window-buffer (frame-first-window)) (list :limit (and slender-doc--limit (marker-position slender-doc--limit)) :size (buffer-size) :checking slender-progress))"
+  try
+    for st in [.wait 5000, .observe state, .shot "visible-top"] ++ gotoLine 1040 ++
+        [.wait 6000, .observe state, .shot "visible-eof",
+         .observe "(with-current-buffer (window-buffer (frame-first-window)) (slender-tok-verify))"] do
+      s.play r st
+  finally
+    s.child.kill
+
+/-- Talks to `slender mcp` as an agent would and checks what comes back. -/
+def mcpCheck (r : Report) : IO Unit := do
+  let call (id : Nat) (name args : String) : String :=
+    "{\"jsonrpc\":\"2.0\",\"id\":" ++ toString id ++ ",\"method\":\"tools/call\",\"params\":{\"name\":\"" ++ name ++ "\",\"arguments\":" ++ args ++ "}}"
+  let file := "\"file\":\"test/craft.lean\""
+  let lines := [
+    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}",
+    call 3 "lean_check" ("{" ++ file ++ "}"),
+    call 4 "lean_goal" ("{" ++ file ++ ",\"line\":12,\"column\":2}"),
+    call 5 "lean_fixes" ("{" ++ file ++ ",\"line\":25,\"column\":45}"),
+    call 6 "lean_next_step" ("{" ++ file ++ ",\"line\":31,\"column\":2}"),
+    call 7 "lean_search" ("{" ++ file ++ ",\"line\":12,\"query\":\"Nat.add, comm\"}"),
+    call 8 "lean_eval" ("{" ++ file ++ ",\"line\":23,\"text\":\"1 + 41\"}"),
+    call 9 "lean_audit" ("{" ++ file ++ "}")]
+  let child ← IO.Process.spawn {
+    cmd := ".lake/build/bin/slender", args := #["mcp"], stdin := .piped, stdout := .piped }
+  let (stdin, child) ← child.takeStdin
+  stdin.putStr ("\n".intercalate lines ++ "\n")
+  stdin.flush
+  let out ← child.stdout.readToEnd
+  discard child.wait
+  for l in out.splitOn "\n" do
+    IO.println (String.ofList (l.toList.take 300))
+  for want in ["lean_next_step", "Unknown", "size t > 0", "Nat.add_comm", "42", "sorryAx", "simp"] do
+    unless (out.find? want).isSome do r.fail s!"mcp output lacks {want}"
+
+/-- Saving a file rechecks what imports it, in a real two-file Lake project. -/
+def multiFile (r : Report) : IO Unit := do
+  let dir : System.FilePath := "build/multi"
+  IO.FS.removeDirAll dir <|> pure ()
+  IO.FS.createDirAll dir
+  IO.FS.writeFile (dir / "lakefile.toml")
+    "name = \"multi\"\n[[lean_lib]]\nname = \"Dep\"\n[[lean_lib]]\nname = \"Use\"\n"
+  IO.FS.writeFile (dir / "Dep.lean") "def val : Nat := 1\n"
+  IO.FS.writeFile (dir / "Use.lean") "import Dep\n\nexample : val = 1 := rfl\n"
+  let code ← (sh!"lake build Dep").inDir dir |>.status
+  if code != 0 then r.fail "lake build Dep"
+  let s ← startSession "test/drive-init.el" (dir / "Use.lean").toString
+  let diags := "(with-current-buffer \"Use.lean\" (mapcar (lambda (d) (plist-get d :message)) slender-diag--items))"
+  try
+    for st in [.wait 4000, .observe diags, ctrl "x", ctrl "f", .wait 400] ++
+        [.type "Dep.lean", .wait 200, .key "Return", .wait 1500] ++
+        -- Unsaved: the dependent must see it all the same.
+        [.chord ["alt"] ">", ctrl "b", .key "BackSpace", .type "2", .wait 7000,
+         .observe "(with-current-buffer \"Dep.lean\" (buffer-modified-p))", .observe diags,
+         .shot "99-unsaved",
+         -- Undo, still unsaved: the error must go away.
+         .key "BackSpace", .type "1", .wait 7000, .observe diags,
+         -- Saving for real ends the shadow.
+         .key "BackSpace", .type "2", ctrl "x", ctrl "s", .wait 6000, .observe diags,
+         .observe "(file-exists-p \".lake/slender-shadow/Dep.olean\")"] do
+      s.play r st
+    let sock := (s.runtime / "emacs" / "drive").toString
+    let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval slender-rpc-errors").capture
+    if out.trimAscii.toString != "nil" then r.fail s!"handler errors: {out}"
+  finally
+    s.child.kill
+
+def bench (r : Report) (clients : List String) (settleMs : Nat)
+    (source := "Lean/Meta/SynthInstance.lean") : IO Unit := do
+  -- Eglot and lsp-mode run compiled, so compare like with like.
+  let files ← lispFiles
+  discard <| sh!"emacs --batch -L lisp -f batch-byte-compile {files}".capture
+  for client in clients do
+    IO.println s!"── {client}"
+    let file ← benchFile source
+    let off := (← IO.getEnv "BENCH_OFF").getD ""
+    let s ← startSession "test/bench-init.el" file [("BENCH_CLIENT", client), ("BENCH_OFF", off)]
+    try
+      let lines := (← IO.FS.lines file).size
+      for st in benchSteps client settleMs (lines - 43) do s.play r st
+    finally
+      s.child.kill
+      discard <| s.child.tryWait
+    IO.sleep 1000
+  for f in files do
+    let elc := f ++ "c"
+    if ← System.FilePath.pathExists elc then IO.FS.removeFile elc
+
+/-- Regenerates the keyword table of the lexer tier from Lean's own grammar. -/
+def genKeywords : IO UInt32 := do
+  let words ← (sh!".lake/build/bin/slender keywords").lines
+  let items := " ".intercalate (words.map (s!"\"{·}\""))
+  IO.FS.writeFile "lisp/slender-keywords.el" s!";;; slender-keywords.el --- generated  -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; Word-like tokens of Lean's grammar.  Generated by `lake exe tasks gen'; do not edit.
+
+;;; Code:
+
+(defconst slender-keywords-list
+  '({items})
+  \"Word-like tokens of the Lean grammar.\")
+
+(defconst slender-keywords-regexp (regexp-opt slender-keywords-list 'symbols)
+  \"Regexp matching `slender-keywords-list'.\")
+
+(provide 'slender-keywords)
+;;; slender-keywords.el ends here
+"
+  IO.println s!"{words.length} keywords"
+  return 0
+
+/-- What a desktop session has: no devShell, no Lake variables, no `lean` on the PATH. -/
+def desktopEnv : List String :=
+  ["env", "-u", "LEAN_SYSROOT", "-u", "LEAN_PATH", "-u", "LAKE", "-u", "LEAN_CC", "-u", "LEAN_AR",
+   "-u", "ELAN_TOOLCHAIN", "PATH=/etc/profiles/per-user/user/bin:/run/current-system/sw/bin"]
+
+/-- The real module through a real `doom sync`, in a copy of the user's Doom. -/
+def doomModule (r : Report) : IO Unit := do
+  let some sandbox ← IO.getEnv "SLENDER_DOOM_SANDBOX"
+    | r.fail "set SLENDER_DOOM_SANDBOX to a copy of the Doom setup"
+  let buf := "(with-current-buffer \"craft.lean\" "
+  let steps : List Step := [
+    .wait 16000, .shot "d0-open",
+    .observe (buf ++ "(list major-mode slender--attached slender-program slender-diagnostics-ui (bound-and-true-p flycheck-mode) (bound-and-true-p flymake-mode) (bound-and-true-p evil-mode) (bound-and-true-p eglot--managed-mode) slender-tok-stats))"),
+    .observe (buf ++ "(mapcar (lambda (e) (list (flycheck-error-line e) (flycheck-error-level e))) flycheck-current-errors))"),
+    -- Goal panel from the localleader, in its popup.
+    .type " ", .wait 300, .type "m", .wait 300, .type "i", .wait 900,
+    .type "12G", .wait 300, .type "^", .wait 1500, .shot "d1-panel",
+    .observe "(list (get-buffer-window \"*slender-goal*\") (with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max))))",
+    -- SPC c a is Doom's own key and lands on a verified fix.
+    .type "25G", .wait 300, .type "$", .type "B", .wait 300, .type "B", .wait 300, .type "B", .wait 500,
+    .type " ", .wait 300, .type "c", .wait 300, .type "a", .wait 2500, .shot "d2-action", .key "Return", .wait 2500, .shot "d3-applied",
+    .observe (buf ++ "(save-excursion (goto-char (point-min)) (forward-line 24) (buffer-substring-no-properties (pos-bol) (pos-eol))))"),
+    -- Evil text object over a declaration.
+    .type "16G", .wait 300, .type "vad", .wait 500, .shot "d4-textobj",
+    .observe (buf ++ "(list (evil-visual-state-p) (buffer-substring-no-properties (region-beginning) (min (region-end) (+ 44 (region-beginning))))))"),
+    .key "Escape", .wait 200,
+    -- Motion, definition, folding.
+    .type "]g", .wait 900, .observe (buf ++ "(line-number-at-pos))"),
+    .type "19G", .wait 300, .type "$", .type "b", .wait 300, .type "gd", .wait 1500,
+    .observe (buf ++ "(line-number-at-pos))"), ctrl "o", .wait 500,
+    .type "15G", .wait 300, .type "za", .wait 900, .shot "d5-fold",
+    .observe (buf ++ "(length slender--folds))"), .type "za", .wait 300,
+    -- Live theorem search through Consult and Vertico.
+    .type " ", .wait 300, .type "m", .wait 300, .type "/", .wait 700, .typeSlow "Nat.add, comm", .wait 2500, .shot "d6-consult",
+    .observe "(with-current-buffer (window-buffer (minibuffer-window)) (minibuffer-contents))",
+    .key "Escape", .wait 300, .key "Escape", .wait 300,
+    -- REPL through Doom's own key.
+    .type " ", .wait 300, .type "o", .wait 300, .type "r", .wait 900, .typeSlow "Demo.size Demo.Tree.leaf", .key "Return", .wait 2000, .shot "d7-repl",
+    .observe "(with-current-buffer (seq-find (lambda (b) (string-prefix-p \"*slender-repl\" (buffer-name b))) (buffer-list)) (buffer-substring-no-properties (point-min) (point-max)))",
+    .key "Escape", .wait 300, ctrl "w", .type "c", .wait 600,
+    .type "7G", .wait 300, .type "K", .wait 1500, .shot "d81-docs",
+    .observe "(buffer-name (window-buffer (selected-window)))",
+    -- gr evaluates what a motion covers.
+    .type "7G", .wait 300, .type "grr", .wait 1200, .shot "d8-gr",
+    .type " ", .wait 300, .type "m", .wait 300, .type "c", .wait 300, .type "a", .wait 2500, .shot "d9-audit",
+    .observe "(with-current-buffer \"*slender-audit*\" header-line-format)",
+    .type "q", .wait 500,
+    -- A snippet by its key, the way it is typed.
+    .observe "(executable-find \"lean\")",
+    .type "G", .wait 300, .type "o", .wait 300, .typeSlow "thm", .wait 300, .key "Tab", .wait 900, .shot "d10-snippet",
+    .observe (buf ++ "(buffer-substring-no-properties (pos-bol) (pos-eol)))"), .key "Escape"]
+  let s ← startSession "test/doom-module-init.el" "test/craft.lean"
+    [("EMACSDIR", s!"{sandbox}/emacs"), ("DOOMDIR", s!"{sandbox}/doom")]
+    (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := desktopEnv)
+  try
+    for st in steps do s.play r st
+    let sock := (s.runtime / "emacs" / "drive").toString
+    let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval slender-rpc-errors").capture
+    if out.trimAscii.toString != "nil" then r.fail s!"handler errors: {out}"
+  finally
+    s.child.kill
+
+/-- A flag combination of the module, after `doom sync`: what it must and must not do. -/
+def doomFlags (r : Report) (label : String) : IO Unit := do
+  let some sandbox ← IO.getEnv "SLENDER_DOOM_SANDBOX"
+    | r.fail "set SLENDER_DOOM_SANDBOX"
+  let s ← startSession "test/doom-module-init.el" (if label == "nofile" then "README.org" else "test/sample.lean")
+    [("EMACSDIR", s!"{sandbox}/emacs"), ("DOOMDIR", s!"{sandbox}/doom")]
+    (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := desktopEnv)
+  try
+    for st in (if label == "nofile" then [Step.wait 12000,
+        .observe "(list (featurep 'slender) (featurep 'slender-rpc) (featurep 'nael) doom-init-time)"] else []) ++ [Step.wait 14000,
+        .observe "(with-current-buffer \"sample.lean\" (list major-mode (featurep 'slender) (featurep 'nael) (bound-and-true-p slender--attached) (bound-and-true-p eglot--managed-mode) (locate-library \"slender\") doom-init-time))",
+        .shot s!"f-{label}",
+        .observe "(with-current-buffer \"sample.lean\" (goto-char (point-max)) (evil-insert-state) (insert \"\\nthm\") (list (and (fboundp 'yas-expand) (yas-expand)) (buffer-substring-no-properties (pos-bol) (pos-eol))))"] do
+      s.play r st
+  finally
+    s.child.kill
+
+def allChecks : IO UInt32 := do
+  let r ← Report.new
+  lint r
+  ert r
+  leanTests r
+  r.finish
+
+def root : Command where
+  name := "tasks"
+  help := "slender project tasks"
+  subcommands := [
+    { name := "check", help := "byte-compile, ERT and Lean tests", run := fun _ => allChecks },
+    { name := "bench", help := "compare clients in a real headless frame",
+      flags := [{ long := "settle-ms", value := some "ms", help := "time given to checking" },
+                { long := "source", value := some "path", help := "file below src/ of the Lean sources" }],
+      variadic := true,
+      run := fun p => do
+        let r ← Report.new
+        let settle := ((p.flag? "settle-ms").bind String.toNat?).getD 30000
+        let clients := if p.rest.isEmpty then
+          ["slender", "slender-stock", "eglot", "lean4-mode"] else p.rest
+        bench r clients settle ((p.flag? "source").getD "Lean/Meta/SynthInstance.lean")
+        r.finish },
+    { name := "gen", help := "regenerate lisp/slender-keywords.el", run := fun _ => genKeywords },
+    { name := "doom", help := "drive the Doom module in a sandbox copy of a real Doom",
+      run := fun _ => do let r ← Report.new; doomModule r; r.finish },
+    { name := "doom-flags", help := "observe one flag combination of the Doom module",
+      args := [{ name := "label" }],
+      run := fun p => do let r ← Report.new; doomFlags r ((p.arg? "label").getD "x"); r.finish },
+    { name := "mcp", help := "talk to the MCP server as an agent would",
+      run := fun _ => do let r ← Report.new; mcpCheck r; r.finish },
+    { name := "multi", help := "check cross-file rechecking in a Lake project",
+      run := fun _ => do let r ← Report.new; multiFile r; r.finish },
+    { name := "visible", help := "check visibility-driven checking on a long file",
+      run := fun _ => do let r ← Report.new; visibleCheck r; r.finish },
+    { name := "lint", help := "byte-compile with warnings as errors",
+      run := fun _ => do let r ← Report.new; lint r; r.finish },
+    { name := "drive", help := "run a scenario in a real headless frame",
+      args := [{ name := "scenario" }],
+      run := fun p => do
+        let r ← Report.new
+        drive r ((p.arg? "scenario").getD "")
+        r.finish }]
+
+def main (args : List String) : IO UInt32 := root.main args

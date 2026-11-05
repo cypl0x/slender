@@ -1,0 +1,5 @@
+# name: instance
+# key: inst
+# --
+instance : ${1:Class} ${2:Type} where
+  ${0:field := sorry}

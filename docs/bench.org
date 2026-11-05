@@ -1,0 +1,107 @@
+#+title: slender-mode: measurements
+#+date: [2026-11-05 Do]
+
+Reproduce: =lake exe tasks bench --settle-ms 8000= inside =nix develop=.
+
+Setup: one laptop (8 cores), Emacs 32.0.50 pgtk in a headless cage session with
+pixman software rendering, real key events through wtype, 25 ms per key. File:
+=Lean/Meta/SynthInstance.lean=, 1083 lines, copied outside any Lake project. Three runs per
+client. All clients byte-compiled. Theme modus-vivendi.
+
+| Client         | Server        |
+|----------------+---------------|
+| slender        | slender serve |
+| slender-stock  | lean --server |
+| eglot          | lean --server |
+| lean4-mode     | lean --server, via lsp-mode, =lsp-semantic-tokens-enable= t |
+
+* Results, range over three runs
+
+| Metric                                  | slender   | slender-stock | eglot      | lean4-mode |
+|-----------------------------------------+-----------+---------------+------------+------------|
+| First semantic token on screen, s       | 0.33-0.36 | 0.30-0.34     | 3.84-3.87  | 15.9 [1]   |
+| Longest stall during startup, ms        | 331-364   | 296-340       | 567-582    | 1792-1997  |
+| Distinct semantic faces at EOF          | 11        | 2             | 0-2 [2]    | 1          |
+| Semantic chars in window at EOF         | 599       | 192           | 0-105 [2]  | 118        |
+| Typing: stalls over 16 ms, of 75 keys   | 8-10      | 5-6           | 7-9        | 5-9        |
+| Typing: longest stall, ms               | 30-36     | 23-36         | 27-35      | 41-64      |
+| Typing: command time p50, ms            | 0.2-0.3   | 0.2           | 0.1        | 0.3        |
+| Typing: command time max, ms            | 4-18      | 0.5-4         | 0.3-19     | 0.9-7      |
+
+[1] lean4-mode showed nothing until the first navigation, at which point the clock stopped.
+[2] Eglot ignores =workspace/semanticTokens/refresh= by design, and Lean only returns the
+finished prefix, so text beyond that prefix stays unhighlighted until a later edit. Confirmed:
+0 in one run, 105 in two, after the file had long finished checking.
+
+Whole-file ground truth: =slender-tok-verify= compares client state with a fresh full server
+response. 0 of 1083 lines differ, 3039 tokens on both sides, after incremental line patches.
+
+* Reading this honestly
+- Clear wins: time to first semantic paint (about 11x over Eglot), startup stall, completeness
+  and richness of tokens.
+- Typing is a tie, not a win. Eglot's median command time is lower, stall counts overlap, and
+  all medians are far below perception. Plain slender-stock has the fewest stalls, so the rich
+  tokens cost a few stalls.
+- Stalls near 20-30 ms include redisplay on a software renderer; 60% of the CPU samples while
+  typing were =redisplay_internal=. A real GPU session would differ.
+- One file, one machine, no Mathlib. Files with huge imports were not
+  measured.
+- Editing latency of elaboration itself is Lean's, identical for all clients.
+
+* Large file: =Std/Data/DHashMap/Lemmas.lean=, 5427 lines, about 100 s of checking
+
+=lake exe tasks bench --settle-ms 100000 --source Std/Data/DHashMap/Lemmas.lean=. Ranges over
+3 to 5 runs for slender and 3 for Eglot, one run for lean4-mode. Mathlib was not used, this
+file costs no download.
+
+| Metric                                  | slender | eglot | lean4-mode |
+|-----------------------------------------+---------+-------+------------|
+| First semantic token on screen, s       | 0.5     | 4.1   | 116 [1]    |
+| Stalls while checking, count            | 58-62   | 73-89 | 26         |
+| Stalls while checking, longest ms       | 54-59   | 48-57 | 89         |
+| Longest stall during startup, ms        | 388     | 585   | 2091       |
+| Distinct semantic faces at EOF          | 12      | 0     | 1          |
+| Semantic chars in window at EOF         | 721     | 0     | 110        |
+| Typing during recheck: stalls of 75 keys| 20-24   | 16-18 | 28         |
+| Typing during recheck: longest ms       | 44-50   | 39-40 | 251        |
+| Command time p50, ms                    | 0.3     | 0.1   | 0.3        |
+
+[1] Nothing on screen until the first navigation.
+
+Client state against a fresh full response: 0 lines differ, 29968 tokens on both sides.
+
+Eglot is ahead on stalls while typing in this file. Things tried:
+- Fixed, measured: an O(n²) position lookup and full diagnostic repaints took stalls during
+  checking from 687 (p50 117 ms, max 413) to 99 (p50 27, max 66).
+- Refuted, reverted: deferring repaints while keys arrive made it worse, 56-69 stalls.
+- Refuted: a longer debounce after edits changed nothing measurable.
+- Controlled experiment, one feature off at a time (=BENCH_OFF=): all off gives 15, matching
+  Eglot's 16. Tokens off gives 26, the largest single part; marks, dimming, Flymake each
+  overlap with noise. Run-to-run variance is large, 32 to 60 for one configuration.
+- Kept: tokens are fetched during checking only when the boundary is on screen, which
+  took stalls while checking from 99 to 79.
+- Fixed, measured: a response overtaken by an edit left the client on an old base, and the
+  next answer was the whole file. The server now keeps four recent results as bases. Typing
+  stalls went from 32-46 to 21-25, checking stalls from 79 to about 60.
+- Kept: the event log is off by default, it allocated for every message.
+- Second controlled run, on the fixed baseline: tokens off 13-15, marks off 20, baseline about
+  25; dimming, Flymake, ElDoc and highlighting within noise.
+- Kept: tokens paint single face symbols instead of merged lists, and fringe marks are
+  reconciled and pruned when checking ends, not rebuilt on every edit.
+Load matters: with other work on the machine, a same-session control gave Eglot 20 stalls, max
+60 ms, and slender 25-32, max 65-69 ms. Compare clients only within one session.
+
+Eglot stays ahead on typing during recheck, by 2-8 stalls and 4-11 ms, and keeps a small lead on
+the longest stall while checking. Slender is ahead on stall count while checking. Part of the
+remaining cost is that the text has about four times as many distinct faces to redisplay.
+
+On the 1083-line file slender now has 6 stalls, longest 30-35 ms, against Eglot's 7-9 and
+27-35 ms.
+
+* Native JSON cost (decides against an external worker)
+| tokens | bytes   | parse ms |
+|--------+---------+----------|
+|   1000 |   14527 |      0.8 |
+|  10000 |  144887 |      1.9 |
+|  50000 |  724268 |      8.0 |
+| 200000 | 2896950 |     29.3 |

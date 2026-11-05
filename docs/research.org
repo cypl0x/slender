@@ -1,0 +1,125 @@
+#+title: slender-mode: research findings and task list
+#+date: [2026-11-05 Do]
+
+Facts below come from sources pinned in =flake.lock= (=.refs/=, Lean =v4.35.0=, same as the
+toolchain) unless tagged. [U] = unverified, from memory or a thin secondary source.
+
+* Environment
+- Emacs 32.0.50 pgtk, native-comp, native JSON, threads, tree-sitter. Doom with =(lsp +eglot)=,
+  =vertico=, =corfu=. Packages in =~/.config/emacs/.local/straight=.
+- Lean 4.35.0 (latest stable on 2026-11-05, 4.36.0-rc2 is pre-release) from nixpkgs.
+  The upstream flake exposes dev shells only ("Not intended for end users"), no packages.
+- 8 cores.
+
+* Findings
+** Lean server (=src/Lean/Server=)
+- Watchdog plus one worker process per file, over stdio.
+- =semanticTokens=: =full= and =range=, *no delta*.
+- =full= returns the *finished prefix* after waiting at most 3 s, then the worker sends
+  =workspace/semanticTokens/refresh= repeatedly (interval 2 s) until complete. =range= blocks until
+  a snapshot covers the range.
+- Types emitted by core: =keyword variable property function leanSorryLike= only.
+  The other 19 legend types are unused. *No modifiers at all.* Everything else (constants, types,
+  theorems, constructors, namespaces) stays undifferentiated.
+- Custom: =$/lean/fileProgress=, =plainGoal=, =plainTermGoal=, =$/lean/rpc/{connect,call,release,keepAlive}=
+  (keepAlive every 10 s), =$/lean/staleDependency=, =$/lean/prepareModuleHierarchy=,
+  =textDocument/waitForDiagnostics=, =$/lean/waitForILeans=.
+- RPC: =Lean.Widget.getInteractiveGoals=, =getInteractiveTermGoal=, =getInteractiveDiagnostics=,
+  =InteractiveDiagnostics.msgToInteractive=, =infoToInteractive=, =getGoToLocation=,
+  =lazyTraceChildrenToInteractive=, =getWidgets=, =getWidgetSource=.
+- Diagnostics extensions: =leanTags= (1 unsolvedGoals, 2 goalsAccomplished), =isSilent=,
+  =isIncremental=. Goal diff computed server-side.
+- Incrementality: =Lean.Language.Lean.process= reuses commands before the edit, tactic-level
+  snapshots, =Elab.async= on in server (theorem bodies in parallel). Elaboration already continues
+  through errors at the command level.
+- Other capabilities: completion+resolve, hover, definition, declaration, typeDefinition, references,
+  callHierarchy, workspaceSymbol, documentHighlight, documentSymbol, foldingRange, rename, codeAction
+  with resolve, inlayHint, signatureHelp, colorProvider.
+- CAUTION: an early survey read Lean HEAD (4.37-dev). =markup*= tokens, Verso docstring highlighting
+  exist there, *not* in 4.35. Do not rely on them.
+
+** lean4-mode (lsp-mode)
+- Regex font-lock; =plainGoal=/=plainTermGoal= only, no RPC, so goals are plain text with no
+  interaction. Fringe progress. Quail input. =*Lean Goal*= via magit-section. No widgets, no trace
+  explorer, no hover in goals.
+
+** nael (eglot or lsp-mode)
+- Regex font-lock, ElDoc goals. No fileProgress, no infoview, no RPC. Abbrev-based input.
+
+** Eglot in Emacs 32 (the primary competitor)
+- Has semantic tokens, *on by default*, as a font-lock keyword. =full/delta= or =full=, never =range=.
+- =workspace/semanticTokens/refresh= is a deliberate *no-op*; comment names Lean as an abuser.
+  Hypothesis: on a long file tokens stay partial until next edit. TO MEASURE.
+- Paint walks from =point-min= per jit-lock chunk: O(buffer) each chunk.
+
+** lsp-mode
+- Tokens off by default. Delta, then range (window +-5 chunks), then idle full. Refresh ignored by
+  default (=lsp-semantic-tokens-honor-refresh-requests= nil).
+
+** Agda
+- Elisp sexp replies over IOTCM. *Live "currently checking" colouring* via incremental highlight.
+  Holes: give, refine, auto, case, compute, why-in-scope, helper type. Abortable commands.
+
+** Idris mode
+- *Semantic properties in output* with context menus: normalise / show implicits rewrite the term
+  in place. Commands via socket: case-split, add-clause, add-missing, lemma, proof-search.
+
+** Proof General / company-coq
+- Locked region stepping, prooftree, omit-proofs. company-coq: lemma-from-goal, unification-failure
+  diffs, error-to-manual lookup, many completion backends, proof-finished alerts.
+
+** Isabelle PIDE (jEdit manual Oct 2026)
+- Shared document model; unsaved text flows through imports; visibility-driven continuous checking.
+- Asynchronous print functions: auto tools over each proof state (quickcheck, nitpick, solve_direct,
+  sledgehammer) with sendback.
+- Panels: Theories, Output, State (several, freezable), Query (find theorems/consts, print context),
+  Sledgehammer, Timing (per command, sorted, jump), Monitor, Symbols, Documentation, Debugger.
+- Tooltips, hyperlinks, formal scopes, semantic selection, semantic completion, semantic spell check,
+  markup-tree view.
+
+** rocq-lsp
+- Cursor/viewport-driven checking, proof-structure-aware recovery (auto-admit unfinished), per-sentence
+  timing and memory in hover, =proof/goals= whole document. Petanque proof-search API.
+
+** Dafny, Metamath, Idris2-lsp, Elisp [partly U]
+- Dafny: per-line verification gutter, counterexamples, redundant-assertion report.
+- Yamma/mmj2 (Metamath): unification-derived step suggestions.
+- idris2-lsp: hole operations as code actions.
+- Elisp: =elisp-fontify-semantically= (Emacs 31), binding-aware.
+
+** Measured so far (one laptop)
+Native =json-parse-string= of one semanticTokens response: 10k tokens 1.9 ms, 50k 8 ms, 200k 29 ms.
+JSON parsing alone does not justify a worker. Paint cost still to measure.
+
+* Honest scope notes
+- "Excel every programming language integration" and "excel ... imaginary" have no measurable form.
+  Treated as: for each named system, a concrete feature matrix with evidence; gaps reported, not
+  hidden. Claims of being better are made only for what was measured.
+- Mathlib-scale benchmarks are out of budget; Lean core files (Init, Std, 5k lines) are the corpus.
+
+* Task list
+Status per row, with evidence levels, lives in =docs/matrix.org=; numbers in =docs/bench.org=.
+
+** Done
+- flake with packages, pinned reference sources; Lake package
+- =Slender.Cli=, =Slender.Sh= (compile-time checked templates), task runner reporting all failures
+- JSON-RPC transport, incremental sync, UTF-16 positions, cancellation, stale response handling
+- Lexer tier from Lean's own token table, indentation
+- Per-line token store, jit-lock paint, client-side edit tracking, line patches
+- All token types and modifiers, theme inheritance; rich server classification
+- Flymake backend, =leanTags=, progress display, timing panel, stale imports
+- Goal panel over RPC: subterms, diff, filters, pin, explicit rewrite, traces, messages
+- Hover, xref, references, rename, call hierarchy, symbols, highlight, capf, signature help,
+  inlay hints, folding, code actions
+- Unicode input from =abbreviations.json=
+- Server hosting Lean's watchdog and worker, =full=, =full/delta=, =range=
+- Verified fixes, suggestions in the panel with sendback, local theorem search
+- Doom module, Vertico, Corfu, Marginalia, Embark, Consult-compatible interfaces
+- Real-frame scenarios under plain Emacs and the real Doom config; three-way bench
+
+** Open, see "What was not achieved" in =docs/matrix.org=
+- Stopping breakpoints: logpoints observe a run, nothing pauses it; I found no stop hook in
+  Lean's interpreter, though that was not investigated in depth
+- JavaScript user widgets, beyond their text fallback
+- Typing latency during recheck of very large files
+- Mathlib-scale measurement

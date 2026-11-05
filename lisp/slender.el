@@ -1,0 +1,392 @@
+;;; slender.el --- Lean 4 integration  -*- lexical-binding: t; -*-
+
+;; Package-Requires: ((emacs "30.1"))
+;; Version: 0.1.0
+
+;;; Commentary:
+
+;; Major mode and connection management.  The mode works without a server: syntax,
+;; comments, strings and keywords are all available the moment a file opens, and
+;; semantic data arrives later.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'project)
+(require 'slender-rpc)
+(require 'slender-doc)
+(require 'slender-tokens)
+
+(defvar slender-progress)
+(declare-function slender-diag-enable "slender-diag")
+(declare-function slender-nav-enable "slender-nav")
+(declare-function slender-panel-enable "slender-panel")
+(declare-function slender-live-enable "slender-live")
+(declare-function slender-beginning-of-defun "slender-craft")
+(declare-function slender-end-of-defun "slender-craft")
+(declare-function slender-current-defun "slender-craft")
+(defvar slender--outline-regexp)
+(declare-function slender--outline-level "slender-craft")
+
+(defcustom slender-server-command nil
+  "Command list starting the language server.  Nil selects automatically.
+Automatic selection prefers the `slender' binary, then `lake serve'
+inside a Lake project, then `lean --server'."
+  :type '(choice (const :tag "Automatic" nil) (repeat string))
+  :group 'slender)
+
+(defcustom slender-program "slender"
+  "The `slender' binary: a name on `exec-path' or an absolute file."
+  :type 'string :group 'slender)
+
+(defcustom slender-start-server t
+  "When nil, Lean files get the lexer tier only and no server is started."
+  :type 'boolean :group 'slender)
+
+(defvar slender--connections (make-hash-table :test #'equal)
+  "Live connections by project root.")
+
+(defvar slender--root-markers '("lakefile.lean" "lakefile.toml" "lean-toolchain")
+  "Files marking a Lean project root.")
+
+(defun slender--root ()
+  "Return the project root of the current file."
+  (expand-file-name
+   (or (locate-dominating-file
+        default-directory
+        (lambda (dir)
+          (cl-some (lambda (f) (file-exists-p (expand-file-name f dir)))
+                   slender--root-markers)))
+       default-directory)))
+
+(defvar slender--binary-version nil "Lean version of the `slender' binary.")
+
+(defun slender--binary-matches-p (root)
+  "Return non-nil when the `slender' binary can read the oleans of ROOT.
+A project pinning another toolchain needs its own Lean: oleans are not
+portable across versions."
+  (let ((file (expand-file-name "lean-toolchain" root)))
+    (or (not (file-exists-p file))
+        (let ((pin (with-temp-buffer (insert-file-contents file)
+                                     (string-trim (buffer-string))))
+              (ver (or slender--binary-version
+                       (setq slender--binary-version
+                             (with-temp-buffer
+                               (call-process slender-program nil t nil "lean-version")
+                               (string-trim (buffer-string)))))))
+          (string-suffix-p ver pin)))))
+
+(defun slender--server-command (root)
+  "Return the server command for ROOT."
+  (cond (slender-server-command)
+        ((and (executable-find slender-program) (slender--binary-matches-p root))
+         (list slender-program "serve"))
+        ((and (executable-find "lake")
+              (cl-some (lambda (f) (file-exists-p (expand-file-name f root)))
+                       '("lakefile.lean" "lakefile.toml")))
+         (list "lake" "serve"))
+        (t (list "lean" "--server"))))
+
+(defun slender--client-capabilities ()
+  "Return the capabilities announced to the server."
+  (list
+   :textDocument
+   (list
+    :synchronization (list :didSave t)
+    :semanticTokens
+    (list :requests (list :full t :range t)
+          :tokenTypes (vconcat (mapcar #'car slender-tok--type-faces))
+          :tokenModifiers (vconcat (mapcar #'car slender-tok--mod-faces))
+          :formats ["relative"]
+          :multilineTokenSupport :false
+          :overlappingTokenSupport :false))
+   :workspace (list :semanticTokens (list :refreshSupport t)
+                    :workspaceFolders t)
+   :window (list :workDoneProgress t)
+   :lean (list :silentDiagnosticSupport t :incrementalDiagnosticSupport t)))
+
+(defun slender--buffers (conn)
+  "Return live document buffers served by CONN."
+  (cl-remove-if-not
+   (lambda (b) (eq (buffer-local-value 'slender--conn b) conn))
+   (plist-get (slender-conn-plist conn) :buffers)))
+
+(defun slender--on-request (conn method _params)
+  "Answer server request METHOD on CONN."
+  (pcase method
+    ("workspace/semanticTokens/refresh"
+     (dolist (b (slender--buffers conn))
+       (with-current-buffer b
+         ;; While checking runs, progress decides; see `slender-tok-progress'.
+         (unless (or slender-tok--request slender-tok--timer slender-progress)
+           (slender-tok-schedule))))
+     :null)
+    (_ :null)))
+
+(defvar slender-notification-functions nil
+  "Abnormal hook called with CONN, METHOD and PARAMS for each notification.")
+
+(defun slender--on-notification (conn method params)
+  "Dispatch notification METHOD with PARAMS from CONN."
+  (run-hook-with-args 'slender-notification-functions conn method params))
+
+(defun slender-buffer-of-uri (conn uri)
+  "Return the buffer of CONN showing URI."
+  (cl-find uri (slender--buffers conn)
+           :key (lambda (b) (buffer-local-value 'slender--uri b))
+           :test #'equal))
+
+(defun slender--on-exit (conn)
+  "Clean up after the server of CONN exits."
+  (remhash (slender-conn-root conn) slender--connections)
+  (dolist (b (slender--buffers conn))
+    (with-current-buffer b (setq slender--conn nil))))
+
+(defun slender--ready (conn result)
+  "Finish the handshake of CONN from the initialize RESULT."
+  (setf (slender-conn-capabilities conn) (plist-get result :capabilities))
+  (slender-rpc-notify conn "initialized" (make-hash-table))
+  (setf (slender-conn-plist conn) (plist-put (slender-conn-plist conn) :ready t))
+  (dolist (b (slender--buffers conn))
+    (with-current-buffer b (slender--attach))))
+
+(defun slender--connect (root)
+  "Return the connection for ROOT, starting a server when needed."
+  (or (gethash root slender--connections)
+      (let ((conn (slender-rpc-connect
+                   :name "slender" :root root
+                   :command (slender--server-command root)
+                   :on-notification #'slender--on-notification
+                   :on-request #'slender--on-request
+                   :on-exit #'slender--on-exit)))
+        (puthash root conn slender--connections)
+        (slender-rpc-request
+         conn "initialize"
+         (list :processId (emacs-pid)
+               :rootUri (concat "file://" (directory-file-name root))
+               :capabilities (slender--client-capabilities)
+               :clientInfo (list :name "slender")
+               :initializationOptions (list :hasWidgets t))
+         (lambda (r) (slender--ready conn r)))
+        conn)))
+
+(defvar slender-attach-hook nil "Run in a document buffer once it is open on the server.")
+
+(defun slender--attach ()
+  "Open this buffer on its ready connection."
+  (unless slender--attached
+    (setq slender--attached t)
+    (slender-doc-open)
+    (slender-tok-enable)
+    (slender-diag-enable)
+    (slender-nav-enable)
+    (slender-panel-enable)
+    (add-hook 'after-save-hook #'slender--restart-dependents nil t)
+    (slender-live-enable)
+    (run-hooks 'slender-attach-hook)))
+
+(defun slender--module-name (buffer)
+  "Return the module name of BUFFER, from its path below the project root."
+  (with-current-buffer buffer
+    (string-replace "/" "."
+                    (file-name-sans-extension
+                     (file-relative-name buffer-file-name
+                                         (slender-conn-root slender--conn))))))
+
+(defun slender--imports-p (buffer modules)
+  "Return non-nil when BUFFER imports one of MODULES."
+  (with-current-buffer buffer
+    (save-excursion
+      (save-restriction
+        (widen)
+        (goto-char (point-min))
+        (re-search-forward
+         (concat "^\\(?:public \\)?\\(?:meta \\)?import +\\(?:all +\\)?"
+                 (regexp-opt modules 'symbols))
+         nil t)))))
+
+(defun slender--dependents (buffer)
+  "Return open buffers depending on BUFFER, directly or through each other."
+  (let* ((conn (buffer-local-value 'slender--conn buffer))
+         (modules (list (slender--module-name buffer)))
+         (found nil) (grew t))
+    (while grew
+      (setq grew nil)
+      (dolist (b (slender--buffers conn))
+        (when (and (not (eq b buffer)) (not (memq b found))
+                   (slender--imports-p b modules))
+          (push b found)
+          (push (slender--module-name b) modules)
+          (setq grew t))))
+    found))
+
+(defun slender--restart-dependents ()
+  "Recheck open files that import this one, which was just saved.
+The workers rerun `lake setup-file', which rebuilds what they import."
+  (when slender--attached
+    (dolist (b (slender--dependents (current-buffer)))
+      (with-current-buffer b (slender-restart-file)))))
+
+(defun slender--detach ()
+  "Close this buffer on the server."
+  (when slender--attached
+    (setq slender--attached nil)
+    (slender-tok-disable)
+    (slender-doc-close)))
+
+(defun slender-start ()
+  "Connect this buffer to a language server."
+  (interactive)
+  (when (and slender-start-server
+             (or buffer-file-name (not (string-prefix-p " " (buffer-name)))))
+    (let ((conn (slender--connect (slender--root))))
+      (setq slender--conn conn
+            slender--uri (concat "file://"
+                                 (expand-file-name
+                                  (or buffer-file-name
+                                      (format "untitled-%s.lean" (md5 (buffer-name)))))))
+      (setf (slender-conn-plist conn)
+            (plist-put (slender-conn-plist conn) :buffers
+                       (cons (current-buffer)
+                             (plist-get (slender-conn-plist conn) :buffers))))
+      (when (plist-get (slender-conn-plist conn) :ready)
+        (slender--attach)))))
+
+(defvar slender-mode-syntax-table
+  (let ((st (make-syntax-table)))
+    (modify-syntax-entry ?/ ". 14nb" st)
+    (modify-syntax-entry ?- ". 123" st)
+    (modify-syntax-entry ?\n ">" st)
+    (modify-syntax-entry ?« "(»" st)
+    (modify-syntax-entry ?» ")«" st)
+    (modify-syntax-entry ?_ "_" st)
+    (modify-syntax-entry ?' "_" st)
+    (modify-syntax-entry ?! "_" st)
+    (modify-syntax-entry ?? "_" st)
+    (modify-syntax-entry ?. "." st)
+    st)
+  "Syntax table of `slender-mode'.")
+
+(require 'slender-keywords)
+
+(defconst slender--font-lock
+  `((,slender-keywords-regexp . 'slender-keyword)
+    ("\\_<\\(?:sorry\\|admit\\)\\_>" . 'slender-sorry)
+    ("\\_<[0-9][0-9_]*\\(?:\\.[0-9]+\\)?\\_>" . 'slender-number))
+  "Lexer tier of highlighting: available with no server at all.")
+
+(defconst slender--top-level
+  (concat "\\(?:@\\[.*\\]\\s-*\\)?"
+          (regexp-opt '("def" "theorem" "abbrev" "instance" "structure" "class" "inductive"
+                        "namespace" "section" "end" "open" "example" "axiom" "opaque"
+                        "universe" "variable" "import" "noncomputable" "private"
+                        "protected" "partial" "unsafe" "macro" "syntax" "notation"
+                        "mutual" "attribute" "set_option" "initialize")
+                      'symbols))
+  "Commands that start at the margin.")
+
+(defconst slender--opens-block
+  (concat (regexp-opt '(":=" "by" "where" "do" "=>" "then" "else" "with" "fun" "have") t)
+          "[ \t]*\\(?:--.*\\)?$")
+  "A line ending this way indents the next.")
+
+(defun slender--indent-for-line ()
+  "Return the column the current line should start at."
+  (save-excursion
+    (back-to-indentation)
+    (let ((case-fold-search nil)
+          (top (looking-at-p slender--top-level))
+          (bar (looking-at-p "|"))
+          (prev-indent 0) (opens nil) (prev-bar nil))
+      (when (= 0 (forward-line -1))
+        (while (and (not (bobp)) (looking-at-p "[ \t]*$")) (forward-line -1))
+        (back-to-indentation)
+        (setq prev-indent (current-column)
+              prev-bar (looking-at-p "|"))
+        (end-of-line)
+        (setq opens (save-excursion (beginning-of-line)
+                                    (re-search-forward slender--opens-block (pos-eol) t))))
+      (cond (top 0)
+            ((and bar prev-bar) prev-indent)
+            (opens (+ prev-indent 2))
+            (t prev-indent)))))
+
+(defun slender-indent-line ()
+  "Indent the current line.  Repeating cycles to two columns less."
+  (interactive)
+  (let* ((target (slender--indent-for-line))
+         (current (current-indentation))
+         (repeat (and (memq last-command '(indent-for-tab-command slender-indent-line))
+                      (= current target)))
+         (col (if (and repeat (>= target 2)) (- target 2) target))
+         (offset (- (current-column) current)))
+    (indent-line-to col)
+    (when (> offset 0) (move-to-column (+ col offset)))))
+
+;;;###autoload
+(define-derived-mode slender-mode prog-mode "Slender"
+  "Major mode for Lean 4."
+  :syntax-table slender-mode-syntax-table
+  (setq-local comment-start "-- "
+              comment-end ""
+              comment-start-skip "--+[ \t]*\\|/-+[ \t]*"
+              font-lock-defaults '(slender--font-lock)
+              indent-line-function #'slender-indent-line
+              indent-tabs-mode nil
+              beginning-of-defun-function #'slender-beginning-of-defun
+              end-of-defun-function #'slender-end-of-defun
+              add-log-current-defun-function #'slender-current-defun
+              outline-regexp slender--outline-regexp
+              outline-level #'slender--outline-level)
+  (add-hook 'kill-buffer-hook #'slender--detach nil t)
+  (add-hook 'change-major-mode-hook #'slender--detach nil t)
+  (slender-start))
+
+;;;###autoload
+(add-to-list 'auto-mode-alist '("\\.lean\\'" . slender-mode))
+
+(require 'slender-diag)
+(require 'slender-nav)
+(require 'slender-panel)
+(require 'slender-input)
+
+(define-key slender-mode-map (kbd "C-c C-i") #'slender-panel-toggle)
+(define-key slender-mode-map (kbd "C-c C-a") #'slender-code-action)
+(define-key slender-mode-map (kbd "C-c C-r") #'slender-rename)
+(define-key slender-mode-map (kbd "C-c C-h") #'slender-call-hierarchy)
+(define-key slender-mode-map (kbd "C-c C-f") #'slender-fold-toggle)
+(define-key slender-mode-map (kbd "C-c C-t") #'slender-goto-type-definition)
+(define-key slender-mode-map (kbd "C-c C-k") #'slender-input-show)
+(require 'slender-proof)
+(require 'slender-live)
+(require 'slender-craft)
+;; Org is heavy, so it comes in only with Org.
+(with-eval-after-load 'ob (require 'ob-slender))
+(define-key slender-mode-map (kbd "C-c C-n") #'slender-step-forward)
+(define-key slender-mode-map (kbd "C-c C-u") #'slender-step-backward)
+(define-key slender-mode-map (kbd "C-c C-z") #'slender-case-split)
+(define-key slender-mode-map (kbd "C-c C-g") #'slender-next-step)
+(define-key slender-mode-map (kbd "C-c C-v") #'slender-lens-mode)
+(define-key slender-mode-map (kbd "C-c C-@") #'slender-expand-selection)
+(define-key slender-mode-map (kbd "C-c C-SPC") #'slender-expand-selection)
+(define-key slender-mode-map (kbd "C-c C-d") #'slender-audit)
+(define-key slender-mode-map (kbd "C-c C-j") #'slender-minimize)
+(define-key slender-mode-map (kbd "C-c C-y") #'slender-fix-all)
+(define-key slender-mode-map (kbd "C-c C-c") #'slender-lake-build)
+(define-key slender-mode-map (kbd "C-c C-e") #'slender-eval)
+(define-key slender-mode-map (kbd "C-c C-b") #'slender-logpoint-toggle)
+(define-key slender-mode-map (kbd "C-c C-o") #'slender-preview)
+(define-key slender-mode-map (kbd "C-c C-p") #'slender-proof-tree)
+(define-key slender-mode-map (kbd "C-c C-l") #'slender-extract-lemma)
+(define-key slender-mode-map (kbd "C-c C-q") #'slender-query)
+(define-key slender-mode-map (kbd "C-c C-w") #'slender-repl)
+(define-key slender-mode-map (kbd "C-c C-s") #'slender-timing)
+(autoload 'slender-query "slender-consult" nil t)
+
+(add-hook 'slender-mode-hook
+          (lambda ()
+            (set-input-method "Lean")
+            (setq-local mode-line-process '(:eval (slender-mode-line)))))
+
+(provide 'slender)
+;;; slender.el ends here

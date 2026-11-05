@@ -1,0 +1,162 @@
+# -*- doom-docs -*-
+#+title:    :lang lean
+#+subtitle: For folks with too much to prove
+#+created:  September 10, 2019
+#+since:    21.12.0
+
+* Description :unfold:
+This module adds support for the [[https://leanprover.github.io/about/][Lean programming language]]. It
+supports Lean 4 by default (powered by [[pkg:nael]]), with optional support for Lean 3 behind a
+[[module:+v3]] flag. With [[module:+slender]], Lean 4 is powered by [[pkg:slender]] instead.
+
+Without =+slender=, this module behaves as Doom's own =:lang lean=.
+
+** Maintainers
+/This module has no dedicated maintainers./ [[doom-contrib-maintainer:][Become a maintainer?]]
+
+** Module flags
+- +lsp ::
+  Enable language server support. With [[pkg:nael]] this requires [[module::tools lsp]]. With
+  =+slender= it needs nothing from that module: [[pkg:slender]] is its own client, and without
+  this flag Lean files get syntax, keywords and input only, and no server starts.
+- +slender ::
+  Use [[pkg:slender]] instead of [[pkg:nael]].
+- +v3 ::
+  Include Lean 3 support, powered by [[pkg:lean-mode]].
+
+** Packages
+- [[package:lean-mode]] if [[module:+v3]]
+- [[package:nael]] unless [[module:+slender]]
+- [[package:nael-lsp]] if [[module:+lsp]] + [[module::tools lsp -eglot]], unless [[module:+slender]]
+- [[package:slender]] if [[module:+slender]]
+
+** Hacks
+- =+slender= removes =nael-mode= from ~auto-mode-alist~, since one language has one major mode.
+- ~eglot-code-actions~, ~eglot-rename~ and their =lsp-mode= twins are remapped in
+  ~slender-mode-map~, so =SPC c a= and =SPC c r= do what they do everywhere else.
+
+* Why +slender :unfold:
+[[pkg:nael]] gives Lean a mode and leaves the rest to a generic LSP client, which only knows
+the standard protocol. Lean's interesting state is outside it, in RPC calls for interactive
+goals. Measured on the same machine in a real frame, on a 1083-line and a 5427-line file:
+
+| Measure                                    | +slender  | Eglot     | lean4-mode |
+|--------------------------------------------+-----------+-----------+------------|
+| First semantic token on screen             | 0.35 s    | 3.9 s     | 16 s+      |
+| Distinct semantic faces on screen          | 11-14     | 0-3       | 1-3        |
+| Tokens complete at the end of the file     | yes       | no        | no         |
+| Longest startup stall                      | ~350 ms   | ~575 ms   | ~1900 ms   |
+| Typing during recheck, 5427 lines: stalls  | 20-24     | 16-18     | 28         |
+| Typing during recheck, 5427 lines: longest | 44-50 ms  | 39-40 ms  | 251 ms     |
+
+Eglot still leads on that last pair, by a small margin. Eglot is what =(lean +lsp)= uses on a
+=(lsp +eglot)= setup; nael itself was not benchmarked separately. Full method and raw numbers:
+=docs/bench.org= in the repository.
+
+* Installation
+[[id:01cffea4-3329-45e2-a892-95a384ab2338][Enable this module in your ~doom!~ block]]:
+#+begin_src emacs-lisp
+(add-to-list 'doom-module-load-path "~/dev/slender-mode/doom") ; until this is merged
+
+(doom! :lang
+       (lean +slender +lsp))
+#+end_src
+Then run =doom sync=.
+
+The =slender= binary is a Lean language server built for one Lean version. Build it with =nix
+build .#slender= or =lake build= in the repository. This module finds it on your =PATH=, or as
+=result/bin/slender= or =.lake/build/bin/slender= in the repository. A project pinning another
+Lean version, or a setup with no binary, falls back to =lake serve=: standard features keep
+working, and commands that need =slender serve= say so. =doom doctor= checks all of this.
+
+Lean itself is found through the binary, so nothing else needs to be on your =PATH=.
+
+* Usage
+Everything keeps its usual Doom key.
+
+| Key                     | Does                                                      |
+|-------------------------+-----------------------------------------------------------|
+| =gd=, =gD=, =K=           | definition, references, documentation                     |
+| =SPC c a=, =SPC c r=       | code action, rename; verified fixes come marked with ✓    |
+| =SPC c x=, =[e=, =]e=      | errors, through Flycheck or Flymake as you configured     |
+| =gr= + motion             | evaluate in the environment at point; the file stays as it is |
+| =SPC o r=                 | REPL over the environment of this file                    |
+| =SPC s o=                 | online lookup, with Loogle and the Lean docs              |
+| =vid=, =vad=               | select the body, or all, of a declaration                 |
+| =[g=, =]g=                 | previous, next tactic of this proof; the goal panel follows |
+| =za=                      | fold                                                      |
+| =[[=, =]]=                 | previous, next declaration                                |
+| =\= in insert state       | Unicode input: =\to= becomes =→=                            |
+
+Under =SPC m=:
+
+| Key     | Does                                                                     |
+|---------+--------------------------------------------------------------------------|
+| =i=       | goal panel                                                               |
+| =a=       | code action                                                              |
+| =n=       | next step: what each tactic would leave as goal                          |
+| =e=       | evaluate                                                                 |
+| =/=       | theorem search, live: =Nat.add, comm=                                     |
+| =b=       | =lake build=, with errors for =next-error=                                 |
+| =o=       | document preview                                                         |
+| =p t=     | proof tree                                                               |
+| =p s=     | case split on a variable                                                 |
+| =p m=     | remove tactics the proof does not need                                   |
+| =p l=     | lemma from the goal at point                                             |
+| =p f=     | apply every verified fix                                                 |
+| =p v=     | lens: the goal beside each tactic                                        |
+| =c a=     | audit: axioms each declaration rests on, =sorry= included                  |
+| =c t=     | where checking time went                                                 |
+| =c h=     | call hierarchy                                                           |
+| =c l=     | logpoint on this line, printed by evaluations below it                   |
+| =c r=     | recheck this file                                                        |
+
+In the goal panel: =RET= describes a subterm, applies a suggestion or expands a trace. =gd= jumps,
+=e= rewrites a subterm with implicits spelled out, =p= pins the panel and opens a new live one,
+and =i=, =t=, =l= filter instances, types and let values.
+
+Snippets: =thm=, =def=, =struct=, =ind=, =inst=, =ns=, =sec=, =ii=, =calc=, =hv=.
+
+* Configuration
+#+begin_src emacs-lisp
+;; Long files: check only as far as they have been shown.
+(setq slender-check-visible t)
+
+;; Let files see unsaved text of what they import.  On by default.
+(setq slender-live-imports nil)
+
+;; Elsewhere than the repository or PATH:
+(setq +lean-slender-program "/path/to/slender")
+
+;; Search for a way to finish the proof when point rests.  On by default.
+(setq slender-panel-auto-tools nil)
+#+end_src
+
+Faces are named =slender-theorem=, =slender-instance= and so on, and inherit from =font-lock= faces,
+so themes work unchanged. =M-x customize-group RET slender-faces= lists them all.
+
+For AI agents, =slender mcp= is an MCP server over stdio with the same verified tools.
+
+* Troubleshooting
+- Only keywords are coloured :: Run =doom doctor=. Most likely no server could start, or
+  =+lsp= is missing.
+- A command says it needs =slender serve= :: This project runs the stock server: the binary is
+  missing, or was built for another Lean version than =lean-toolchain= pins.
+- Goals never appear :: =M-x slender-rpc-show-log= after setting ~slender-rpc-log-size~.
+- =slender-rpc-errors= holds what handlers failed with.
+
+* Frequently asked questions
+** Why not reuse Eglot or lsp-mode?
+Their clients treat tokens as a font-lock pass over a flat list. Eglot drops Lean's refresh
+requests, so tokens beyond the checked prefix stay missing until the next edit. Interactive
+goals need Lean's RPC layer, which neither speaks. Everything visible here goes through
+ElDoc, xref, Flycheck or Flymake and ~completion-at-point~, so Vertico, Corfu, Consult and
+Embark work as they do with any other language.
+
+** Does it slow down startup?
+No. Nothing loads until a Lean file opens.
+
+** Moving from nael
+Replace =(lean +lsp)= with =(lean +slender +lsp)= and run =doom sync=. Abbreviations become the
+Lean input method: =\to= instead of nael's abbrev tables, with the table VS Code uses. Hooks on
+~nael-mode-hook~ move to ~slender-mode-hook~.

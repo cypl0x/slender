@@ -1,0 +1,5 @@
+# name: theorem
+# key: thm
+# --
+theorem ${1:name} ${2:(x : Nat)} : ${3:goal} := by
+  ${0:sorry}
