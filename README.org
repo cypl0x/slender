@@ -50,6 +50,7 @@ See =doom/lang/lean/README.org=.
 | C-c C-d   | SPC m A   | audit: axioms and sorry per declaration |
 | C-c C-v   | SPC m v   | lens: goal beside each tactic |
 | C-c C-x t | SPC m c d | trust diff against HEAD       |
+| C-c C-x g | SPC m c g | dependency graph, coloured by trust |
 | C-c RET   | SPC m m   | menu of every command         |
 | C-c ?     | SPC m ?   | explain the error on this line |
 | C-c C-n, C-c C-u | SPC m n, N | step through a proof   |

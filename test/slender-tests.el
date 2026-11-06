@@ -346,10 +346,20 @@
     (insert-file-contents (expand-file-name "README.org"))
     (goto-char (point-min))
     (let ((seen 0))
-      (while (re-search-forward "^| \\(C-c C-x t\\|C-c C-[a-zA-Z@]\\|C-c C-SPC\\) " nil t)
+      (while (re-search-forward "^| \\(C-c C-x [a-z]\\|C-c C-[a-zA-Z@]\\|C-c C-SPC\\) " nil t)
         (cl-incf seen)
         (should (commandp (lookup-key slender-mode-map (kbd (match-string 1))))))
       (should (> seen 10)))))
+
+(ert-deftest slender-graph-depths-order-users-after-used ()
+  (require 'slender-graph)
+  (let ((d (slender-graph-depths '("a" "b" "c") '(("b" . "a") ("c" . "b") ("c" . "a")))))
+    (should (= (gethash "a" d) 0))
+    (should (= (gethash "b" d) 1))
+    (should (= (gethash "c" d) 2)))
+  ;; A cycle, as mutual definitions give, must end.
+  (let ((d (slender-graph-depths '("x" "y") '(("x" . "y") ("y" . "x")))))
+    (should (numberp (gethash "x" d)))))
 
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))

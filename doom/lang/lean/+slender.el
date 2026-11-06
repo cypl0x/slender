@@ -56,7 +56,7 @@
   (require 'slender-consult)
 
   (set-popup-rule! "^\\*slender-goal" :side 'right :size 0.42 :select nil :quit nil :ttl nil)
-  (set-popup-rule! "^\\*slender-\\(timing\\|calls\\|tree\\|audit\\|preview\\|log\\)\\*"
+  (set-popup-rule! "^\\*slender-\\(timing\\|calls\\|tree\\|audit\\|preview\\|log\\|trust\\|graph\\|doctor\\|explain\\)\\*"
     :side 'bottom :size 0.3 :select t :quit t)
   (set-popup-rule! "^\\*slender-repl " :side 'bottom :size 0.3 :select t :quit nil :ttl nil)
 
@@ -139,6 +139,7 @@
         (:prefix ("c" . "check")
          :desc "Audit axioms"     "a" #'slender-audit
          :desc "Trust diff"       "d" #'slender-trust-diff
+         :desc "Graph"            "g" #'slender-graph
          :desc "Timing"           "t" #'slender-timing
          :desc "Call hierarchy"   "h" #'slender-call-hierarchy
          :desc "Logpoint"         "l" #'slender-logpoint-toggle

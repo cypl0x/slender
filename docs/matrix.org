@@ -90,6 +90,8 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Next step search, each with its result goal| V      |
 | Proof minimizer, each removal verified     | V      |
 | Trust audit per declaration                | V      |
+| Trust diff against HEAD                    | V for new axioms, T for the rest |
+| Dependency graph coloured by trust         | V for display, click untested |
 | Goal lens beside each tactic               | V      |
 | Logpoints on a private copy                | V      |
 | Unsaved text through imports for Lean      | V      |

@@ -110,6 +110,7 @@ Under =SPC m=:
 | =p v=     | lens: the goal beside each tactic                                        |
 | =c a=     | audit: axioms each declaration rests on, =sorry= included                  |
 | =c d=     | trust diff: new axioms and =sorry= against =HEAD=                           |
+| =c g=     | dependency graph of this file, coloured by what it rests on              |
 | =c t=     | where checking time went                                                 |
 | =c h=     | call hierarchy                                                           |
 | =c l=     | logpoint on this line, printed by evaluations below it                   |

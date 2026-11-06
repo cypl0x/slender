@@ -250,6 +250,8 @@ def scenarios : List (String × List Step) := [
     .type "q", .wait 300,
     .observe "(with-current-buffer \"craft.lean\" (goto-char (point-max)) (insert \"\\naxiom sneaky : 1 = 2\\n\") (save-buffer) (slender-trust-diff) (with-current-buffer \"*slender-trust*\" (buffer-string)))",
     .observe "(with-current-buffer \"craft.lean\" (delete-region (- (point-max) 22) (point-max)) (save-buffer) (buffer-modified-p))"]),
+  ("graph", [.wait 4500, ctrl "c", ctrl "x", .type "g", .wait 2000, .shot "e4-graph",
+    .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))"]),
   ("stock", [.wait 4500, ctrl "c", ctrl "q", .wait 300, .type "Nat.add", .key "Return", .wait 1500, .shot "b0-stock",
     .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 300)) (point-max)))"]),
   ("help", [.wait 5000, .observe "(with-current-buffer \"fixme.lean\" (mapcar (lambda (d) (plist-get d :code)) slender-diag--items))"]
@@ -287,7 +289,7 @@ def drive (r : Report) (name : String) : IO Unit := do
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
     else if name == "proof2" then "test/proof.lean"
     else if name == "log" then "test/prog.lean"
-    else if name == "craft" || name == "step" || name == "trust" then "test/craft.lean" else "test/sample.lean"
+    else if name == "craft" || name == "step" || name == "trust" || name == "graph" then "test/craft.lean" else "test/sample.lean"
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")] else [])
   try

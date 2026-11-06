@@ -147,7 +147,49 @@ def handleAudit (p : AuditParams) : RequestM (RequestTask (Array AuditItem)) := 
           axioms := ax.map toString, sorry_ := ax.contains ``sorryAx : AuditItem }
     return items.qsort (·.line < ·.line)
 
+/-! ## Graph: who uses whom within this file -/
+
+structure GraphNode where
+  name : String
+  kind : String
+  line : Nat
+  sorry_ : Bool
+  custom : Bool
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+structure GraphEdge where
+  user : String
+  used : String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+structure GraphResult where
+  nodes : Array GraphNode
+  edges : Array GraphEdge
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+def handleGraph (p : AuditParams) : RequestM (RequestTask GraphResult) := do
+  let audit ← handleAudit p
+  withWaitFindSnapAtPos p.position fun snap => do
+    let items ← match audit.get with
+      | .ok items => pure items
+      | .error e => throw e
+    let env := snap.env
+    let names := items.map (·.name)
+    let standard := #["propext", "Classical.choice", "Quot.sound", toString ``sorryAx]
+    let nodes := items.map fun i =>
+      { name := i.name, kind := i.kind, line := i.line, sorry_ := i.sorry_
+        custom := i.kind == "axiom" || i.axioms.any (!standard.contains ·) : GraphNode }
+    let mut edges := #[]
+    for i in items do
+      if let some c := env.find? i.name.toName then
+        for u in c.getUsedConstantsAsSet.toList do
+          let used := u.toString
+          if used != i.name && names.contains used then
+            edges := edges.push { user := i.name, used }
+    return { nodes, edges }
+
 builtin_initialize
+  registerBuiltinRpcProcedure `Slender.graph AuditParams GraphResult handleGraph
   registerLspRequestHandler "textDocument/selectionRange" SelectionParams (Array Json) handleSelection
   registerBuiltinRpcProcedure `Slender.proofLens LensParams (Array LensItem) handleLens
   registerBuiltinRpcProcedure `Slender.audit AuditParams (Array AuditItem) handleAudit
