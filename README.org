@@ -138,7 +138,7 @@ Pictures use the =doom-vibrant= theme, and =lake exe tasks shots= makes them aga
 
 * Use
 #+begin_src emacs-lisp
-(add-to-list 'load-path "~/dev/slender-mode/lisp")
+(add-to-list 'load-path "~/src/slender/lisp")
 (require 'slender)
 #+end_src
 The server is =nix build .#slender=, then put =slender= on =exec-path=. Without it the client
@@ -148,7 +148,7 @@ pinning another Lean, slender builds itself for that version in the background.
 *The manual covers everything:* =M-x slender-manual= or =C-c C-x m=, also =doc/slender.org=. =C-c RET=
 opens a menu of all commands, and =M-x slender-doctor= diagnoses problems.
 
-For Doom, before =(doom! ...)= add =(add-to-list 'doom-module-load-path "~/dev/slender-mode/doom")=,
+For Doom, before =(doom! ...)= add =(add-to-list 'doom-module-load-path "~/src/slender/doom")=,
 then use =(lean +slender +lsp)= and run =doom sync=. Without =+slender= the module is Doom's own.
 See =doom/lang/lean/README.org=, and the manual for its keys.
 

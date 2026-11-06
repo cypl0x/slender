@@ -132,7 +132,7 @@ File: slender.info,  Node: Plain Emacs,  Next: Doom Emacs,  Up: Installation
 2.1 Plain Emacs
 ===============
 
-     (add-to-list 'load-path "~/dev/slender-mode/lisp")
+     (add-to-list 'load-path "~/src/slender/lisp")
      (require 'slender)
 
    Build the server with ‘nix build .#slender’ in the repository, and
@@ -151,7 +151,7 @@ File: slender.info,  Node: Doom Emacs,  Next: Which server a project gets,  Prev
 
 Before the ‘doom!’ block in ‘init.el’:
 
-     (add-to-list 'doom-module-load-path "~/dev/slender-mode/doom")
+     (add-to-list 'doom-module-load-path "~/src/slender/doom")
 
    Then enable ‘(lean +slender +lsp)’ under ‘:lang’ and run ‘doom sync’.
 Run ‘doom sync’ again after updating, because Doom loads compiled copies
@@ -875,44 +875,44 @@ Node: Top180
 Node: Introduction1236
 Node: Installation2783
 Node: Plain Emacs2991
-Node: Doom Emacs3612
-Node: Which server a project gets4092
-Node: The first ten minutes5356
-Node: How it works7590
-Node: What verified means7823
-Node: Checking8427
-Node: Tiers8963
-Node: Unsaved edits across files9399
-Node: Reading and navigating9870
-Node: Proving11471
-Node: The goal panel12105
-Node: Writing proofs13728
-Node: Fixing errors14486
-Node: Is the statement any good?15357
-Node: Testing statements15824
-Node: Hardening proofs17166
-Node: Minimizing proofs17704
-Node: Running code18076
-Node: Evaluating18697
-Node: Watches19076
-Node: Recording a run19708
-Node: Logpoints21028
-Node: Reviewing changes21321
-Node: Semantic diff21774
-Node: Trust22632
-Node: Performance23347
-Node: Projects and files24280
-Node: Working with other packages24856
-Node: Completion and search25140
-Node: Diagnostics25479
-Node: Org25776
-Node: Doom Emacs (1)26060
-Node: AI agents26694
-Node: Customization27231
-Node: Troubleshooting29022
-Node: Developing slender30153
-Node: Limits30790
-Node: Index31499
+Node: Doom Emacs3607
+Node: Which server a project gets4082
+Node: The first ten minutes5346
+Node: How it works7580
+Node: What verified means7813
+Node: Checking8417
+Node: Tiers8953
+Node: Unsaved edits across files9389
+Node: Reading and navigating9860
+Node: Proving11461
+Node: The goal panel12095
+Node: Writing proofs13718
+Node: Fixing errors14476
+Node: Is the statement any good?15347
+Node: Testing statements15814
+Node: Hardening proofs17156
+Node: Minimizing proofs17694
+Node: Running code18066
+Node: Evaluating18687
+Node: Watches19066
+Node: Recording a run19698
+Node: Logpoints21018
+Node: Reviewing changes21311
+Node: Semantic diff21764
+Node: Trust22622
+Node: Performance23337
+Node: Projects and files24270
+Node: Working with other packages24846
+Node: Completion and search25130
+Node: Diagnostics25469
+Node: Org25766
+Node: Doom Emacs (1)26050
+Node: AI agents26684
+Node: Customization27221
+Node: Troubleshooting29012
+Node: Developing slender30143
+Node: Limits30780
+Node: Index31489
 
 End Tag Table
 

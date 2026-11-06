@@ -67,6 +67,8 @@ inductive Step where
   | shot (name : String)
   /-- Reads state from the live Emacs. Observation only, input stays real key events. -/
   | observe (expr : String)
+  /-- Waits until `expr` is true in Emacs. Time is what a loaded machine does not keep to. -/
+  | until_ (expr : String)
   /-- As `observe`, and fails unless the result has every one of `needles`. -/
   | expect (expr : String) (needles : List String)
 
@@ -93,6 +95,16 @@ def Session.play (s : Session) (r : Report) : Step → IO Unit
     let (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
     IO.println s!"observe {expr}\n  → {out.trimAscii}"
     if code != 0 then r.fail s!"observe {expr}"
+  | .until_ expr => do
+    let sock := (s.runtime / "emacs" / "drive").toString
+    let mut met := false
+    for _ in [:300] do
+      let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
+      if out.trimAscii.toString != "nil" && !(out.startsWith "*ERROR*") then
+        met := true
+        break
+      IO.sleep 100
+    unless met do r.fail s!"never true: {expr}"
   | .expect expr needles => do
     let sock := (s.runtime / "emacs" / "drive").toString
     let (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
@@ -145,6 +157,7 @@ def Step.describe : Step → String
   | .shot n => s!"shot {n}"
   | .observe e => s!"observe {(e.take 70).toString}"
   | .expect e _ => s!"expect {(e.take 70).toString}"
+  | .until_ e => s!"until {(e.take 70).toString}"
 
 /-- Says what happens next, at once, so a run that hangs has said where. -/
 def progress (what : String) : IO Unit := do
@@ -178,6 +191,9 @@ def Session.filmed (s : Session) (r : Report) (st : Step) : IO Unit := do
 def ctrl (k : String) : Step := .chord ["ctrl"] k
 
 /-- Goes to line `n` with M-g g, as a user would. -/
+/-- The file is checked and painted, whatever the machine was doing meanwhile. -/
+def settled : Step := .until_ "(cl-some (lambda (b) (with-current-buffer b (and (bound-and-true-p slender--attached) (null slender-progress) (bound-and-true-p slender-tok-stats) t))) (buffer-list))"
+
 def gotoLine (n : Nat) : List Step :=
   [.chord ["alt"] "g", .type "g", .wait 100, .type (toString n), .key "Return", .wait 300]
 
@@ -360,7 +376,7 @@ def scenarios : List (String × List Step) := [
     .observe "(with-current-buffer (window-buffer (frame-first-window)) (list (buffer-name) (line-number-at-pos) buffer-read-only slender--attached (slender-conn-root slender--conn) (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items) slender-tok-stats (hash-table-count slender--connections)))"]),
   ("pinned", [.wait 45000, .shot "f1-pinned",
     .observe "(with-current-buffer (window-buffer (frame-first-window)) (list major-mode slender--attached slender-tok-stats (and slender--conn (process-command (slender-conn-process slender--conn))) (with-current-buffer \" *slender-stderr*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 700)) (point-max)))))"]),
-  ("graph", [.wait 4500, ctrl "c", ctrl "x", .type "g", .wait 2000, .shot "e4-graph",
+  ("graph", [settled, ctrl "c", ctrl "x", .type "g", .until_ "(get-buffer \"*slender-graph*\")", .wait 300, .shot "e4-graph",
     .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))",
     -- The node of `magic`, as drawn in the screenshot above.
     -- wtype has no pointer, and a virtual pointer of wlrctl lives for one call, too short for
@@ -444,7 +460,8 @@ def scenarios : List (String × List Step) := [
   -- The tutorial of the manual, step by step. If this fails, the manual is lying to a beginner.
   ("tour", let buffer := "(with-current-buffer \"tour.lean\" (buffer-string))"
     let errors := "(with-current-buffer \"tour.lean\" (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items))"
-    ([.wait 3500] : List Step) ++ gotoLine 4 ++ ([ctrl "e", ctrl "b", ctrl "c", ctrl "i", .wait 1000, .shot "h0-tour-panel",
+    ([settled] : List Step) ++ gotoLine 4 ++ ([ctrl "e", ctrl "b", ctrl "c", ctrl "i",
+      .until_ "(and (get-buffer \"*slender-goal*\") (with-current-buffer \"*slender-goal*\" (string-search \"double n\" (buffer-string))))", .shot "h0-tour-panel",
       .expect "(with-current-buffer \"*slender-goal*\" (buffer-string))" ["double n = 2 * n"],
       ctrl "c", ctrl "g", .wait 3500, .shot "h1-tour-next", .key "Return", .wait 2500, .shot "h2-tour-done",
       .expect buffer ["grind [double]"], .expect errors ["0"]] : List Step)

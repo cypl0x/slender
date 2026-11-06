@@ -41,7 +41,7 @@ lists everything, and =slender-manual=, on =C-c C-x m=, opens this manual.
 ** Plain Emacs
 
 #+begin_src emacs-lisp
-(add-to-list 'load-path "~/dev/slender-mode/lisp")
+(add-to-list 'load-path "~/src/slender/lisp")
 (require 'slender)
 #+end_src
 
@@ -56,7 +56,7 @@ standard features of Lean's own server, without the richer highlighting or verif
 Before the =doom!= block in =init.el=:
 
 #+begin_src emacs-lisp
-(add-to-list 'doom-module-load-path "~/dev/slender-mode/doom")
+(add-to-list 'doom-module-load-path "~/src/slender/doom")
 #+end_src
 
 Then enable =(lean +slender +lsp)= under =:lang= and run =doom sync=. Run =doom sync= again after
