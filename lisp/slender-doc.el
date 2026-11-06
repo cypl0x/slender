@@ -78,6 +78,17 @@ one makes a whole batch linear instead of quadratic."
   "Return the TextDocumentIdentifier of this buffer."
   (list :uri slender--uri))
 
+(defun slender-doc-goal-point ()
+  "Return where to ask for the goal at point.
+Lean answers with the state after a tactic for any place past its first
+character.  For `sorry' that is no goal at all, while the goal it stands
+for is the one wanted, so anywhere on the word means its start."
+  (save-excursion
+    (let ((bounds (bounds-of-thing-at-point 'symbol)))
+      (if (and bounds (equal (buffer-substring-no-properties (car bounds) (cdr bounds)) "sorry"))
+          (car bounds)
+        (point)))))
+
 (defun slender-doc-position-params (&optional pos)
   "Return TextDocumentPositionParams at POS."
   (list :textDocument (slender-doc-identifier) :position (slender-doc-position pos)))

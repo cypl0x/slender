@@ -92,6 +92,12 @@ portable across versions."
                                (string-trim (buffer-string)))))))
           (string-suffix-p ver pin)))))
 
+(defun slender-manual ()
+  "Read the manual of slender-mode."
+  (interactive)
+  (let ((file (expand-file-name "doc/slender.info" (slender--source-root))))
+    (info file)))
+
 ;;; A server for each Lean
 
 (defcustom slender-build-for-pinned-lean t
@@ -532,6 +538,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 (define-key slender-mode-map (kbd "C-c C-x a") #'slender-abort)
 (define-key slender-mode-map (kbd "C-c C-x d") #'slender-trace)
 (define-key slender-mode-map (kbd "C-c C-x s") #'slender-spec-check)
+(define-key slender-mode-map (kbd "C-c C-x m") #'slender-manual)
 (define-key slender-mode-map (kbd "C-c C-x w") #'slender-watch-add)
 (define-key slender-mode-map (kbd "C-c C-x W") #'slender-watch-clear)
 (autoload 'slender-doctor "slender-help" nil t)

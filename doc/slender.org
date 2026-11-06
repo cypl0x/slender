@@ -1,0 +1,570 @@
+#+title: slender-mode
+#+subtitle: Lean 4 in Emacs, for writing proofs and for checking that they say what you meant
+#+author: The slender-mode authors
+#+language: en
+#+options: toc:nil num:t ^:nil
+#+export_file_name: slender
+#+texinfo_filename: slender.info
+#+texinfo_dir_category: Emacs
+#+texinfo_dir_title: slender: (slender).
+#+texinfo_dir_desc: Lean 4 in Emacs.
+
+* Introduction
+:PROPERTIES:
+:CUSTOM_ID: introduction
+:END:
+
+slender-mode is a complete Lean 4 environment for Emacs, written from scratch. It has two parts: a
+client in pure Emacs Lisp, and a language server in Lean that runs Lean's own server and adds to
+it. Everything uses the standard Emacs interfaces, so Flymake, Flycheck, xref, ElDoc, completion
+and Imenu work as they do elsewhere, and so do Vertico, Corfu, Consult, Embark and Marginalia.
+
+Three things set it apart.
+
+- It knows what your code means. :: Colours come from the elaborator, so a theorem, an instance
+  and a constructor look different, and an implicit binder looks different from an explicit one.
+- It proves its suggestions. :: A fix is elaborated on a private copy of your text before you see
+  it, and only fixes that leave the command free of errors and =sorry= are offered.
+- It looks past the proof. :: A proof shows that a statement holds, not that it is worth stating.
+  [[#statements][Statement checks]] find theorems that say nothing, and a [[#semantic-diff][semantic diff]] finds theorems that changed
+  meaning although nobody touched them.
+
+If you are new here, read [[#tutorial][the first ten minutes]]. If something does not work, run
+=M-x slender-doctor=, which says what is wrong and how to fix it. =slender-menu=, on =C-c RET=,
+lists everything, and =slender-manual=, on =C-c C-x m=, opens this manual.
+
+* Installation
+:PROPERTIES:
+:CUSTOM_ID: installation
+:END:
+
+** Plain Emacs
+
+#+begin_src emacs-lisp
+(add-to-list 'load-path "~/dev/slender-mode/lisp")
+(require 'slender)
+#+end_src
+
+Build the server with =nix build .#slender= in the repository, and put the =slender= binary on
+=exec-path=, or point =slender-program= at it. Files ending in =.lean= then open in =slender-mode=.
+
+Without the binary the client still works, using =lake serve= or =lean --server=. You then get the
+standard features of Lean's own server, without the richer highlighting or verified fixes.
+
+** Doom Emacs
+
+Before the =doom!= block in =init.el=:
+
+#+begin_src emacs-lisp
+(add-to-list 'doom-module-load-path "~/dev/slender-mode/doom")
+#+end_src
+
+Then enable =(lean +slender +lsp)= under =:lang= and run =doom sync=. Run =doom sync= again after
+updating, because Doom loads compiled copies of the files. See [[#doom][Doom Emacs]].
+
+** Which server a project gets
+
+Oleans do not transfer between Lean versions, so a project needs a server of its own version.
+slender chooses the first that applies.
+
+1. =slender-server-command=, if you set it.
+2. The =slender= binary, if its Lean version matches the project's =lean-toolchain=.
+3. A =slender= server built earlier for that Lean.
+4. =lake serve= from the =PATH=, for a project with a lakefile.
+5. =lean --server= from the =PATH=.
+6. The same two through the project's =flake.nix=, with =nix develop=.
+
+When 2 and 3 do not apply, slender builds itself for that Lean in the background, with the
+project's own Lean, while one of the others serves. This took about a minute on the machine it was
+developed on. The result is kept in =~/.cache/slender=, per Lean version and version of slender, and
+the server restarts by itself when the build is done. If the sources do not compile on that Lean,
+the build log is in =*slender-build*= and the stock server stays. This needs a checkout of
+slender, and =slender-build-for-pinned-lean= turns it off.
+
+* The first ten minutes
+:PROPERTIES:
+:CUSTOM_ID: tutorial
+:END:
+
+Open a new file =tour.lean= and type this. Unicode comes from a backslash and a name, as in every
+Lean editor: =\alpha= and a space give α, and =C-c C-k= says how to type the character at point.
+
+#+begin_src lean
+def double (n : Nat) : Nat := n + n
+
+theorem double_eq (n : Nat) : double n = 2 * n := by
+  sorry
+#+end_src
+
+Watch the colours settle. =double= and =double_eq= have different colours because one is a function
+and the other a theorem.
+
+Put point anywhere on =sorry= and press =C-c C-i=. The goal panel opens beside the code and follows
+point. It shows what =sorry= stands in for: =double n = 2 * n=.
+
+Press =C-c C-g= for the next step. Each suggestion comes with the goal it would leave, and each was
+tried first. What finishes the proof is listed first, and =RET= takes it. Because the goal mentions
+=double=, a definition of this file, the steps name it. Your proof is now done, and the mark in the
+fringe says so.
+
+Now make a mistake. In the theorem, change =double n= to =doubel n=. An error appears. Press =C-c C-a=,
+and the first action, marked =✓=, is to correct the name. It is there because slender tried it and the
+whole theorem checked. Press =RET=.
+
+Below the theorem add
+
+#+begin_src lean
+theorem silly (n : Nat) (h : n < 0) : n = 5 := by omega
+#+end_src
+
+Lean accepts this, and it is correct. Press =C-c C-x s=. The report says that the hypotheses
+contradict each other: no =n= satisfies =h=, so the theorem says nothing. A proof checker has no reason
+to tell you that.
+
+At the end of the file press =C-c C-x w=, clear the prompt, and enter =double 4=. The value =8= appears
+beside the code. Now change the body of =double= to =n + n + 1=. The watch follows and says =9=, and the
+=*slender-watch*= buffer keeps what it was. The proof of =double_eq= breaks, as it should. Clear the
+watch with =C-c C-x W=.
+
+That is the idea of slender-mode: the editor knows as much about your code as Lean does, and
+tells you while you work.
+
+* How it works
+:PROPERTIES:
+:CUSTOM_ID: concepts
+:END:
+
+** What verified means
+:PROPERTIES:
+:CUSTOM_ID: verified
+:END:
+
+Many features here say verified. It always means the same: the text was elaborated, on a private
+copy, from the state of the file before that command, and it produced no error and no =sorry=. Your
+buffer is not touched until you accept.
+
+This is a claim about Lean's elaborator accepting the text, at the moment it was tried. It is
+bounded: a speculative check stops at 20000 heartbeats, so something slow can go unreported, but
+what is reported has passed.
+
+** Checking
+
+Lean checks a file from the top, in parallel where it can, and it does not stop at the first
+error. Every edit cancels what is out of date and rechecks from there. Unchecked text is dimmed,
+and the mode line shows progress. Fringe marks show proved declarations.
+
+=slender-check-visible= makes Lean see a long file only as far as it has been shown, which is
+useful for opening large files quickly.
+
+** Tiers
+
+A buffer works in layers. Syntax, keywords, indentation and input need no server at all, so a file
+is readable at once, and stays so if the server cannot start. Semantic tokens and everything else
+arrive when the server is ready. With =slender-start-server= set to nil, you only get the first
+layer.
+
+** Unsaved edits across files
+
+Editing a file normally means imports see the saved version. With =slender-live-imports=, a
+buffer that has rested for =slender-live-delay= seconds is compiled to a private olean under
+=.lake/slender-shadow=, so files importing it see your unsaved text. Saving a file rechecks open
+files that import it.
+
+* Reading and navigating
+:PROPERTIES:
+:CUSTOM_ID: navigation
+:END:
+
+| Key       | Doom        | Command                             |
+|-----------+-------------+-------------------------------------|
+| M-.       | gd          | =xref-find-definitions=               |
+| M-?       | gD          | =xref-find-references=                |
+| C-c C-t   |             | =slender-goto-type-definition=        |
+| C-c C-h   | SPC m c h   | =slender-call-hierarchy=              |
+| C-c C-f   | za          | =slender-fold-toggle=                 |
+| C-c C-q   | SPC m /     | =slender-query=                       |
+| C-c C-SPC |             | =slender-expand-selection=            |
+| C-c C-k   | SPC m k     | =slender-input-show=                  |
+| C-c C-o   | SPC m o     | =slender-preview=                     |
+
+Going to a definition works for anything, including =Nat=: it opens the Lean sources of your
+toolchain, read-only, or the sources of a Lake package. These files join the server of the
+project you came from, so no second server starts.
+
+=slender-query= searches the environment by name and by type, and inserts the chosen constant.
+=slender-consult-query= does the same as you type, through Consult.
+
+=slender-expand-selection= selects the syntax around point, and then what encloses it. Lean's
+parser decides, so it never selects half a term. =slender-contract-selection= undoes one step.
+
+=slender-input-show= says how to type the character at point.
+
+=slender-preview= shows the documentation of the file as a document. It shows docstrings, and
+does not render Verso.
+
+=slender-rename= (=C-c C-r=) renames a symbol throughout the project.
+
+* Proving
+:PROPERTIES:
+:CUSTOM_ID: proving
+:END:
+
+| Key       | Doom        | Command                             |
+|-----------+-------------+-------------------------------------|
+| C-c C-i   | SPC m i     | =slender-panel-toggle=                |
+| C-c C-g   | SPC m n     | =slender-next-step=                   |
+| C-c C-z   | SPC m p s   | =slender-case-split=                  |
+| C-c C-l   | SPC m p l   | =slender-extract-lemma=               |
+| C-c C-n   | ]g          | =slender-step-forward=                |
+| C-c C-u   | [g          | =slender-step-backward=               |
+| C-c C-p   | SPC m p t   | =slender-proof-tree=                  |
+| C-c C-v   | SPC m p v   | =slender-lens-mode=                   |
+
+** The goal panel
+
+The panel shows the goals at point, the expected type, messages, and suggestions. It follows point
+after =slender-panel-delay= seconds. Subterms are interactive, as in the Lean infoview.
+
+| Key  | Doom | Command                         | Effect                                 |
+|------+------+---------------------------------+----------------------------------------|
+| RET  | RET  | =slender-panel-describe=          | Describe, apply, or expand a trace     |
+| e    | e    | =slender-panel-explicit=          | Rewrite with implicit arguments shown  |
+| M-.  | gd   | =slender-panel-goto=              | Go to the definition                   |
+| p    | p    | =slender-panel-pin=               | Freeze this panel, or thaw it          |
+| g    | gr   | =slender-panel-refresh=           | Redraw                                 |
+| i    | i    | =slender-panel-toggle-instances=  | Hide or show instance hypotheses       |
+| t    | t    | =slender-panel-toggle-types=      | Hide or show hypotheses that are types |
+| l    | l    | =slender-panel-toggle-values=     | Hide or show let values                |
+
+Pinned panels stay where they are, and you can have several. Goal changes are coloured. Traces
+expand when asked, so a large trace costs nothing until you look at it. User widgets, which run
+JavaScript in VS Code, show as text.
+
+With =slender-panel-auto-tools=, after =slender-panel-auto-delay= seconds at a =sorry= or an error
+the panel searches for a way to finish, among =simp_all=, =omega=, =grind=, =exact?= and others. For
+arithmetic goals it can also show a counterexample.
+
+** Writing proofs
+
+=slender-next-step= shows the next tactics that work, each with the goal it would leave, and
+inserts the one you choose. =slender-case-split= splits on a variable with one alternative per
+constructor. =slender-extract-lemma= turns the goal at point into a lemma above the declaration.
+
+=slender-step-forward= and =slender-step-backward= walk a finished proof one tactic at a time, with
+the panel following. =slender-proof-tree= shows the tactics of a declaration and their effect on
+the number of goals. =slender-lens-mode= shows the goal beside each tactic, as long as
+=slender-lens-width= allows.
+
+* Fixing errors
+:PROPERTIES:
+:CUSTOM_ID: fixing
+:END:
+
+| Key       | Doom        | Command                             |
+|-----------+-------------+-------------------------------------|
+| C-c C-a   | SPC m a     | =slender-code-action=                 |
+| C-c C-x f | SPC m f     | =slender-fix=                         |
+| C-c C-y   | SPC m p f   | =slender-fix-all=                     |
+| C-c ?     | SPC m ?     | =slender-explain=                     |
+| C-c C-e   | SPC m e     | =slender-eval=                        |
+
+=slender-code-action= offers all actions, with verified fixes first, marked =✓=. =slender-fix=
+applies a verified fix to this line. In Doom, =RET= on a line with an error does the same.
+
+=slender-fix-all= applies the first verified fix of every error, until none has one, and says how
+many errors remain.
+
+=slender-explain= explains a named Lean error, by default the one on this line.
+
+* Is the statement any good?
+:PROPERTIES:
+:CUSTOM_ID: statements
+:END:
+
+| Key       | Doom        | Command                             |
+|-----------+-------------+-------------------------------------|
+| C-c C-x s | SPC m c S   | =slender-spec-check=                  |
+| C-c C-x h | SPC m c H   | =slender-harden=                      |
+| C-c C-j   | SPC m p m   | =slender-minimize=                    |
+
+** Testing statements
+
+A theorem can be correct and useless. =slender-spec-check= tests the statements of the file, and
+lists what it found, worst first. =RET= goes to the theorem.
+
+| Finding  | Meaning                                                   | How it is shown             |
+|----------+-----------------------------------------------------------+-----------------------------|
+| vacuous  | The hypotheses contradict each other                      | They prove =False=            |
+| echo     | The conclusion is one of the hypotheses                   | =assumption= closes it        |
+| unused   | The proof never uses this hypothesis                      | It is absent from the term  |
+| needless | The theorem holds without this hypothesis                 | Automation proves it so     |
+| stronger | A stronger conclusion holds too                           | Automation proves that      |
+| known    | It follows directly from an existing theorem              | =exact?= finds it             |
+
+A finding is something that was shown, not a guess. Silence proves nothing, however: automation
+has a budget, and it can miss a contradiction. Hypotheses whose names start with an underscore are
+left alone, because that says the author knows. Declarations with a =sorry=, and theorems that a
+=structure= or =inductive= generates, are skipped.
+
+** Hardening proofs
+
+A bare =simp= depends on what the library marks =@[simp]=, so a proof can break when you update
+Lean. =slender-harden= replaces =simp=, =dsimp=, =simp_all= and =grind= calls in the proof at point by
+exactly what they used, such as =simp only [Nat.add_zero]= or =grind only=. Each one is kept only if
+the proof still checks.
+
+** Minimizing proofs
+
+=slender-minimize= removes tactics a proof does not need, checking after each removal.
+
+Both replace the declaration at once, and refuse if the buffer changed while they ran. =undo=
+brings the old text back.
+
+* Running code
+:PROPERTIES:
+:CUSTOM_ID: running
+:END:
+
+| Key       | Doom        | Command                             |
+|-----------+-------------+-------------------------------------|
+| C-c C-e   | SPC m e     | =slender-eval=                        |
+| C-c C-x w | SPC m c w   | =slender-watch-add=                   |
+| C-c C-x W | SPC m c W   | =slender-watch-clear=                 |
+| C-c C-x d | SPC m c D   | =slender-trace=                       |
+| C-c C-b   | SPC m c l   | =slender-logpoint-toggle=             |
+| C-c C-w   |             | =slender-repl=                        |
+
+None of these changes your file.
+
+** Evaluating
+
+=slender-eval= evaluates an expression in the environment at point, and shows the result beside the
+line. With a region, it evaluates the region. Commands like =#check= pass through as they are.
+=slender-repl= opens a REPL over the environment of the file.
+
+** Watches
+
+=slender-watch-add= pins an expression to this place in the file. Whenever checking finishes it is
+evaluated again in that environment, and its value sits beside the code, highlighted when it has
+changed. The =*slender-watch*= buffer keeps the last =slender-watch-history= values. A failure, which
+is what half typed code looks like, shows only until the next value and stays out of the history.
+
+A slow expression runs again after every edit, and nothing limits that, so watch cheap ones.
+
+** Recording a run
+
+Lean's interpreter cannot stop at a breakpoint, so slender records instead. =slender-trace= runs
+an expression, records the =do= statements of the declaration at point, and replays them, showing
+the variables in scope beside each line. Going back costs the same as going forward.
+
+| Key | Command                  |
+|-----+--------------------------|
+| n   | =slender-trace-next=       |
+| p   | =slender-trace-previous=   |
+| l   | =slender-trace-to-line=    |
+| <   | =slender-trace-first=      |
+| >   | =slender-trace-last=       |
+| q   | =slender-trace-quit=       |
+
+=slender-trace-to-line= goes to the next time the run reached the line of point. Values that the
+last step changed are highlighted. The buffer is read-only during a replay.
+
+With a prefix argument, the declarations above are recorded too, so the steps go into what your code
+calls, within this file.
+
+A run that fails can be stepped up to the failure, and the last step says why it ended. An endless
+loop stops at =slender-trace-seconds= or at a 2 MB recording, whichever is first.
+
+This works in =do= blocks of code that can do =IO=. Pure code gets a message saying so. Only variables
+Lean can print are shown.
+
+** Logpoints
+
+=slender-logpoint-toggle= marks a line, and the variables you name print when a run reaches it,
+in =slender-eval= below that line. The lines exist only on a private copy.
+
+* Reviewing changes
+:PROPERTIES:
+:CUSTOM_ID: reviewing
+:END:
+
+| Key       | Doom        | Command                             |
+|-----------+-------------+-------------------------------------|
+| C-c C-x = | SPC m c =   | =slender-semantic-diff=               |
+| C-c C-x t | SPC m c d   | =slender-trust-diff=                  |
+| C-c C-d   | SPC m c a   | =slender-audit=                       |
+| C-c C-x g | SPC m c g   | =slender-graph=                       |
+
+** Semantic diff
+:PROPERTIES:
+:CUSTOM_ID: semantic-diff
+:END:
+
+A line diff shows what text changed. =slender-semantic-diff= compares this file with =HEAD= by
+elaborated terms, and reports what changed in meaning, most important first.
+
+- statement changed :: The claim itself moved. Both versions are shown.
+- same text, new meaning :: The theorem's own text did not change, but it mentions a definition
+  that did, directly or through other definitions. =git diff= does not show this at all.
+- definition changed :: The behaviour of a definition moved.
+- removed, new :: As they say.
+- proof changed :: The statement is the same, so this is safe.
+
+It saves the buffer first, needs the file to be in git, and looks at one file: a change in an
+imported file does not count.
+
+** Trust
+
+=slender-audit= lists what each declaration rests on: its axioms, and whether =sorry= is among them.
+=slender-trust-diff= shows what changed in that against =HEAD=, so a new axiom or a =sorry= reached
+through a lemma stands out. =slender audit FILE= gives the same data in the shell, for CI.
+
+=slender-graph= draws the declarations of the file by dependency, coloured by what they rest on, so a
+=sorry= shows as a red path to everything that inherits it. Click a node, or press =RET= and name it, to
+go to its source. =slender-graph-limit= bounds what is drawn.
+
+* Performance
+:PROPERTIES:
+:CUSTOM_ID: performance
+:END:
+
+| Key       | Doom        | Command                             |
+|-----------+-------------+-------------------------------------|
+| C-c C-s   | SPC m c t   | =slender-timing=                      |
+| C-c C-x p | SPC m c %   | =slender-profile=                     |
+| C-c C-x a | SPC m c x   | =slender-abort=                       |
+
+=slender-timing= shows where checking spent its time, by command, slowest first.
+
+=slender-profile= shows what each tactic of the proof at point costs, beside it, with the costliest
+marked. Press it again, or run =slender-profile-clear=, to remove the times. Times differ between
+runs, so read them as relative. A tactic that expands to other text may get no time.
+
+=slender-abort= stops checking at the running command, so a runaway =decide= does not hold up your
+machine. Press it again to go on. Editing above that point still rechecks, up to it.
+
+* Projects and files
+:PROPERTIES:
+:CUSTOM_ID: projects
+:END:
+
+| Key     | Doom      | Command                  |
+|---------+-----------+--------------------------|
+| C-c C-c | SPC m b   | =slender-lake-build=       |
+
+=slender-lake-build= runs =lake build= with errors as =next-error= targets. =slender-restart-file=
+rechecks a file against the current state of its imports, and =slender-restart-server= starts
+the server of the project anew. =slender-start= connects a buffer by hand.
+
+* Working with other packages
+:PROPERTIES:
+:CUSTOM_ID: integrations
+:END:
+
+** Completion and search
+
+Completion goes through =completion-at-point=, so Corfu and Company work. =slender-query= and
+=xref= go through =completing-read=, so Vertico and Consult work.
+
+** Diagnostics
+
+=slender-diagnostics-ui= selects =flymake=, =flycheck=, or nil for the panel only. Doom sets it from
+your =:checkers= module.
+
+** Org
+
+=ob-slender= evaluates =lean= source blocks in Org, with sessions through =:session=.
+
+#+begin_src org
+,#+begin_src lean
+#eval 1 + 1
+,#+end_src
+#+end_src
+
+** Doom Emacs
+:PROPERTIES:
+:CUSTOM_ID: doom
+:END:
+
+The module replaces =:lang lean=, and =(lean +slender +lsp)= turns it on. Without =+slender= it
+behaves as Doom's own. Keys use the localleader, =SPC m= by default, and the tables in this manual
+list them. It adds =RET= on an error to fix it, the text object =d= for a declaration, a Consult
+search, snippets, a Flycheck bridge and =doom doctor= checks. =doom/lang/lean/README.org= has the
+details, and replay keys take over normal state during a replay.
+
+** AI agents
+
+=slender mcp= is an MCP server over stdio, for the project in its working directory. Its tools are
+=lean_check=, =lean_goal=, =lean_fixes= (verified), =lean_finish= (verified, or a counterexample),
+=lean_next_step= (each with its resulting goal), =lean_search=, =lean_eval= and =lean_audit=. Lines are
+1-based. For Claude Code:
+
+#+begin_src sh
+claude mcp add lean -- slender mcp
+#+end_src
+
+* Customization
+:PROPERTIES:
+:CUSTOM_ID: customization
+:END:
+
+All options are in the customize group =slender=.
+
+| Option                          | Default     | Meaning                                       |
+|---------------------------------+-------------+-----------------------------------------------|
+| =slender-program=                 | "slender"   | The binary                                    |
+| =slender-server-command=          | nil         | Command list; nil selects automatically       |
+| =slender-start-server=            | t           | nil gives the lexer tier only                 |
+| =slender-build-for-pinned-lean=   | t           | Build for a project's Lean                    |
+| =slender-check-visible=           | nil         | Check only as far as shown                    |
+| =slender-diagnostics-ui=          | flymake     | =flymake=, =flycheck=, or nil                     |
+| =slender-live-imports=            | t           | Imports see unsaved text                      |
+| =slender-live-delay=              | 1.0         | Rest before compiling for that                |
+| =slender-panel-delay=             | 0.03        | Rest before the panel follows                 |
+| =slender-panel-auto-tools=        | t           | Search for suggestions                        |
+| =slender-panel-auto-delay=        | 0.5         | Rest before that search                       |
+| =slender-panel-hide-instances=    | nil         | Hide instance hypotheses                      |
+| =slender-panel-hide-types=        | nil         | Hide hypotheses that are types                |
+| =slender-panel-hide-values=       | nil         | Hide let values                               |
+| =slender-lens-width=              | 70          | Longest goal in a lens                        |
+| =slender-graph-limit=             | 150         | Most declarations drawn                       |
+| =slender-trace-seconds=           | 10          | Longest recording                             |
+| =slender-watch-history=           | 8           | Values kept per watch                         |
+| =slender-rpc-log-size=            | 0           | Messages logged; 0 disables                   |
+
+* Troubleshooting
+:PROPERTIES:
+:CUSTOM_ID: troubleshooting
+:END:
+
+Start with =M-x slender-doctor=. It reports the binary, the toolchain, what is running, and what to
+do about each.
+
+- The buffer is white, with no colours. :: The server did not start, or is still building imports.
+  =slender-doctor= shows which, with the server's stderr. Check the =*slender-build*= buffer too.
+- New commands are missing in Doom. :: Run =doom sync= and restart. Doom loads compiled copies.
+- Errors in another file are out of date. :: Run =slender-restart-file=, or save the imported file.
+- A file checks forever. :: =slender-abort= stops it, and =slender-timing= or =slender-profile= shows
+  where the time goes.
+- Colours look wrong after edits. :: =slender-tok-verify= compares the client's tokens with a fresh
+  answer, and =slender-tok-describe= shows the tokens at point. Please report a mismatch.
+- Anything else. :: Set =slender-rpc-log-size= to a number and retry, to see the protocol.
+
+* Limits
+:PROPERTIES:
+:CUSTOM_ID: limits
+:END:
+
+What slender does not do, so that you need not find out the hard way.
+
+- It cannot stop a running program. Recording replaces breakpoints, and works in =IO= code.
+- JavaScript widgets appear as text.
+- Lean's interpreter limits what a recording or watch can see across files.
+- Verified means accepted by the elaborator within a budget. See [[#verified][What verified means]].
+- It was developed and tested on Linux with Lean 4.35. Mathlib has not been tested. Large files were
+  measured on core Lean sources of up to 5427 lines.
+
+* Index
+:PROPERTIES:
+:INDEX: cp
+:END:

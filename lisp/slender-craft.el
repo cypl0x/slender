@@ -274,7 +274,7 @@ Every line comes from elaborating that tactic on a private copy."
          (table (mapcar (lambda (a) (cons (plist-get a :title) a)) actions)))
     (unless table (user-error "No step works here"))
     (slender--perform-action
-     (cdr (assoc (completing-read "Next step: " table nil t) table)))))
+     (cdr (assoc (completing-read "Next step: " table nil t nil nil (caar table)) table)))))
 
 ;;; Case split
 

@@ -97,6 +97,26 @@
                             t))
                         slender-diag--marks))))
 
+(defun slender-diag--refutes-p (d)
+  "Return non-nil when diagnostic D means that a proof is not finished."
+  (or (eql (plist-get d :severity) 1)
+      (string-search "sorry" (or (plist-get d :message) ""))))
+
+(defun slender-diag--refute-marks (items)
+  "Remove the checkmark of each declaration that one of ITEMS shows is unfinished.
+No order of notifications may leave a mark on a broken proof.  Marks are
+otherwise pruned when checking ends, of which a small file reports
+nothing.  This costs per problem, not per mark, as a long file has many."
+  (dolist (d items)
+    (when (slender-diag--refutes-p d)
+      (let* ((pos (slender-doc-pos (plist-get (plist-get d :range) :start)))
+             (start (or (slender-doc--command-start pos) pos))
+             (end (or (slender-doc--boundary pos) (point-max))))
+        (dolist (o (overlays-in start end))
+          (when (overlay-get o 'slender-mark)
+            (setq slender-diag--marks (delq o slender-diag--marks))
+            (delete-overlay o)))))))
+
 (defvar slender-diag-interval 0.2
   "Least seconds between repaints of arriving diagnostics.")
 
@@ -150,7 +170,10 @@ The first of a burst shows at once, so a fresh error is not delayed."
         ;; After an edit this list is partial while checking catches up, and removing
         ;; marks to add them again costs thousands of overlay changes.  Pruning waits
         ;; for the end of checking.
-        (slender-diag--add-marks fresh)))))
+        (slender-diag--add-marks fresh)))
+      ;; A new mark may land on a declaration with an older problem.
+      (slender-diag--refute-marks
+       (if (cl-some (lambda (d) (slender-diag--tagged d 2)) fresh) slender-diag--items fresh))))
 
 (defvar slender-progress-interval 0.25
   "Least seconds between redraws of the checking boundary.")

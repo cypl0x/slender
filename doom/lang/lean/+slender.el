@@ -126,6 +126,7 @@
         :desc "Menu"              "m" #'slender-menu
         :desc "Explain error"     "?" #'slender-explain
         :desc "Doctor"            "d" #'slender-doctor
+        :desc "Manual"            "M" #'slender-manual
         :desc "Goal panel"        "i" #'slender-panel-toggle
         :desc "Code action"       "a" #'slender-code-action
         :desc "Fix this line"     "f" #'slender-fix
@@ -153,7 +154,7 @@
          :desc "Restart file"     "r" #'slender-restart-file
          :desc "Restart server"   "s" #'slender-restart-server
          :desc "Stop or resume"   "x" #'slender-abort
-         :desc "Record a run"     "d" #'slender-trace
+         :desc "Record a run"     "D" #'slender-trace
          :desc "Test statements"  "S" #'slender-spec-check
          :desc "Pin simp, grind"  "H" #'slender-harden
          :desc "Watch expression" "w" #'slender-watch-add

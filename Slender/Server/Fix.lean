@@ -182,6 +182,29 @@ def stepTactics : Array String :=
   #["intros", "constructor", "simp", "simp_all", "split", "ext", "funext",
     "apply And.intro", "exists", "rfl", "omega", "decide"]
 
+/--
+Definitions of this file that `goal` mentions. The usual next step about a definition you just
+wrote is to unfold it, and no fixed list of tactics can name it.
+-/
+private def ownDefinitions (before : Snapshots.Snapshot) (goal : String) : Array String :=
+  let env := before.env
+  let scope := before.cmdState.scopes.head!.currNamespace
+  let isWord (c : Char) := c.isAlphanum || c == '_' || c == '.' || c == '\''
+  let words := (goal.split (!isWord ·)).toList.map (·.toString) |>.eraseDups
+  let own (word : String) : Bool :=
+    [word.toName, scope ++ word.toName].any fun n =>
+      match env.find? n with
+      | some (.defnInfo _) => (env.getModuleIdxFor? n).isNone
+      | _ => false
+  (words.filter own).toArray.extract 0 3
+
+/-- Steps that name what the goal is about. -/
+private def namedSteps (names : Array String) : Array String :=
+  if names.isEmpty then #[] else
+    let list := ", ".intercalate names.toList
+    #[s!"grind [{list}]", s!"simp [{list}]; omega", s!"simp [{list}]",
+      s!"unfold {" ".intercalate names.toList}"]
+
 /-- The goal text printed by `trace_state`, without the hypotheses. -/
 private def targetOf (state : String) : String :=
   match (state.splitOn "⊢").getLast? with
@@ -209,13 +232,16 @@ private def steps (before : Snapshots.Snapshot) (file src : String) (stop : Stri
   let some c := (finishCandidates text line tail)[0]? | return #[]
   let indent := String.ofList <| List.replicate (text.utf8PosToLspPos c.start).character ' '
   let current := (← tryStep before file src stop c indent "skip").map (·.2)
-  let tasks ← stepTactics.mapM fun t => IO.asTask (tryStep before file src stop c indent t)
+  let named := namedSteps (ownDefinitions before (current.getD ""))
+  let tasks ← (stepTactics ++ named).mapM fun t =>
+    IO.asTask (tryStep before file src stop c indent t)
   let mut out := #[]
   for t in tasks do
     if let .ok (some r) := ← IO.wait t then
       -- A step that leaves the goal as it was is no step.
       if some r.2 != current then out := out.push r
-  return out
+  -- What finishes the proof comes first.
+  return out.filter (·.2 == "done") ++ out.filter (·.2 != "done")
 
 /-- What `omega` says about the goal when it fails with a counterexample. -/
 private def counterexample? (before : Snapshots.Snapshot) (fileName src : String)
@@ -255,12 +281,15 @@ def provider : CodeActionProvider := fun p snap => do
     let some c := (finishCandidates text p.range.start.line tail)[0]? | return #[]
     let indent := String.ofList <| List.replicate (text.utf8PosToLspPos c.start).character ' '
     return found.map fun (tac, goal) =>
+      -- A step that finishes was checked in place of what follows, and has to replace it.
+      -- Any other step goes above, so that what follows can stand for what is left.
+      let closes := goal == "done"
       { eager := {
           title := s!"→ {tac}  ⟶  {goal}"
           kind? := some stepKind
           edit? := some <| .ofTextEdit doc.versionedIdentifier {
-            range := text.utf8RangeToLspRange ⟨c.start, c.start⟩
-            newText := s!"{tac}\n{indent}" } } }
+            range := text.utf8RangeToLspRange ⟨c.start, if closes then c.stop else c.start⟩
+            newText := if closes then tac else s!"{tac}\n{indent}" } } }
   let cs := if finishing then finishCandidates text p.range.start.line tail else plain
   let file := doc.meta.mod.toString
   let good ← verified before file text.source containing.endPos cs

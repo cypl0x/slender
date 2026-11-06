@@ -18,45 +18,48 @@ Lean that hosts Lean's own watchdog and worker and adds to them.
 (require 'slender)
 #+end_src
 The server is =nix build .#slender=, then put =slender= on =exec-path=. Without it the client
-falls back to =lake serve= or =lean --server=, with core tokens only and no verified fixes. A
-project pinning a different Lean version also falls back, since oleans do not transfer.
+uses =lake serve= or =lean --server=, with core tokens only and no verified fixes. For a project
+pinning another Lean, slender builds itself for that version in the background.
+
+*The manual covers everything:* =M-x slender-manual= or =C-c C-x m=, also =doc/slender.org=. =C-c RET=
+opens a menu of all commands, and =M-x slender-doctor= diagnoses problems.
 
 For Doom, before =(doom! ...)= add =(add-to-list 'doom-module-load-path "~/dev/slender-mode/doom")=,
 then use =(lean +slender +lsp)= and run =doom sync=. Without =+slender= the module is Doom's own.
-See =doom/lang/lean/README.org=.
+See =doom/lang/lean/README.org=, and the manual for its keys.
 
-| Key       | Doom      | Command                       |
-|-----------+-----------+-------------------------------|
-| C-c C-i   | SPC m i   | goal panel                    |
-| C-c C-a   | SPC m a   | code action, verified first   |
-| C-c C-q   | SPC m q   | theorem search                |
-| C-c C-s   | SPC m T   | timing per command            |
-| C-c C-p   | SPC m p   | proof tree                    |
-| C-c C-e   | SPC m e   | evaluate at point             |
-| C-c C-b   | SPC m b   | logpoint on this line         |
-| C-c C-o   | SPC m o   | document preview              |
-| C-c C-l   | SPC m l   | lemma from goal               |
-| C-c C-r   | SPC m r   | rename                        |
-| C-c C-h   | SPC m h   | call hierarchy                |
-| C-c C-f   | SPC m f   | fold                          |
-| C-c C-t   | SPC m t   | go to type definition         |
-| C-c C-k   | SPC m k   | how to type this character    |
-| M-.       | gd        | definition                    |
+| Key | Command                       |
+|---+---|
+| C-c C-i | goal panel                    |
+| C-c C-a | code action, verified first   |
+| C-c C-q | theorem search                |
+| C-c C-s | timing per command            |
+| C-c C-p | proof tree                    |
+| C-c C-e | evaluate at point             |
+| C-c C-b | logpoint on this line         |
+| C-c C-o | document preview              |
+| C-c C-l | lemma from goal               |
+| C-c C-r | rename                        |
+| C-c C-h | call hierarchy                |
+| C-c C-f | fold                          |
+| C-c C-t | go to type definition         |
+| C-c C-k | how to type this character    |
+| M-. | definition                    |
 
-| C-c C-g   | SPC m g   | next step, with the goal each leaves |
-| C-c C-z   | SPC m s   | case split on a variable      |
-| C-c C-j   | SPC m m   | remove tactics not needed     |
-| C-c C-y   | SPC m F   | apply every verified fix      |
-| C-c C-d   | SPC m A   | audit: axioms and sorry per declaration |
-| C-c C-v   | SPC m v   | lens: goal beside each tactic |
-| C-c C-x f | SPC m f, RET | fix this line, verified   |
-| C-c C-x t | SPC m c d | trust diff against HEAD       |
-| C-c C-x g | SPC m c g | dependency graph, coloured by trust |
-| C-c RET   | SPC m m   | menu of every command         |
-| C-c ?     | SPC m ?   | explain the error on this line |
-| C-c C-n, C-c C-u | SPC m n, N | step through a proof   |
-| C-c C-SPC | SPC m SPC | expand selection by syntax    |
-| C-c C-c   | SPC m c   | lake build, errors for next-error |
+| C-c C-g | next step, with the goal each leaves |
+| C-c C-z | case split on a variable      |
+| C-c C-j | remove tactics not needed     |
+| C-c C-y | apply every verified fix      |
+| C-c C-d | audit: axioms and sorry per declaration |
+| C-c C-v | lens: goal beside each tactic |
+| C-c C-x f | fix this line, verified   |
+| C-c C-x t | trust diff against HEAD       |
+| C-c C-x g | dependency graph, coloured by trust |
+| C-c RET | menu of every command         |
+| C-c ? | explain the error on this line |
+| C-c C-n, C-c C-u | step through a proof   |
+| C-c C-SPC | expand selection by syntax    |
+| C-c C-c | lake build, errors for next-error |
 
 In the panel: RET describes a subterm, applies a suggestion or expands a trace. =e= rewrites a
 subterm with implicits, =M-.= jumps, =p= pins, =i t l= filter.

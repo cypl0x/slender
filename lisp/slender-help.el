@@ -170,6 +170,7 @@
     ("D" "Record a run and step it" slender-trace)
     ("V" "Test the statements" slender-spec-check)
     ("H" "Pin simp and grind" slender-harden)
+    ("M" "Read the manual" slender-manual)
     ("=" "Semantic diff" slender-semantic-diff)
     ("%" "Time each tactic" slender-profile)
     ("w" "Watch an expression" slender-watch-add)

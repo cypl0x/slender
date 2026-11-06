@@ -246,6 +246,28 @@
       (slender-diag--prune-marks)
       (should (= 1 (length slender-diag--marks))))))
 
+(ert-deftest slender-no-mark-on-a-broken-proof ()
+  "A checkmark beside an error would be the worst thing this client can show."
+  (with-temp-buffer
+    (insert "theorem a : p := by\n  grind\n\ntheorem b : q := by\n  simp\n")
+    (let* ((at (lambda (l) (list :start (list :line l :character 0)
+                                 :end (list :line l :character 1))))
+           (done (lambda (l) (list :leanTags [2] :range (funcall at l)))))
+      (slender-diag--apply (list :diagnostics (vector (funcall done 0) (funcall done 3))))
+      (should (= 2 (length slender-diag--marks)))
+      ;; An error in the first proof takes its mark, and only that one.
+      (slender-diag--apply
+       (list :diagnostics (vector (funcall done 0) (funcall done 3)
+                                  (list :severity 1 :message "no goals" :range (funcall at 1)))))
+      (should (= 1 (length slender-diag--marks)))
+      (should (= 4 (line-number-at-pos (overlay-start (car slender-diag--marks)))))
+      ;; A `sorry' counts, though Lean reports it as a warning.
+      (slender-diag--apply
+       (list :diagnostics (vector (funcall done 3)
+                                  (list :severity 2 :message "declaration uses `sorry'"
+                                        :range (funcall at 3)))))
+      (should-not slender-diag--marks))))
+
 (ert-deftest slender-defun-motion ()
   (with-temp-buffer
     (let ((slender-mode-hook nil))
@@ -545,6 +567,81 @@
   (should (eq (slender-profile--face 90.0 90.0) 'slender-profile-worst))
   (should (eq (slender-profile--face 50.0 90.0) 'slender-profile-costly))
   (should (eq (slender-profile--face 1.0 90.0) 'slender-profile-cheap)))
+
+(defun slender-tests--manual ()
+  "Return the text of the manual."
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "doc/slender.org"))
+    (buffer-string)))
+
+(defun slender-tests--load-all ()
+  "Load every part of the client."
+  (dolist (file (directory-files (expand-file-name "lisp") nil "\\`slender.*\\.el\\'"))
+    (require (intern (file-name-sans-extension file)))))
+
+(ert-deftest slender-manual-documents-everything ()
+  "A command or option nobody can read about might as well not exist."
+  (slender-tests--load-all)
+  (let ((manual (slender-tests--manual)) missing)
+    (mapatoms
+     (lambda (s)
+       (let ((name (symbol-name s)))
+         (when (and (string-prefix-p "slender-" name)
+                    (not (string-search "--" name))
+                    (or (and (commandp s)
+                             ;; Modes of buffers that commands open are not called by hand.
+                             (not (string-suffix-p "-mode" name))
+                             ;; For reports of mode lines and of the developers' own.
+                             (not (member name '("slender-indent-line" "slender-spec-visit"))))
+                        (and (custom-variable-p s) (not (string-suffix-p "-hook" name))))
+                    (not (string-search (concat "=" name "=") manual)))
+           (push name missing)))))
+    (should-not (sort missing #'string<))))
+
+(ert-deftest slender-manual-names-only-what-exists ()
+  "The manual must not tell anyone to run something that is gone."
+  (slender-tests--load-all)
+  (let ((manual (slender-tests--manual)) (start 0) missing)
+    (while (string-match "=\\(slender-[a-z-]+\\)=" manual start)
+      (let ((name (match-string 1 manual)))
+        (setq start (match-end 0))
+        (unless (or (fboundp (intern name)) (boundp (intern name)))
+          (push name missing))))
+    (should-not missing)))
+
+(ert-deftest slender-manual-keys-are-bound ()
+  "Each key in a table of the manual runs the command of that row."
+  (slender-tests--load-all)
+  (let ((manual (slender-tests--manual)) (start 0) (seen 0))
+    (while (string-match
+            "^| \\(C-c [^ |]+\\(?: [^ |]+\\)*\\) *|[^|\n]*| =\\(slender-[a-z-]+\\)=" manual start)
+      (setq start (match-end 0))
+      (cl-incf seen)
+      (should (eq (lookup-key slender-mode-map (kbd (match-string 1 manual)))
+                  (intern (match-string 2 manual)))))
+    (should (> seen 30))))
+
+(ert-deftest slender-doom-keys-are-unique ()
+  "Two commands on one key means that one of them cannot be reached."
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "doom/lang/lean/+slender.el"))
+    (goto-char (point-min))
+    (let ((prefix "") (seen nil) (count 0))
+      (while (re-search-forward
+              "(:prefix (\"\\([^\"]+\\)\"\\|:desc \"[^\"]+\" +\"\\([^\"]+\\)\"" nil t)
+        (if (match-string 1)
+            (setq prefix (match-string 1))
+          (let ((key (concat prefix " " (match-string 2))))
+            (cl-incf count)
+            (should-not (member key seen))
+            (push key seen))
+          (when (looking-at-p ".*))$") (setq prefix ""))))
+      (should (> count 30)))))
+
+(ert-deftest slender-readme-points-at-the-manual ()
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "README.org"))
+    (should (search-forward "slender-manual" nil t))))
 
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))

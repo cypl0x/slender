@@ -354,7 +354,8 @@ stored in `slender-rpc-last-id'."
 
 (defun slender-panel--fetch (panel pos)
   "Fill PANEL with the state at POS of the current document."
-  (let* ((lsp-pos (slender-doc-position pos))
+  (let* ((lsp-pos (slender-doc-position (save-excursion (goto-char pos)
+                                                        (slender-doc-goal-point))))
          (params (list :textDocument (slender-doc-identifier) :position lsp-pos))
          (line (plist-get lsp-pos :line))
          (name (buffer-name))

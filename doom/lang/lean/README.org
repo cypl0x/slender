@@ -35,6 +35,9 @@ Without =+slender=, this module behaves as Doom's own =:lang lean=.
 - ~eglot-code-actions~, ~eglot-rename~ and their =lsp-mode= twins are remapped in
   ~slender-mode-map~, so =SPC c a= and =SPC c r= do what they do everywhere else.
 
+* Manual :unfold:
+The manual of [[pkg:slender]] covers every command with its Doom key: =SPC m M=, or =M-x slender-manual=.
+
 * Why +slender :unfold:
 [[pkg:nael]] gives Lean a mode and leaves the rest to a generic LSP client, which only knows
 the standard protocol. Lean's interesting state is outside it, in RPC calls for interactive

@@ -100,6 +100,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Watches that follow every edit, with history | V, =slender-watch-add= |
 | Semantic diff against HEAD                 | V, statement, definition or proof changed, and theorems a definition changed under |
 | Time of each tactic, beside it             | V, =slender-profile=, from Lean's own trace |
+| Manual in Info, held to the code           | V, tests fail on undocumented commands and options, unbound keys, names that are gone |
 | Org Babel blocks, with sessions            | V      |
 | Scratch buffers, without a file            | V      |
 | Library source, in the project's server    | V      |

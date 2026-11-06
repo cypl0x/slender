@@ -79,6 +79,8 @@
           pkgs.cage
           pkgs.wtype
           pkgs.grim
+          # The manual.
+          pkgs.texinfo
         ];
       };
     };

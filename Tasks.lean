@@ -117,6 +117,7 @@ def gotoLine (n : Nat) : List Step :=
 def actionAt (line : Nat) : List Step :=
   gotoLine line ++ [ctrl "a", .chord ["alt"] "m", .wait 300, ctrl "c", ctrl "a", .wait 2500]
 
+set_option maxRecDepth 4000 in
 def scenarios : List (String × List Step) := [
   ("fix", [.wait 4000, .shot "30-fix-open"] ++ actionAt 2 ++ [
     .shot "31-fix-menu", .key "Return", .wait 1500, .shot "32-fix-applied",
@@ -343,6 +344,32 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"profile.lean\" (let ((worst (cl-find 'slender-profile-worst slender-profile--overlays :key (lambda (o) (get-text-property 2 'face (overlay-get o 'after-string)))))) (line-number-at-pos (overlay-start worst))))" ["3"],
     ctrl "c", ctrl "x", .type "p", .wait 300,
     .expect "(with-current-buffer \"profile.lean\" (length slender-profile--overlays))" ["0"]]),
+  ("manual", [.wait 3000, ctrl "c", ctrl "x", .type "m", .wait 1500, .shot "g8-manual",
+    .expect "(with-current-buffer \"*info*\" (list Info-current-node (buffer-substring-no-properties (point-min) (point-max))))"
+      ["Top", "Introduction", "Installation", "The first ten minutes", "Troubleshooting", "Limits"],
+    .type "n", .wait 500, .type "n", .wait 500, .type "n", .wait 700, .shot "g9-manual-page",
+    .expect "(with-current-buffer \"*info*\" (list Info-current-node (buffer-string)))" ["first ten minutes", "tour.lean"]]),
+  -- The tutorial of the manual, step by step. If this fails, the manual is lying to a beginner.
+  ("tour", let buffer := "(with-current-buffer \"tour.lean\" (buffer-string))"
+    let errors := "(with-current-buffer \"tour.lean\" (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items))"
+    ([.wait 3500] : List Step) ++ gotoLine 4 ++ ([ctrl "e", ctrl "b", ctrl "c", ctrl "i", .wait 1000, .shot "h0-tour-panel",
+      .expect "(with-current-buffer \"*slender-goal*\" (buffer-string))" ["double n = 2 * n"],
+      ctrl "c", ctrl "g", .wait 3500, .shot "h1-tour-next", .key "Return", .wait 2500, .shot "h2-tour-done",
+      .expect buffer ["grind [double]"], .expect errors ["0"]] : List Step)
+    ++ gotoLine 3 ++ ([ctrl "a", ctrl "s", .type "double n", .key "Return", .chord ["alt"] "b", .chord ["alt"] "b",
+      .chord ["alt"] "d", .type "doubel", .wait 2500, .shot "h3-tour-typo", .expect buffer ["doubel n"],
+      ctrl "c", ctrl "a", .wait 3000, .shot "h4-tour-fix", .key "Return", .wait 2500,
+      .expect buffer ["theorem double_eq (n : Nat) : double n = 2 * n"], .expect errors ["0"],
+      .chord ["alt"] ">", .key "Return", .type "theorem silly (n : Nat) (h : n < 0) : n = 5 := by omega", .key "Return", .wait 2500,
+      ctrl "c", ctrl "x", .type "s", .wait 4000, .shot "h5-tour-spec",
+      .expect "(with-current-buffer \"*slender-spec*\" (buffer-string))" ["silly", "the hypotheses contradict each other"],
+      .chord ["alt"] ">",
+      ctrl "c", ctrl "x", .type "w", .wait 300, ctrl "a", ctrl "k", .type "double 4", .key "Return", .wait 2500,
+      .expect "(with-current-buffer \"tour.lean\" (mapcar (lambda (w) (mapcar #'cdr (slender-watch-values w))) slender-watches))" ["\"8\""]] : List Step)
+    ++ gotoLine 1 ++ ([ctrl "e", .type " + 1", .wait 3000, .shot "h6-tour-watch",
+      .expect "(with-current-buffer \"tour.lean\" (mapcar (lambda (w) (mapcar #'cdr (slender-watch-values w))) slender-watches))" ["(\"9\" \"8\")"],
+      -- The proof of `double_eq` is broken now, and no mark may say otherwise.
+      .expect "(with-current-buffer \"tour.lean\" (memq 3 (mapcar (lambda (o) (line-number-at-pos (overlay-start o))) slender-diag--marks)))" ["nil"]] : List Step)),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -396,6 +423,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "proof2" || name == "termgoal" then "test/proof.lean"
     else if name == "log" || name == "trace" || name == "watch" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
+    else if name == "tour" then "test/tour.lean"
     else if name == "profile" then "test/profile.lean"
     else if name == "harden" then "test/harden.lean"
     else if name == "spec" then "test/spec.lean"
@@ -700,6 +728,12 @@ def doomFlags (r : Report) (label : String) : IO Unit := do
   finally
     s.child.kill
 
+/-- Builds the Info manual from its Org source, and fails on whatever makeinfo rejects. -/
+def manual (r : Report) : IO Unit := do
+  r.step "manual: export" <|
+    sh!"emacs --batch --visit doc/slender.org --eval '(progn (require (quote ox-texinfo)) (org-texinfo-export-to-texinfo))'"
+  r.step "manual: makeinfo" <| sh!"makeinfo --no-split --output=doc/slender.info doc/slender.texi"
+
 def allChecks : IO UInt32 := do
   let r ← Report.new
   lint r
@@ -707,6 +741,7 @@ def allChecks : IO UInt32 := do
   leanTests r
   standalone r
   ledger r
+  manual r
   r.finish
 
 def root : Command where
@@ -714,6 +749,8 @@ def root : Command where
   help := "slender project tasks"
   subcommands := [
     { name := "check", help := "byte-compile, ERT, Lean tests and the ledger", run := fun _ => allChecks },
+    { name := "manual", help := "build the Info manual",
+      run := fun _ => do let r ← Report.new; manual r; r.finish },
     { name := "ledger", help := "hold the matrix, its ledger and the suite to each other",
       run := fun _ => do let r ← Report.new; ledger r; r.finish },
     { name := "bench", help := "compare clients in a real headless frame",
