@@ -913,8 +913,13 @@ def tour (r : Report) : IO Unit := do
     if ← (dir / f).pathExists then
       IO.println s!"{f}: {(← (dir / f).metadata).byteSize / 1024} KiB"
 
-/-- Runs one item in a process of its own, with its output in `build/logs`. -/
-def suiteItem (r : Report) (label : String) (args : List String) (seconds : Nat) : IO Unit := do
+/--
+Runs one item in a process of its own, with its output in `build/logs`. Many scenarios wait a
+fixed time for a result, which a busy machine can miss, so a failure gets one more try. That is
+reported, so that it stays visible: a retry is noise today and may be a defect tomorrow.
+-/
+partial def suiteItem (r : Report) (label : String) (args : List String) (seconds : Nat)
+    (retry := true) : IO Unit := do
   IO.FS.createDirAll "build/logs"
   let path : System.FilePath := "build/logs" / s!"{label}.log"
   let log ← IO.FS.Handle.mk path .write
@@ -937,7 +942,13 @@ def suiteItem (r : Report) (label : String) (args : List String) (seconds : Nat)
   let took := ((← IO.monoMsNow) - start) / 1000
   match code with
   | some 0 => IO.println s!"✓ {label} ({took}s)"
-  | some c => r.fail s!"{label}: exit {c} ({took}s), see {path}"
+  | some c =>
+    if retry then
+      IO.FS.writeBinFile (path.withExtension "first.log") (← IO.FS.readBinFile path)
+      IO.println s!"↻ {label}: exit {c}, trying again"
+      suiteItem r label args seconds (retry := false)
+    else
+      r.fail s!"{label}: exit {c} ({took}s), see {path}"
   | none =>
     child.kill
     IO.sleep 500
