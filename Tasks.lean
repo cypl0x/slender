@@ -72,10 +72,11 @@ inductive Step where
 
 def Session.play (s : Session) (r : Report) : Step → IO Unit
   | .type t => do
-    let code ← (s.tool sh!"wtype -s 200 {t}").status
+    -- After `--`, as a lone `-` would mean to read the text from standard input, and hang.
+    let code ← (s.tool sh!"wtype -s 200 -- {t}").status
     if code != 0 then r.fail s!"wtype {t}"
   | .typeSlow t => do
-    let code ← (s.tool sh!"wtype -s 200 -d 25 {t}").status
+    let code ← (s.tool sh!"wtype -s 200 -d 25 -- {t}").status
     if code != 0 then r.fail s!"wtype {t}"
   | .key k => do
     let code ← (s.tool sh!"wtype -s 200 -k {k}").status
