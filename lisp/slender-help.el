@@ -53,15 +53,17 @@
             (format "server enabled: %s" slender-start-server)
             "set `slender-start-server'; in Doom add +lsp to :lang lean")
      (cl-list* (and version t)
-            (format "binary %s: %s" slender-program (or version "not found"))
+            (format "binary %s: %s" (abbreviate-file-name slender-program) (or version "not found"))
             "run `nix build .#slender' or `lake build' in the slender repository")
      (cl-list* (or (not pin) (not version) (string-suffix-p version pin)
                    (slender--pinned-command root))
-            (format "toolchain of %s: %s" root (or pin "none pinned"))
+            (format "toolchain of %s: %s" (abbreviate-file-name root) (or pin "none pinned"))
             (format "the binary is Lean %s: reopen this file to build slender for this version, see *slender-build*"
                     version))
      (cl-list* (and running (equal running expected))
-            (format "running %s" (if running (string-join running " ") "nothing"))
+            (format "running %s" (if running
+                                        (string-join (mapcar #'abbreviate-file-name running) " ")
+                                      "nothing"))
             (format "expected %s; M-x slender-restart-server. %s"
                     (if expected (string-join expected " ") "no Lean anywhere")
                     (let ((b (get-buffer " *slender-stderr*")))

@@ -241,6 +241,50 @@ private def pinWord? (text : String) : Option String :=
       let rest := rest.toString
       (rest.isEmpty || (rest.front.isWhitespace)) && !(rest.trimAscii.toString.startsWith "only")
 
+/-- `pin` and the arguments of its `[...]` list, split at top-level commas. -/
+private def pinArgs (pin : String) : Option (String × Array String × String) := do
+  let open_ ← (pin.splitOn "[")[0]?
+  let inner := (pin.drop (open_.length + 1)).toString
+  let mut depth := 0
+  let mut part := ""
+  let mut args := #[]
+  let mut rest := none
+  let mut i := 0
+  for c in inner.toList do
+    i := i + 1
+    if c == ']' && depth == 0 then
+      rest := some (inner.drop i).toString
+      break
+    if c == '(' || c == '[' then depth := depth + 1
+    if c == ')' || c == ']' then depth := depth - 1
+    if c == ',' && depth == 0 then
+      args := args.push part.trimAscii.toString
+      part := ""
+    else
+      part := part.push c
+  let tail ← rest
+  return (open_, args.push part.trimAscii.toString, tail)
+
+/--
+What `simp?` lists can include more than the proof needs, which the unused argument linter then
+reports. The linter needs info trees, which speculative checks do without, so nothing here asks
+it: an argument goes if the proof still holds without it. Every step of that was checked.
+-/
+private def shrinkPin (check : String → IO Verify.Verdict) (pin : String) : IO String := do
+  let some (head, args, tail) := pinArgs pin | return pin
+  let render (xs : Array String) := s!"{head}[{", ".intercalate xs.toList}]{tail}"
+  let mut args := args
+  let mut i := 0
+  let mut tries := 0
+  while i < args.size && args.size > 1 && tries < 16 do
+    tries := tries + 1
+    let fewer := args.eraseIdx! i
+    if (← check (render fewer)).clean then
+      args := fewer
+    else
+      i := i + 1
+  return render args
+
 def handleHarden (p : MinParams) : RequestM (RequestTask MinResult) := do
   let doc ← readDoc
   let text := doc.meta.text
@@ -270,8 +314,12 @@ def handleHarden (p : MinParams) : RequestM (RequestTask MinResult) := do
       let stop' := shift stop s.text.utf8ByteSize pin.utf8ByteSize
       let w ← Verify.check before cand file stop'
       if w.clean then
-        src := cand
-        stop := stop'
+        let attempt (p : String) :=
+          Verify.check before (splice src start tail p) file
+            (shift stop s.text.utf8ByteSize p.utf8ByteSize)
+        let small ← shrinkPin attempt pin
+        src := splice src start tail small
+        stop := shift stop s.text.utf8ByteSize small.utf8ByteSize
         pinned := pinned.push s.line
     let cmdStart := containing.stx.getPos?.getD before.endPos
     let cmdStop := containing.stx.getTailPos?.getD containing.endPos

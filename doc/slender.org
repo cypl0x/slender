@@ -542,6 +542,7 @@ All options are in the customize group =slender=.
 | =slender-panel-hide-instances=    | nil         | Hide instance hypotheses                      |
 | =slender-panel-hide-types=        | nil         | Hide hypotheses that are types                |
 | =slender-panel-hide-values=       | nil         | Hide let values                               |
+| =slender-watch-max-length=        | 4000        | Longest value of a watch that is kept         |
 | =slender-panel-max-pieces=        | 2000        | Most printed pieces that get semantic tokens  |
 | =slender-lens-width=              | 70          | Longest goal in a lens                        |
 | =slender-graph-limit=             | 150         | Most declarations drawn                       |

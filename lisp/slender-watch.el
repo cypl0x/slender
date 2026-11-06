@@ -17,6 +17,10 @@
   "How many values of a watch are kept."
   :type 'natnum :group 'slender)
 
+(defcustom slender-watch-max-length 4000
+  "Longest value of a watch that is kept, in characters."
+  :type 'natnum :group 'slender)
+
 (defface slender-watch-value '((t :inherit success))
   "The value of a watch." :group 'slender-faces)
 (defface slender-watch-changed '((t :inherit warning :weight bold))
@@ -94,7 +98,9 @@ code really computed."
              (let ((ok (not (memq (plist-get r :ok) '(nil :false)))))
                (setf (slender-watch-values w)
                      (slender-watch-record (slender-watch-values w)
-                                           (cons ok (string-trim (plist-get r :output)))
+                                           (cons ok (truncate-string-to-width
+                                                     (string-trim (plist-get r :output))
+                                                     slender-watch-max-length nil nil t))
                                            slender-watch-history)))
              (slender-watch--paint w)
              (slender-watch--panel))))

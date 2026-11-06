@@ -456,6 +456,7 @@ def scenarios : List (String × List Step) := [
      .expect (verdict "  [apply] simp") [":verdict nil"],
      .expect (verdict "  have _x : 1 = 1 := rfl") [":verdict t"]]
     ++ run 7 ++ run 10 ++ run 14 ++ run 17 ++ [.wait 2500, .shot "g4-harden",
+      .expect "(with-current-buffer \"harden.lean\" (seq-count (lambda (d) (eql 2 (plist-get d :severity))) slender-diag--items))" ["0"],
       .expect text ["simp only [", "simp only [Nat.add_zero] at h", "simp only [Nat.add_zero]\\n", "grind only"],
       .expect "(with-current-buffer \"harden.lean\" (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items))" ["0"]]),
   ("watch", let state := "(with-current-buffer \"prog.lean\" (mapcar (lambda (w) (mapcar #'cdr (slender-watch-values w))) slender-watches))"
