@@ -120,6 +120,16 @@ Under =SPC m=:
 | =c h=     | call hierarchy                                                           |
 | =c l=     | logpoint on this line, printed by evaluations below it                   |
 | =c r=     | recheck this file                                                        |
+| =c s=     | restart the server of this project                                       |
+| =c x=     | stop checking at the running command, or resume                          |
+| =c D=     | record a run, then step it both ways                                     |
+| =c S=     | test the statements: vacuous, needless hypotheses, stronger conclusions  |
+| =c H=     | pin =simp= and =grind= to what they use, each verified                       |
+| =c w=     | watch an expression: its value follows every edit                        |
+| =c W=     | clear the watches                                                        |
+| =c ==     | semantic diff against =HEAD=: statement, definition or proof             |
+| =c %=     | time of each tactic, beside it                                           |
+| =M=       | the manual                                                               |
 
 In the goal panel: =RET= describes a subterm, applies a suggestion or expands a trace. =gd= jumps,
 =e= rewrites a subterm with implicits spelled out, =p= pins the panel and opens a new live one,

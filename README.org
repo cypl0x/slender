@@ -78,6 +78,7 @@ Inside =nix develop=:
 | =lake build=                 | server                                      |
 | =lake exe tasks check=       | byte-compile strict, ERT, Lean tests        |
 | =lake exe tasks drive NAME=  | scenario in a real headless frame           |
+| =lake exe tasks suite=       | everything, with logs in =build/logs=         |
 | =lake exe tasks bench=       | compare clients, needs local lsp-mode       |
 | =lake exe tasks visible=     | visibility-driven checking on a long file   |
 | =lake exe tasks multi=       | cross-file rechecking in a Lake project     |

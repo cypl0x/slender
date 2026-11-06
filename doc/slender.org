@@ -550,6 +550,17 @@ do about each.
   answer, and =slender-tok-describe= shows the tokens at point. Please report a mismatch.
 - Anything else. :: Set =slender-rpc-log-size= to a number and retry, to see the protocol.
 
+* Developing slender
+:PROPERTIES:
+:CUSTOM_ID: developing
+:END:
+
+Inside =nix develop=, =lake exe tasks check= byte-compiles strictly, runs the unit tests and the
+Lean tests, holds the feature matrix to its tests, and builds this manual. =lake exe tasks drive NAME=
+runs a scenario in a real headless frame, with real key events. =lake exe tasks suite= runs every
+scenario and task, each alone with a time limit, reports all failures at the end, and keeps a log of
+each in =build/logs=. A scenario that hangs names the step it hung on.
+
 * Limits
 :PROPERTIES:
 :CUSTOM_ID: limits

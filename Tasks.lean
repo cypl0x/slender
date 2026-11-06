@@ -108,6 +108,22 @@ def Session.play (s : Session) (r : Report) : Step → IO Unit
     let code ← (s.tool sh!"grim build/shots/{name}.png").status
     if code != 0 then r.fail s!"grim {name}"
 
+/-- What a step is, for a log that has to say where a run stopped. -/
+def Step.describe : Step → String
+  | .type t => s!"type {t}"
+  | .typeSlow t => s!"type {t}"
+  | .key k => s!"key {k}"
+  | .chord ms k => s!"chord {ms} {k}"
+  | .wait ms => s!"wait {ms}"
+  | .shot n => s!"shot {n}"
+  | .observe e => s!"observe {(e.take 70).toString}"
+  | .expect e _ => s!"expect {(e.take 70).toString}"
+
+/-- Says what happens next, at once, so a run that hangs has said where. -/
+def progress (what : String) : IO Unit := do
+  IO.println s!"step: {what}"
+  (← IO.getStdout).flush
+
 def ctrl (k : String) : Step := .chord ["ctrl"] k
 
 /-- Goes to line `n` with M-g g, as a user would. -/
@@ -436,7 +452,10 @@ def drive (r : Report) (name : String) : IO Unit := do
       else if name == "pinned" then [("SLENDER_FIND_SERVER", "1")] else [])
     (prefixCmd := if name == "pinned" then desktopEnv else [])
   try
-    for st in steps do s.play r st
+    for st in steps do
+      progress st.describe
+      s.play r st
+    progress "final check of handler errors"
     let sock := (s.runtime / "emacs" / "drive").toString
     let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval slender-rpc-errors").capture
     if out.trimAscii.toString != "nil" then r.fail s!"handler errors: {out}"
@@ -734,6 +753,48 @@ def manual (r : Report) : IO Unit := do
     sh!"emacs --batch --visit doc/slender.org --eval '(progn (require (quote ox-texinfo)) (org-texinfo-export-to-texinfo))'"
   r.step "manual: makeinfo" <| sh!"makeinfo --no-split --output=doc/slender.info doc/slender.texi"
 
+/-- Runs one item in a process of its own, with its output in `build/logs`. -/
+def suiteItem (r : Report) (label : String) (args : List String) (seconds : Nat) : IO Unit := do
+  IO.FS.createDirAll "build/logs"
+  let path : System.FilePath := "build/logs" / s!"{label}.log"
+  let log ← IO.FS.Handle.mk path .write
+  let child ← IO.Process.spawn {
+    cmd := (← IO.appPath).toString, args := args.toArray, setsid := true,
+    stdout := .piped, stderr := .piped }
+  let pump (h : IO.FS.Handle) : IO Unit := do
+    repeat
+      let line ← h.getLine
+      if line.isEmpty then break
+      log.putStr line
+      log.flush
+  discard <| IO.asTask (pump child.stdout)
+  discard <| IO.asTask (pump child.stderr)
+  let start ← IO.monoMsNow
+  let mut code : Option UInt32 := none
+  while code.isNone && (← IO.monoMsNow) - start < seconds * 1000 do
+    code ← child.tryWait
+    if code.isNone then IO.sleep 200
+  let took := ((← IO.monoMsNow) - start) / 1000
+  match code with
+  | some 0 => IO.println s!"✓ {label} ({took}s)"
+  | some c => r.fail s!"{label}: exit {c} ({took}s), see {path}"
+  | none =>
+    child.kill
+    IO.sleep 500
+    let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (·.startsWith "step: ")
+    r.fail s!"{label}: no end after {seconds}s, last {(lines.getLast?).getD \"step: none\"}"
+
+/-- Everything that drives a real frame, each item alone, and all of it reported in one run. -/
+def suite (r : Report) : IO Unit := do
+  for (name, _) in scenarios do
+    suiteItem r name ["drive", name] 130
+  for t in ["multi", "visible", "mcp", "check"] do
+    suiteItem r t [t] 200
+  if (← IO.getEnv "SLENDER_DOOM_SANDBOX").isSome then
+    suiteItem r "doom" ["doom"] 280
+  else
+    IO.println "skipped doom: set SLENDER_DOOM_SANDBOX"
+
 def allChecks : IO UInt32 := do
   let r ← Report.new
   lint r
@@ -749,6 +810,8 @@ def root : Command where
   help := "slender project tasks"
   subcommands := [
     { name := "check", help := "byte-compile, ERT, Lean tests and the ledger", run := fun _ => allChecks },
+    { name := "suite", help := "run every scenario and task, with logs in build/logs",
+      run := fun _ => do let r ← Report.new; suite r; r.finish },
     { name := "manual", help := "build the Info manual",
       run := fun _ => do let r ← Report.new; manual r; r.finish },
     { name := "ledger", help := "hold the matrix, its ledger and the suite to each other",
