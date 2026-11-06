@@ -328,6 +328,15 @@ def scenarios : List (String × List Step) := [
       .key "BackSpace", .key "BackSpace", .key "BackSpace", .key "BackSpace", .wait 3000,
       .expect state ["(\"3\" \"6\" \"3\")"],
       .expect "(with-current-buffer \"prog.lean\" (buffer-modified-p))" ["t"]]),
+  ("diff", let edit (old new : String) := s!"(with-current-buffer \"craft.lean\" (goto-char (point-min)) (search-forward \"{old}\") (replace-match \"{new}\" t t) (save-buffer) (buffer-modified-p))"
+    [.wait 4500, .observe (edit "| .leaf => 1" "| .leaf => 2"), .observe (edit "  skip\\n" ""),
+     .observe (edit "n + 0 = n := by\\n  have" "0 + n = n := by\\n  have"),
+     ctrl "c", ctrl "x", .type "=", .wait 5000, .shot "g6-diff",
+     .expect "(with-current-buffer \"*slender-diff*\" (buffer-string))"
+       ["Demo.size definition changed", "Demo.usesSorry same text, new meaning: rests on",
+        "Demo.chatty statement changed", "0 + n = n"],
+     -- The fixture must come back as it was.
+     .expect "(with-current-buffer \"craft.lean\" (let ((old (slender-trust--old-text))) (erase-buffer) (insert old) (save-buffer) (equal (buffer-string) (slender-trust--old-text))))" ["t"]]),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -386,7 +395,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then home ++ "/dev/pinned/Main.lean"
-    else if name == "craft" || name == "step" || name == "trust" || name == "graph" then "test/craft.lean" else "test/sample.lean"
+    else if name == "craft" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]
       else if name == "pinned" then [("SLENDER_FIND_SERVER", "1")] else [])

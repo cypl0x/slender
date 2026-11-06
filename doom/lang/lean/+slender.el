@@ -157,7 +157,8 @@
          :desc "Test statements"  "S" #'slender-spec-check
          :desc "Pin simp, grind"  "H" #'slender-harden
          :desc "Watch expression" "w" #'slender-watch-add
-         :desc "Clear watches"    "W" #'slender-watch-clear))
+         :desc "Clear watches"    "W" #'slender-watch-clear
+         :desc "Semantic diff"    "=" #'slender-semantic-diff))
 
   (map! :map slender-panel-mode-map
         :n "RET" #'slender-panel-describe

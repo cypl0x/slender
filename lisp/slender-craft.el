@@ -387,8 +387,8 @@ NOTHING and DONE are the messages without a change and with a count."
 
 ;;; Trust diff
 
-(defun slender-trust--audit-text (text)
-  "Return audit rows of Lean TEXT as an alist from name to (KIND . AXIOMS)."
+(defun slender-trust--audit-lines (text)
+  "Return the audit of Lean TEXT, each declaration a list of its fields."
   (let ((file (make-temp-file "slender-trust" nil ".lean" text))
         (default-directory (slender--root)))
     (unwind-protect
@@ -400,11 +400,15 @@ NOTHING and DONE are the messages without a change and with a count."
               (user-error "Audit failed: %s" (string-trim (buffer-string)))))
           (cl-loop for line in (split-string (buffer-string) "\n" t)
                    for fields = (split-string line "\t")
-                   when (= 3 (length fields))
-                   collect (cons (nth 0 fields)
-                                 (cons (nth 1 fields)
-                                       (split-string (nth 2 fields) "," t)))))
+                   when (= 7 (length fields)) collect fields))
       (delete-file file))))
+
+(defun slender-trust--audit-text (text)
+  "Return audit rows of Lean TEXT as an alist from name to (KIND . AXIOMS)."
+  (mapcar (lambda (fields)
+            (cons (nth 0 fields)
+                  (cons (nth 1 fields) (split-string (nth 2 fields) "," t))))
+          (slender-trust--audit-lines text)))
 
 (defun slender-trust--old-text ()
   "Return the text of this file at HEAD, or the empty string if it has none."
@@ -451,6 +455,87 @@ and a file git does not know yet counts as all new."
             (pcase-dolist (`(,rank ,name ,what) rows)
               (insert (propertize what 'face (if (< rank 3) 'warning 'success)) "  " name "\n"))
           (insert "No change in trust.\n")))
+      (special-mode)
+      (goto-char (point-min))
+      (display-buffer (current-buffer)))))
+
+;;; Semantic diff
+
+(defun slender-diff--changed (old new)
+  "Return names in NEW that mean something else than in OLD.
+That is direct, or through what they use.  Theorems do not count: a
+proof cannot change what anything means."
+  (let ((changed nil) (grew t))
+    (dolist (row new)
+      (let ((before (assoc (car row) old)))
+        (when (and before (not (equal (nth 1 row) "theorem"))
+                   (not (and (equal (nth 3 before) (nth 3 row))
+                             (equal (nth 4 before) (nth 4 row)))))
+          (push (car row) changed))))
+    (while grew
+      (setq grew nil)
+      (dolist (row new)
+        (when (and (not (equal (nth 1 row) "theorem"))
+                   (not (member (car row) changed))
+                   (cl-intersection (split-string (nth 5 row) "," t) changed :test #'equal))
+          (push (car row) changed)
+          (setq grew t))))
+    changed))
+
+(defun slender-diff-rows (old new)
+  "Return what changed from audit OLD to audit NEW, the most important first.
+Each row is (RANK NAME TEXT), and audits are lists of fields as printed by
+`slender audit'."
+  (let ((changed (slender-diff--changed old new)) rows)
+    (dolist (row new)
+      (pcase-let* ((`(,name ,kind ,_ ,statement ,body ,uses ,shown) row)
+                   (before (assoc name old))
+                   (theorem (equal kind "theorem"))
+                   (reached (cl-intersection (split-string uses "," t) changed :test #'equal)))
+        (cond
+         ((null before) (push (list 4 name (format "new %s" kind)) rows))
+         ((not (equal (nth 3 before) statement))
+          (push (list 0 name (format "statement changed: %s  ⇒  %s" (nth 6 before) shown)) rows))
+         (reached
+          (when theorem
+            (push (list 1 name (format "same text, new meaning: rests on %s"
+                                       (string-join reached ", ")))
+                  rows)))
+         ((and (not (equal (nth 4 before) body)) (not theorem))
+          (push (list 2 name "definition changed") rows))
+         ((not (equal (nth 4 before) body))
+          (push (list 5 name "proof changed, statement the same") rows)))
+        ;; A definition can both change and rest on another change.
+        (when (and before reached (not theorem) (not (equal (nth 4 before) body))
+                   (equal (nth 3 before) statement))
+          (push (list 2 name "definition changed") rows))))
+    (dolist (row old)
+      (unless (assoc (car row) new)
+        (push (list 3 (car row) (format "removed %s" (nth 1 row))) rows)))
+    (sort rows (lambda (a b) (< (car a) (car b))))))
+
+(defun slender-semantic-diff ()
+  "Show what changed in meaning in this file against HEAD.
+Compares elaborated terms, not lines: a change of proof is told from a
+change of statement, and a theorem that a definition changed under is
+found although its own line did not change."
+  (interactive)
+  (save-buffer)
+  (let* ((new (slender-trust--audit-lines (buffer-string)))
+         (old-text (slender-trust--old-text))
+         (old (and (not (string-empty-p old-text)) (slender-trust--audit-lines old-text)))
+         (rows (slender-diff-rows old new)))
+    (with-current-buffer (get-buffer-create "*slender-diff*")
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (if rows
+            (pcase-dolist (`(,rank ,name ,what) rows)
+              (insert (propertize name 'face 'bold) "  "
+                      (propertize what 'face (cond ((< rank 2) 'error)
+                                                   ((< rank 4) 'warning)
+                                                   (t 'success)))
+                      "\n"))
+          (insert "No change in meaning.\n")))
       (special-mode)
       (goto-char (point-min))
       (display-buffer (current-buffer)))))
