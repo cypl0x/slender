@@ -81,7 +81,11 @@
           pkgs.grim
           # The manual.
           pkgs.texinfo
+          # Screenshots and the tour: the theme they are shown in, and what makes a film.
+          pkgs.gifsicle
+          pkgs.ffmpeg-headless
         ];
+        SLENDER_DOOM_THEMES = pkgs.emacsPackages.doom-themes;
       };
     };
 }

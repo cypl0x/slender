@@ -638,6 +638,16 @@
           (when (looking-at-p ".*))$") (setq prefix ""))))
       (should (> count 30)))))
 
+(ert-deftest slender-readme-pictures-exist ()
+  "A broken image is the first thing a visitor would see."
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "README.org"))
+    (let ((seen 0))
+      (while (re-search-forward "\\[\\[file:\\([^]]+\\)\\]\\]" nil t)
+        (cl-incf seen)
+        (should (file-exists-p (expand-file-name (match-string 1)))))
+      (should (> seen 20)))))
+
 (ert-deftest slender-readme-points-at-the-manual ()
   (with-temp-buffer
     (insert-file-contents (expand-file-name "README.org"))

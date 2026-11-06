@@ -109,6 +109,32 @@ def Session.play (s : Session) (r : Report) : Step → IO Unit
     let code ← (s.tool sh!"grim build/shots/{name}.png").status
     if code != 0 then r.fail s!"grim {name}"
 
+/-! ## Film
+
+One frame per action, not a recording of a screen: nothing happens between two actions, so nothing
+needs storing, and a scripted tour can be made again whenever the program changes. -/
+
+/-- One frame and how long it stays. -/
+structure Frame where
+  path : System.FilePath
+  hold : Nat
+
+/-- Where frames go while a film is being made. -/
+initialize film : IO.Ref (Option (System.FilePath × Array Frame)) ← IO.mkRef none
+
+/-- Takes a frame, or lengthens the last one if the screen did not change. -/
+def Session.frame (s : Session) (hold : Nat) : IO Unit := do
+  let some (dir, frames) ← film.get | return
+  let path := dir / s!"f{frames.size + 100000}.png"
+  discard <| (s.tool sh!"grim {path}").status
+  if let some last := frames.back? then
+    if (← IO.FS.readBinFile path) == (← IO.FS.readBinFile last.path) then
+      IO.FS.removeFile path
+      -- A long wait is real time, not information, so it stays short.
+      film.set (some (dir, frames.set! (frames.size - 1) { last with hold := min 2200 (last.hold + hold) }))
+      return
+  film.set (some (dir, frames.push { path, hold }))
+
 /-- What a step is, for a log that has to say where a run stopped. -/
 def Step.describe : Step → String
   | .type t => s!"type {t}"
@@ -125,6 +151,30 @@ def progress (what : String) : IO Unit := do
   IO.println s!"step: {what}"
   (← IO.getStdout).flush
 
+/-- Plays a step and, when a film is being made, what the viewer should see of it. -/
+def Session.filmed (s : Session) (r : Report) (st : Step) : IO Unit := do
+  if (← film.get).isNone then return ← s.play r st
+  match st with
+  | .type t =>
+    -- A letter at a time: this is what makes typing look like typing.
+    for c in t.toList do
+      s.play r (.type (String.singleton c))
+      s.frame 60
+    s.frame 250
+  | .wait ms =>
+    for _ in [:ms / 300 + 1] do
+      IO.sleep 300
+      s.frame 300
+  | .key _ | .chord _ _ =>
+    s.play r st
+    IO.sleep 100
+    s.frame 300
+  | .observe _ =>
+    s.play r st
+    IO.sleep 60
+    s.frame 200
+  | _ => s.play r st
+
 def ctrl (k : String) : Step := .chord ["ctrl"] k
 
 /-- Goes to line `n` with M-g g, as a user would. -/
@@ -136,6 +186,31 @@ def actionAt (line : Nat) : List Step :=
 
 set_option maxRecDepth 4000 in
 def scenarios : List (String × List Step) := [
+  -- The tour of the README. Each step is an action; `caption` says what is going on.
+  ("film", let caption (t : String) : Step := .observe s!"(slender-film-caption \"{t}\")"
+    let watches := "(with-current-buffer \"tour.lean\" (mapcar (lambda (w) (mapcar #'cdr (slender-watch-values w))) slender-watches))"
+    let opening : List Step := [.wait 3500, caption "Colours come from the elaborator: a function and a theorem differ", .wait 1800,
+      caption "C-c C-i  the goal panel follows point"]
+    let goal : List Step := [ctrl "e", ctrl "b", ctrl "c", ctrl "i", .wait 1500,
+      caption "C-c C-g  next step: each one was tried first, what finishes comes first", .wait 1000,
+      ctrl "c", ctrl "g", .wait 3200, .wait 1200, .key "Return", .wait 2200,
+      caption "Proved. A typo? The fix offered was elaborated before you see it", .wait 1300]
+    let typo : List Step := [ctrl "a", ctrl "s", .type "double n", .key "Return", .chord ["alt"] "b", .chord ["alt"] "b",
+      .chord ["alt"] "d", .type "doubel", .wait 2300, ctrl "c", ctrl "a", .wait 2600, .wait 1000, .key "Return", .wait 2200,
+      caption "Lean accepts this theorem. It says nothing. C-c C-x s tests statements", .wait 600]
+    let silly : List Step := [.chord ["alt"] ">", .key "Return", .type "theorem silly (n : Nat) (h : n < 0) : n = 5 := by omega", .key "Return", .wait 2500,
+      ctrl "c", ctrl "x", .type "s", .wait 3500, .wait 1500,
+      caption "C-c C-x w  a watch: a value beside the code that follows every edit", .chord ["alt"] ">", .wait 700,
+      ctrl "c", ctrl "x", .type "w", .wait 300, ctrl "a", ctrl "k", .type "double 4", .key "Return", .wait 2400,
+      .expect watches ["\"8\""], caption "Change a definition, and the value follows", .wait 800]
+    let change : List Step := [ctrl "e", .type " + 1", .wait 2800, .expect watches ["(\"9\" \"8\")"],
+      caption "C-c C-x =  semantic diff: this theorem has the same text and a new meaning", .wait 600,
+      ctrl "c", ctrl "x", .type "=", .wait 4000, .wait 2000,
+      .expect "(with-current-buffer \"*slender-diff*\" (buffer-string))" ["same text, new meaning"],
+      caption "slender-mode: Lean 4 for Emacs", .wait 2000,
+      -- After the last frame: `expect` takes none.
+      .expect "(with-current-buffer \"tour.lean\" (let ((old (slender-trust--old-text))) (erase-buffer) (insert old) (save-buffer) (equal (buffer-string) old)))" ["t"]]
+    opening ++ gotoLine 4 ++ goal ++ gotoLine 3 ++ typo ++ silly ++ gotoLine 1 ++ change),
   ("fix", [.wait 4000, .shot "30-fix-open"] ++ actionAt 2 ++ [
     .shot "31-fix-menu", .key "Return", .wait 1500, .shot "32-fix-applied",
     .observe "(with-current-buffer \"fixme.lean\" (list (buffer-substring-no-properties 1 60) slender-diag--items))"]
@@ -411,7 +486,7 @@ def scenarios : List (String × List Step) := [
     ctrl "a", .chord ["alt"] "m", .wait 2500, .shot "40-suggestions",
     .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
     ctrl "c", ctrl "q", .wait 300, .type "Nat.add, comm", .key "Return", .wait 2000,
-    .shot "41-query-results", ctrl "g", .wait 300,
+    .key "Tab", .wait 400, .key "Tab", .wait 700, .shot "41-query-results", ctrl "g", .wait 300,
     ctrl "c", ctrl "s", .wait 800, .shot "42-timing",
     .observe "(with-current-buffer \"*slender-timing*\" (buffer-substring-no-properties (point-min) (min (point-max) 400)))"]),
   ("typing", [.wait 5000] ++ gotoLine 13 ++ [
@@ -440,7 +515,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "proof2" || name == "termgoal" then "test/proof.lean"
     else if name == "log" || name == "trace" || name == "watch" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
-    else if name == "tour" then "test/tour.lean"
+    else if name == "tour" || name == "film" then "test/tour.lean"
     else if name == "profile" then "test/profile.lean"
     else if name == "harden" then "test/harden.lean"
     else if name == "spec" then "test/spec.lean"
@@ -450,12 +525,13 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "craft" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]
+      else if name == "film" then [("SLENDER_SHOTS", "1")]
       else if name == "pinned" then [("SLENDER_FIND_SERVER", "1")] else [])
     (prefixCmd := if name == "pinned" then desktopEnv else [])
   try
     for st in steps do
       progress st.describe
-      s.play r st
+      s.filmed r st
     progress "final check of handler errors"
     let sock := (s.runtime / "emacs" / "drive").toString
     let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval slender-rpc-errors").capture
@@ -754,6 +830,70 @@ def manual (r : Report) : IO Unit := do
     sh!"emacs --batch --visit doc/slender.org --eval '(progn (require (quote ox-texinfo)) (org-texinfo-export-to-texinfo))'"
   r.step "manual: makeinfo" <| sh!"makeinfo --no-split --output=doc/slender.info doc/slender.texi"
 
+/-- The scenario that shows a feature best, and the file its picture becomes. -/
+def pictures : List (String × String × String) := [
+  ("basic", "01-open", "semantic-tokens"), ("proof", "10-goal", "goal-panel"),
+  ("nav", "62-pinned", "pinned-panels"), ("tour", "h4-tour-fix", "verified-fix"),
+  ("fixpanel", "70-panel-suggestions", "suggestions"), ("query", "41-query-results", "theorem-search"),
+  ("query", "42-timing", "timing"), ("complete", "f9-complete", "completion"),
+  ("proof2", "91-counterexample", "counterexample"), ("proof2", "92-proof-tree", "proof-tree"),
+  ("proof2", "94-mismatch", "type-mismatch"), ("proof2", "96-trace-expanded", "trace"),
+  ("eval", "97-eval", "eval"), ("log", "88-logpoint", "logpoint"),
+  ("craft", "a0-lens", "lens"), ("craft", "a5-audit", "audit"),
+  ("step", "a6-steps", "next-step"), ("graph", "e4-graph", "graph"),
+  ("help", "e1-doctor", "doctor"), ("help", "e2-menu", "menu"),
+  ("jump", "f0-jump", "library-source"), ("trace", "f6-trace-step", "recorded-run"),
+  ("spec", "g3-spec", "statement-check"), ("harden", "g4-harden", "harden"),
+  ("watch", "g5-watch", "watch"), ("diff", "g6-diff", "semantic-diff"),
+  ("profile", "g7-profile", "profile"), ("manual", "g9-manual-page", "manual")]
+
+/-- Renders the pictures of the documentation in a real theme, from the scenarios themselves. -/
+def shots (r : Report) : IO Unit := do
+  IO.FS.createDirAll "doc/img"
+  for name in (pictures.map (·.1)).eraseDups do
+    let child ← IO.Process.spawn {
+      cmd := (← IO.appPath).toString, args := #["drive", name]
+      env := #[("SLENDER_SHOTS", some "1")], stdin := .null, stdout := .null, stderr := .null }
+    if (← child.wait) != 0 then r.fail s!"shots: {name} failed"
+    for (scenario, shot, target) in pictures do
+      if scenario == name then
+        try
+          IO.FS.writeBinFile s!"doc/img/{target}.png" (← IO.FS.readBinFile s!"build/shots/{shot}.png")
+        catch e => r.fail s!"shots: {shot}: {e}"
+
+/-- Makes the tour, and sizes it in each format that could carry it. -/
+def tour (r : Report) : IO Unit := do
+  let dir : System.FilePath := "build/film"
+  IO.FS.removeDirAll dir <|> pure ()
+  IO.FS.createDirAll dir
+  film.set (some (dir, #[]))
+  drive r "film"
+  let some (_, frames) ← film.get | return
+  film.set none
+  let mut list := ""
+  for f in frames do
+    list := list ++ s!"file '{f.path.fileName.get!}'\nduration {f.hold.toFloat / 1000}\n"
+  -- The concat format ignores the duration of the last entry unless the file is named twice.
+  if let some last := frames.back? then list := list ++ s!"file '{last.path.fileName.get!}'\n"
+  IO.FS.writeFile (dir / "frames.txt") list
+  IO.println s!"{frames.size} frames, {frames.foldl (· + ·.hold) 0 / 1000} s"
+  let input := ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", (dir / "frames.txt").toString]
+  -- No dithering: it is what turns sharp text into noise, and big files.
+  let palette := "split[a][b];[a]palettegen=max_colors=96:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
+  let raw := (dir / "raw.gif").toString
+  let gif := (dir / "tour.gif").toString
+  let webp := (dir / "tour.webp").toString
+  let mp4 := (dir / "tour.mp4").toString
+  r.step "tour: gif" (sh!"ffmpeg {input} -vf {palette} -fps_mode vfr {raw}")
+  r.step "tour: optimise" (sh!"gifsicle -O3 --careful --no-comments {raw} -o {gif}")
+  r.step "tour: webp" (sh!"ffmpeg {input} -c:v libwebp_anim -lossless 1 -loop 0 {webp}")
+  r.step "tour: mp4" (sh!"ffmpeg {input} -c:v libx264 -crf 20 -preset veryslow -pix_fmt yuv420p -fps_mode vfr {mp4}")
+  IO.FS.createDirAll "doc/img"
+  IO.FS.writeBinFile "doc/img/tour.gif" (← IO.FS.readBinFile gif)
+  for f in ["raw.gif", "tour.gif", "tour.webp", "tour.mp4"] do
+    if ← (dir / f).pathExists then
+      IO.println s!"{f}: {(← (dir / f).metadata).byteSize / 1024} KiB"
+
 /-- Runs one item in a process of its own, with its output in `build/logs`. -/
 def suiteItem (r : Report) (label : String) (args : List String) (seconds : Nat) : IO Unit := do
   IO.FS.createDirAll "build/logs"
@@ -814,6 +954,10 @@ def root : Command where
     { name := "check", help := "byte-compile, ERT, Lean tests and the ledger", run := fun _ => allChecks },
     { name := "suite", help := "run every scenario and task, with logs in build/logs",
       run := fun _ => do let r ← Report.new; suite r; r.finish },
+    { name := "shots", help := "render the pictures of the documentation",
+      run := fun _ => do let r ← Report.new; shots r; r.finish },
+    { name := "tour", help := "make the tour film, one frame per action",
+      run := fun _ => do let r ← Report.new; tour r; r.finish },
     { name := "manual", help := "build the Info manual",
       run := fun _ => do let r ← Report.new; manual r; r.finish },
     { name := "ledger", help := "hold the matrix, its ledger and the suite to each other",

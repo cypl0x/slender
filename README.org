@@ -3,6 +3,10 @@
 Lean 4 for Emacs, written from scratch: a pure Emacs Lisp client and a language server in
 Lean that hosts Lean's own watchdog and worker and adds to them.
 
+[[file:doc/img/tour.gif]]
+
+One minute, made by a script: =lake exe tasks tour=.
+
 * What is different
 - Semantic tokens that mean something: theorems, instances, classes, structures, constructors,
   axioms, tactics, implicit binders, deprecation, all from the elaborator.
@@ -11,6 +15,126 @@ Lean that hosts Lean's own watchdog and worker and adds to them.
 - No external worker: the C JSON parser handles 200k tokens in 30 ms. Tokens are kept per
   line, follow edits immediately, and only changed lines travel and repaint.
 - Standard interfaces only, so Vertico, Corfu, Consult, Embark, Marginalia and Flymake work.
+
+* Tour
+
+** Semantic highlighting
+Colours come from the elaborator: a theorem, an instance and a constructor differ, and so do
+implicit and explicit binders. Tokens follow every keystroke, and only changed lines repaint.
+
+[[file:doc/img/semantic-tokens.png]]
+
+** The goal panel
+Goals, expected types and messages beside the code, following point. Subterms are interactive.
+
+[[file:doc/img/goal-panel.png]]
+
+Freeze a panel to keep a state in view while you move on.
+
+[[file:doc/img/pinned-panels.png]]
+
+** Fixes that were proved first
+Each suggestion is elaborated on a private copy before you see it.
+
+[[file:doc/img/verified-fix.png]]
+
+At a =sorry=, the panel searches for what finishes the proof.
+
+[[file:doc/img/suggestions.png]]
+
+When the goal looks false, it says why.
+
+[[file:doc/img/counterexample.png]]
+
+** Writing proofs
+=C-c C-g= shows what each next tactic would leave as goal.
+
+[[file:doc/img/next-step.png]]
+
+Lens: the goal beside each tactic.
+
+[[file:doc/img/lens.png]]
+
+The tactics of a proof and what they did to the goals.
+
+[[file:doc/img/proof-tree.png]]
+
+Type mismatches and traces, expanded when asked.
+
+[[file:doc/img/type-mismatch.png]]
+
+[[file:doc/img/trace.png]]
+
+** Is the statement any good?
+A theorem can be correct and useless. =C-c C-x s= tests the statements of a file, and reports what
+it has shown: contradictory hypotheses, hypotheses that are not needed, conclusions that could be
+stronger, consequences of known theorems.
+
+[[file:doc/img/statement-check.png]]
+
+=C-c C-x h= pins =simp= and =grind= to what they used, so that a proof survives a Lean update.
+
+[[file:doc/img/harden.png]]
+
+** Semantic diff
+=C-c C-x == compares a file with =HEAD= by elaborated terms. It tells a change of proof from a change
+of statement, and finds theorems whose own text did not change but whose meaning did.
+
+[[file:doc/img/semantic-diff.png]]
+
+** Running code
+A watch is a value beside the code that follows every edit, with a history.
+
+[[file:doc/img/watch.png]]
+
+Lean cannot stop at a breakpoint, so =C-c C-x d= records a run and replays it, in both directions.
+
+[[file:doc/img/recorded-run.png]]
+
+Evaluation in the environment at point, and logpoints on a private copy.
+
+[[file:doc/img/eval.png]]
+
+[[file:doc/img/logpoint.png]]
+
+** What rests on what
+The axioms of each declaration, =sorry= included.
+
+[[file:doc/img/audit.png]]
+
+The declarations of a file, coloured by what they rest on.
+
+[[file:doc/img/graph.png]]
+
+** Where the time goes
+By tactic, beside each one.
+
+[[file:doc/img/profile.png]]
+
+By command.
+
+[[file:doc/img/timing.png]]
+
+** Finding things
+Completion knows the context. Theorem search takes names and types. Going to a definition reaches the
+Lean sources.
+
+[[file:doc/img/completion.png]]
+
+[[file:doc/img/theorem-search.png]]
+
+[[file:doc/img/library-source.png]]
+
+** Help within reach
+A menu of everything, a doctor that says what is wrong and how to fix it, and a manual in Info.
+
+[[file:doc/img/menu.png]]
+
+[[file:doc/img/doctor.png]]
+
+[[file:doc/img/manual.png]]
+
+Pictures use the =doom-vibrant= theme, and =lake exe tasks shots= makes them again.
 
 * Use
 #+begin_src emacs-lisp
