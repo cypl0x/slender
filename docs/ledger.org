@@ -71,6 +71,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Logpoints on a private copy                  | drive:log                                                 |
 | Unsaved text through imports for Lean        | task:multi                                                |
 | MCP server exposing verified tools to agents | task:mcp                                                  |
+| Statements tested, each finding proved       | drive:spec                                                |
 | Org Babel blocks, with sessions              | drive:org, drive:session                                  |
 | Scratch buffers, without a file              | drive:scratch                                             |
 | Library source, in the project's server      | drive:jump, ert:slender-library-files-join-the-project    |

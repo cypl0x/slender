@@ -71,7 +71,7 @@
   (set-repl-handler! 'slender-mode #'slender-repl)
   (set-electric! 'slender-mode :chars '(?| ?\n) :words '("where" "by" "then" "else"))
   (set-flyspell-predicate! 'slender-mode #'slender--spell-word-p)
-  (set-evil-initial-state! '(slender-panel-mode slender-timing-mode slender-audit-mode) 'normal)
+  (set-evil-initial-state! '(slender-panel-mode slender-timing-mode slender-audit-mode slender-spec-mode) 'normal)
 
   (when (modulep! :editor rotate-text)
     (set-rotate-patterns! 'slender-mode
@@ -153,7 +153,8 @@
          :desc "Restart file"     "r" #'slender-restart-file
          :desc "Restart server"   "s" #'slender-restart-server
          :desc "Stop or resume"   "x" #'slender-abort
-         :desc "Record a run"     "d" #'slender-trace))
+         :desc "Record a run"     "d" #'slender-trace
+         :desc "Test statements"  "S" #'slender-spec-check))
 
   (map! :map slender-panel-mode-map
         :n "RET" #'slender-panel-describe

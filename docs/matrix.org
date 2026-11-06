@@ -95,6 +95,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Logpoints on a private copy                | V      |
 | Unsaved text through imports for Lean      | V      |
 | MCP server exposing verified tools to agents | T, over stdio, no live agent session |
+| Statements tested, each finding proved     | V, vacuous, unused or needless hypotheses, stronger conclusions, known results |
 | Org Babel blocks, with sessions            | V      |
 | Scratch buffers, without a file            | V      |
 | Library source, in the project's server    | V      |

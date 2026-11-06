@@ -168,6 +168,7 @@
     ("S" "Restart server" slender-restart-server)
     ("A" "Stop or resume checking" slender-abort)
     ("D" "Record a run and step it" slender-trace)
+    ("V" "Test the statements" slender-spec-check)
     ("k" "How to type this" slender-input-show)]])
 
 (provide 'slender-help)

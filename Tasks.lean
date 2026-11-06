@@ -67,6 +67,8 @@ inductive Step where
   | shot (name : String)
   /-- Reads state from the live Emacs. Observation only, input stays real key events. -/
   | observe (expr : String)
+  /-- As `observe`, and fails unless the result has every one of `needles`. -/
+  | expect (expr : String) (needles : List String)
 
 def Session.play (s : Session) (r : Report) : Step → IO Unit
   | .type t => do
@@ -90,6 +92,13 @@ def Session.play (s : Session) (r : Report) : Step → IO Unit
     let (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
     IO.println s!"observe {expr}\n  → {out.trimAscii}"
     if code != 0 then r.fail s!"observe {expr}"
+  | .expect expr needles => do
+    let sock := (s.runtime / "emacs" / "drive").toString
+    let (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
+    IO.println s!"expect {expr}\n  → {out.trimAscii}"
+    if code != 0 then r.fail s!"expect {expr}"
+    for n in needles do
+      unless (out.splitOn n).length > 1 do r.fail s!"expected {n} in: {out.trimAscii}"
   | .shot name => do
     IO.FS.createDirAll "build/shots"
     let code ← (s.tool sh!"grim build/shots/{name}.png").status
@@ -290,6 +299,12 @@ def scenarios : List (String × List Step) := [
     ++ run 23 [] "spin" ++ [.wait 12000, .shot "g2-limit", .observe "(with-current-buffer \"trace.lean\" (list slender-trace-mode (length slender-trace--steps) slender-trace--ending))"]
     ++ [.type "q", .wait 300] ++ gotoLine 13 ++ [ctrl "c", ctrl "x", .type "d", .wait 300, .type "pureSum 2", .key "Return", .wait 1500,
         .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 120)) (point-max)))"]),
+  ("spec", [.wait 3500, ctrl "c", ctrl "x", .type "s", .wait 9000, .shot "g3-spec",
+    .expect "(with-current-buffer \"*slender-spec*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["vacuous  vacuous", "unused   unusedHyp", "needless needless", "stronger weak",
+       "stronger oneSide", "echo     echo", "known    known", "Nat.add_comm", "Nat.le_antisymm"],
+    .expect "(with-current-buffer \"*slender-spec*\" (string-search \"unfinished\" (buffer-string)))" ["nil"],
+    .type "q", .wait 200]),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -343,6 +358,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "proof2" || name == "termgoal" then "test/proof.lean"
     else if name == "log" || name == "trace" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
+    else if name == "spec" then "test/spec.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then home ++ "/dev/pinned/Main.lean"
