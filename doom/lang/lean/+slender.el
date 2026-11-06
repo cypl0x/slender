@@ -97,6 +97,10 @@
                  '(lean-symbol (styles orderless))))
 
   (after! evil
+    ;; Replay keys go over normal state, as the buffer is read-only then anyway.
+    (after! slender-trace
+      (evil-make-overriding-map slender-trace-mode-map 'normal)
+      (add-hook 'slender-trace-mode-hook #'evil-normalize-keymaps))
     (evil-define-text-object +lean:inner-declaration (count &optional _beg _end _type)
       "The body of the declaration at point."
       (+lean--declaration-bounds t))
@@ -148,7 +152,8 @@
          :desc "Logpoint"         "l" #'slender-logpoint-toggle
          :desc "Restart file"     "r" #'slender-restart-file
          :desc "Restart server"   "s" #'slender-restart-server
-         :desc "Stop or resume"   "x" #'slender-abort))
+         :desc "Stop or resume"   "x" #'slender-abort
+         :desc "Record a run"     "d" #'slender-trace))
 
   (map! :map slender-panel-mode-map
         :n "RET" #'slender-panel-describe

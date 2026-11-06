@@ -266,6 +266,15 @@ def scenarios : List (String × List Step) := [
     .observe "(progn (select-window (get-buffer-window \"*slender-graph*\")) (goto-char (point-min)))",
     .key "Return", .wait 500, .type "Demo.typo", .key "Return", .wait 800, .shot "e6-graph-key",
     .observe "(with-selected-window (selected-window) (list (buffer-name) (line-number-at-pos) (buffer-substring-no-properties (line-beginning-position) (line-end-position))))"]),
+  ("trace", [.wait 4000] ++ gotoLine 4 ++ [ctrl "c", ctrl "x", .type "d", .wait 300, .type "sumTo 3", .key "Return", .wait 3000, .shot "f5-trace",
+    .observe "(with-current-buffer \"prog.lean\" (list slender-trace-mode slender-trace--index (length slender-trace--steps) (append slender-trace--steps nil)))",
+    .type "n", .wait 200, .type "n", .wait 200, .type "n", .wait 300, .shot "f6-trace-step",
+    .type "p", .wait 300,
+    .observe "(with-current-buffer \"prog.lean\" (list slender-trace--index (line-number-at-pos) header-line-format))",
+    .type ">", .wait 300, .shot "f7-trace-last",
+    .observe "(with-current-buffer \"prog.lean\" (list slender-trace--index (line-number-at-pos)))",
+    .type "q", .wait 300,
+    .observe "(with-current-buffer \"prog.lean\" (list slender-trace-mode buffer-read-only (buffer-modified-p)))"]),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -317,7 +326,7 @@ def drive (r : Report) (name : String) : IO Unit := do
   let home := (← IO.getEnv "HOME").getD ""
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
     else if name == "proof2" then "test/proof.lean"
-    else if name == "log" then "test/prog.lean"
+    else if name == "log" || name == "trace" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then home ++ "/dev/pinned/Main.lean"

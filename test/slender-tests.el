@@ -418,6 +418,26 @@
           (should-not slender-doc--limit)
           (should (string-prefix-p "run_cmd" (plist-get (car sent) :text))))))))
 
+(ert-deftest slender-trace-splits-steps-from-output ()
+  (require 'slender-trace)
+  (pcase-let ((`(,steps . ,rest)
+               (slender-trace-parse
+                "hello\n\0013\002acc\0030\002i\0031\004\n\0014\004\n6")))
+    (should (= 2 (length steps)))
+    (should (equal (aref steps 0) '(3 (("acc" . "0") ("i" . "1")) "hello\n")))
+    (should (equal (aref steps 1) '(4 nil "")))
+    (should (equal rest "6"))))
+
+(ert-deftest slender-trace-values-may-span-lines ()
+  (require 'slender-trace)
+  (pcase-let ((`(,steps . ,_) (slender-trace-parse "\0012\002s\003a\nb\004\n")))
+    (should (equal (cadr (aref steps 0)) '(("s" . "a\nb"))))))
+
+(ert-deftest slender-trace-prints-what-the-server-names ()
+  (require 'slender-trace)
+  (should (equal (slender-trace-print '(:line 3 :indent 2 :vars ["x"] :shows ["repr x"]))
+                 "  IO.println s!\"\\x013\\x02x\\x03{repr x}\\x04\"")))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))

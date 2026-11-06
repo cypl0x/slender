@@ -4,10 +4,10 @@ Evaluation at a point of the document, nothing written to it.
 The text is checked as a command after the command at the position, with that command's
 environment. `#check`, `#print`, `#reduce` go through as they are; anything else is `#eval`ed.
 
-Logpoints are the debugger: each one is a line of source to insert before a line of the file.
+Logpoints serve the debugger: each one is a line of source to insert before a line of the file.
 They go into a private copy, the commands they touch are elaborated from the snapshot before
 them, and the evaluation runs on that. Lean's interpreter has no hook for stopping, so this
-observes a running program without pausing it.
+observes a running program without pausing it. See `Slender.Server.Trace`.
 -/
 import Lean.Server.Rpc.RequestHandling
 import Lean.Server.Requests

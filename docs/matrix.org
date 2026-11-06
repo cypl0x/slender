@@ -57,7 +57,7 @@ Only vscode-lean4 has user widgets, by running JavaScript. Emacs cannot, short o
 | Symbols                             | V, input method                              |
 | Unsaved edits through imports       | V, shadow oleans behind =lake setup-file=, 1 s after a pause |
 | Visibility-driven checking          | V, opt-in =slender-check-visible=             |
-| Prover-language debugger            | partly V: eval at any point, logpoints in =IO= code, proof tree; no stopping or stepping |
+| Prover-language debugger            | partly V: =slender-trace= records a run of one declaration and steps it both ways, with the variables the elaborator says are in scope; =IO= code only, no stopping, no step into callees |
 | Document preview                    | V, =slender-preview=, docstrings only, no Verso rendering |
 | Semantic selection                  | V, =textDocument/selectionRange= added to the server |
 
