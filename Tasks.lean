@@ -99,8 +99,10 @@ def Session.play (s : Session) (r : Report) : Step → IO Unit
     let sock := (s.runtime / "emacs" / "drive").toString
     let mut met := false
     for _ in [:300] do
-      let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
-      if out.trimAscii.toString != "nil" && !(out.startsWith "*ERROR*") then
+      -- Before Emacs is up this fails with no output, which is not an answer.
+      let (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
+      let said := out.trimAscii.toString
+      if code == 0 && !said.isEmpty && said != "nil" && !said.startsWith "*ERROR*" then
         met := true
         break
       IO.sleep 100
@@ -190,10 +192,10 @@ def Session.filmed (s : Session) (r : Report) (st : Step) : IO Unit := do
 
 def ctrl (k : String) : Step := .chord ["ctrl"] k
 
-/-- Goes to line `n` with M-g g, as a user would. -/
 /-- The file is checked and painted, whatever the machine was doing meanwhile. -/
 def settled : Step := .until_ "(cl-some (lambda (b) (with-current-buffer b (and (bound-and-true-p slender--attached) (null slender-progress) (bound-and-true-p slender-tok-stats) t))) (buffer-list))"
 
+/-- Goes to line `n` with M-g g, as a user would. -/
 def gotoLine (n : Nat) : List Step :=
   [.chord ["alt"] "g", .type "g", .wait 100, .type (toString n), .key "Return", .wait 300]
 
