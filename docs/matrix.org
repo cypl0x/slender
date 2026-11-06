@@ -77,8 +77,7 @@ Only vscode-lean4 has user widgets, by running JavaScript. Emacs cannot, short o
 | Counterexamples                     | Dafny               | V, arithmetic goals via =omega= |
 | Binding-aware fontification         | Elisp (Emacs 31)    | V, stronger: from the elaborator |
 | Unification-derived steps           | Yamma, mmj2         | -                               |
-| Whole-document goals, per-sentence  | rocq-lsp            | -                               |
-| memory in hover                     |                     |                                 |
+| Whole-document goals, memory in hover | rocq-lsp          | -                               |
 
 * Beyond the systems above
 
@@ -96,11 +95,16 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Logpoints on a private copy                | V      |
 | Unsaved text through imports for Lean      | V      |
 | MCP server exposing verified tools to agents | T, over stdio, no live agent session |
-
-Org Babel: V for evaluation; =C-c '= uses the same path as scratch buffers.
+| Org Babel blocks, with sessions            | V      |
+| Scratch buffers, without a file            | V      |
+| Library source, in the project's server    | V      |
+| Projects pinned to another Lean            | V, with that Lean's stock server, so without the slender features |
+| Stock Lean server as a fallback            | V      |
+| Doctor, error explanations, menu           | V      |
 
 * What was not achieved
 
+- =docs/ledger.org= names the test behind each row here, and the rows no test backs.
 - "Excels every programming language integration in Emacs" and "excels everything in theory
   and imaginary" have no test. The measurable part is the table above and =docs/bench.org=.
 - Dash lines in this file are real gaps.

@@ -438,6 +438,18 @@
   (should (equal (slender-trace-print '(:line 3 :indent 2 :vars ["x"] :shows ["repr x"]))
                  "  IO.println s!\"\\x013\\x02x\\x03{repr x}\\x04\"")))
 
+(ert-deftest slender-spell-only-in-prose ()
+  "Comments and docstrings are checked, code never is."
+  (with-temp-buffer
+    (cl-letf (((symbol-function 'slender-start) #'ignore))
+      (slender-mode))
+    (insert "/-- A wrod. -/\ndef wrod := 1\n-- wrod\n")
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (should (progn (search-forward "wrod") (slender--spell-word-p)))
+    (should-not (progn (search-forward "wrod") (slender--spell-word-p)))
+    (should (progn (search-forward "wrod") (slender--spell-word-p)))))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))

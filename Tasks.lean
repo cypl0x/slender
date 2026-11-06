@@ -275,6 +275,12 @@ def scenarios : List (String × List Step) := [
     .observe "(with-current-buffer \"prog.lean\" (list slender-trace--index (line-number-at-pos)))",
     .type "q", .wait 300,
     .observe "(with-current-buffer \"prog.lean\" (list slender-trace-mode buffer-read-only (buffer-modified-p)))"]),
+  ("complete", [.wait 5000] ++ gotoLine 6 ++ [.chord ["alt"] "f", .wait 1200, .shot "f8-scope",
+    .observe "(with-current-buffer \"sample.lean\" (length slender--highlights))"]
+    ++ [.chord ["alt"] ">", .key "Return", .type "example : Nat := Nat.su", .wait 1500, .chord ["alt"] "x", .wait 200, .type "completion-at-point", .key "Return", .wait 2000, .shot "f9-complete",
+    .observe "(and (get-buffer \"*Completions*\") (with-current-buffer \"*Completions*\" (buffer-substring-no-properties (point-min) (min (point-max) 240))))"]),
+  ("termgoal", [.wait 5000, ctrl "c", ctrl "i", .wait 400] ++ gotoLine 16 ++ [ctrl "e", ctrl "b", .wait 1500, .shot "f10-term-goal",
+    .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (min (point-max) 200)))"]),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -325,7 +331,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     | r.fail s!"no scenario {name}"
   let home := (← IO.getEnv "HOME").getD ""
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
-    else if name == "proof2" then "test/proof.lean"
+    else if name == "proof2" || name == "termgoal" then "test/proof.lean"
     else if name == "log" || name == "trace" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
@@ -364,6 +370,57 @@ def benchSteps (client : String) (settleMs lastLine : Nat) : List Step :=
         .typeSlow " /- typing into a real buffer while the server rechecks everything below -/",
         .wait 2000, report "typing", .shot s!"{client}-typed",
         .observe "(bench-profile-report)"]
+
+/-- Tasks that test something on their own, for the ledger. -/
+def ledgerTasks : List String := ["bench", "multi", "visible", "mcp"]
+
+/-- The cells of each row of the Org tables in `text`, without rules and blank first cells. -/
+def tableRows (text : String) : List (List String) :=
+  (text.splitOn "\n").filterMap fun line =>
+    if !line.startsWith "|" || line.startsWith "|-" then none else
+    let cells := (line.splitOn "|").map (·.trimAscii.toString)
+    match cells.drop 1 |>.dropLast with
+    | [] => none
+    | first :: rest => if first.isEmpty then none else some (first :: rest)
+
+/--
+Holds the matrix, the ledger and the suite to each other. Every claim names evidence, all
+evidence exists, and every scenario is evidence for something. Reports all of it in one run.
+-/
+def ledger (r : Report) : IO Unit := do
+  let headers := ["Feature", "PIDE feature", "Unique strength"]
+  let claims := (tableRows (← IO.FS.readFile "docs/matrix.org")).filter fun row =>
+    !headers.contains row.head! && !row.contains "-"
+  let rows := (tableRows (← IO.FS.readFile "docs/ledger.org")).filter (·.head! != "Feature")
+  let ertTests := ((← IO.FS.readFile "test/slender-tests.el").splitOn "(ert-deftest ").map
+    fun s => ((s.splitOn " ").headD "")
+  let names := rows.map (·.head!)
+  for c in claims do
+    unless names.contains c.head! do r.fail s!"ledger: no row for the claim {c.head!}"
+  let claimed := claims.map (·.head!)
+  let mut used : List String := []
+  let mut unbacked : List String := []
+  for row in rows do
+    let feature := row.head!
+    unless claimed.contains feature do r.fail s!"ledger: {feature} claims nothing in the matrix"
+    for ev in (row.getD 1 "").splitOn "," do
+      let ev := ev.trimAscii.toString
+      match ev.splitOn ":" with
+      | ["none"] => unbacked := feature :: unbacked
+      | ["drive", n] =>
+        used := n :: used
+        unless scenarios.any (·.1 == n) do r.fail s!"ledger: no scenario {n}"
+      | ["ert", n] =>
+        unless ertTests.contains n do r.fail s!"ledger: no ERT test {n}"
+      | ["unit", n] =>
+        unless ← System.FilePath.pathExists s!"test/{n}.lean" do r.fail s!"ledger: no test/{n}.lean"
+      | ["task", n] =>
+        unless ledgerTasks.contains n do r.fail s!"ledger: no task {n}"
+      | _ => r.fail s!"ledger: unreadable evidence {ev} for {feature}"
+  for (n, _) in scenarios do
+    unless used.contains n do r.fail s!"ledger: scenario {n} backs no claim"
+  IO.println s!"ledger: {rows.length} claims, {rows.length - unbacked.length} with tests"
+  for f in unbacked.reverse do IO.println s!"  no test: {f}"
 
 /-- Lean sees a long file only as far as it was shown, and jumping extends it. -/
 def visibleCheck (r : Report) : IO Unit := do
@@ -583,13 +640,16 @@ def allChecks : IO UInt32 := do
   ert r
   leanTests r
   standalone r
+  ledger r
   r.finish
 
 def root : Command where
   name := "tasks"
   help := "slender project tasks"
   subcommands := [
-    { name := "check", help := "byte-compile, ERT and Lean tests", run := fun _ => allChecks },
+    { name := "check", help := "byte-compile, ERT, Lean tests and the ledger", run := fun _ => allChecks },
+    { name := "ledger", help := "hold the matrix, its ledger and the suite to each other",
+      run := fun _ => do let r ← Report.new; ledger r; r.finish },
     { name := "bench", help := "compare clients in a real headless frame",
       flags := [{ long := "settle-ms", value := some "ms", help := "time given to checking" },
                 { long := "source", value := some "path", help := "file below src/ of the Lean sources" }],

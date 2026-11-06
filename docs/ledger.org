@@ -1,0 +1,79 @@
+#+title: slender-mode: the test behind each claim of the matrix
+
+Each row of =docs/matrix.org= that claims something is listed here with what tests it, and
+=lake exe tasks ledger= holds the two files and the suite to each other. Evidence is =ert:= a test
+of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=, =unit:= a file of
+=test/=. =none= says that nothing does, which is reported on every run.
+
+| Feature                                      | Evidence                                                  |
+|----------------------------------------------+-----------------------------------------------------------|
+| Semantic types actually distinguished        | drive:basic, unit:TokensTest                              |
+| Semantic modifiers                           | drive:basic, unit:TokensTest                              |
+| Tokens complete without further edits        | drive:basic                                               |
+| Client-side token tracking while typing      | drive:typing, ert:slender-tok-edit-tracks-typing          |
+| Live checked/unchecked boundary in text      | task:visible, ert:slender-progress-overlay-lifecycle      |
+| Goals via RPC, interactive subterms          | drive:proof                                               |
+| Term goal                                    | drive:termgoal                                            |
+| Pinned panels, several at once               | drive:nav                                                 |
+| Goal diff colours                            | ert:slender-proof-diff                                    |
+| Hover (ElDoc)                                | drive:nav                                                 |
+| Go to definition, references                 | drive:nav, drive:lsp, drive:jump                          |
+| Completion through capf                      | drive:complete                                            |
+| Code actions                                 | drive:fix                                                 |
+| Verified fixes, zero bad suggestions         | drive:fix                                                 |
+| Verified suggestions in panel                | drive:fixpanel, drive:query                               |
+| Local theorem search                         | drive:query                                               |
+| Timing per command, sorted, jump             | drive:query, ert:slender-timing-spans                     |
+| Rename, call hierarchy, folding              | drive:lsp                                                 |
+| Inlay hints                                  | drive:proof2                                              |
+| Unicode input                                | drive:typing, ert:slender-input-table-loaded              |
+| Indentation                                  | ert:slender-indent                                        |
+| Saving rechecks open dependents              | task:multi                                                |
+| Lazy trace expansion                         | drive:proof2                                              |
+| User widgets (JS)                            | drive:proof2                                              |
+| Continuous checking                          | drive:basic                                               |
+| Parallel, incremental                        | task:bench                                                |
+| Checking state in the text                   | ert:slender-progress-overlay-lifecycle                    |
+| State panel, several, frozen                 | drive:nav                                                 |
+| Output panel                                 | drive:proof2                                              |
+| Query panel                                  | drive:query                                               |
+| Timing panel                                 | drive:query                                               |
+| Auto tools over states with sendback         | drive:proof2, drive:fixpanel                              |
+| Sledgehammer                                 | drive:fixpanel                                            |
+| Tooltips, hyperlinks                         | drive:nav                                                 |
+| Formal scopes (highlight uses)               | drive:complete                                            |
+| Semantic completion                          | drive:complete                                            |
+| Spell check of prose only                    | ert:slender-spell-only-in-prose                           |
+| Symbols                                      | drive:typing                                              |
+| Unsaved edits through imports                | task:multi                                                |
+| Visibility-driven checking                   | task:visible, ert:slender-doc-visible-limit               |
+| Prover-language debugger                     | drive:trace, drive:log, ert:slender-trace-splits-steps-from-output |
+| Document preview                             | drive:eval                                                |
+| Semantic selection                           | ert:slender-selection-chain                               |
+| Live "checking here" colouring               | ert:slender-progress-overlay-lifecycle                    |
+| Abort a running command                      | drive:abort, ert:slender-abort-cuts-at-the-running-command |
+| Holes: give, refine, case split              | drive:craft, drive:step                                   |
+| Rewrite a term in place                      | drive:proof                                               |
+| Lemma from goal                              | drive:proof2                                              |
+| Unification failure diff                     | drive:proof2                                              |
+| Prooftree                                    | drive:proof2                                              |
+| Proof finished alerts                        | drive:craft                                               |
+| Per-line verification gutter                 | drive:craft, ert:slender-marks-reconcile                  |
+| Counterexamples                              | drive:proof2                                              |
+| Binding-aware fontification                  | drive:basic                                               |
+| Fixes elaborated before they are offered     | drive:fix                                                 |
+| Next step search, each with its result goal  | drive:step                                                |
+| Proof minimizer, each removal verified       | drive:craft                                               |
+| Trust audit per declaration                  | drive:craft, drive:trust, ert:slender-audit-marks         |
+| Trust diff against HEAD                      | drive:trust, ert:slender-trust-diff-ranks-worst-first     |
+| Dependency graph coloured by trust           | drive:graph, ert:slender-graph-depths-order-users-after-used |
+| Goal lens beside each tactic                 | drive:craft                                               |
+| Logpoints on a private copy                  | drive:log                                                 |
+| Unsaved text through imports for Lean        | task:multi                                                |
+| MCP server exposing verified tools to agents | task:mcp                                                  |
+| Org Babel blocks, with sessions              | drive:org, drive:session                                  |
+| Scratch buffers, without a file              | drive:scratch                                             |
+| Library source, in the project's server      | drive:jump, ert:slender-library-files-join-the-project    |
+| Projects pinned to another Lean              | drive:pinned, ert:slender-mode-survives-a-failed-server   |
+| Stock Lean server as a fallback              | drive:stock                                               |
+| Doctor, error explanations, menu             | drive:help                                                |
