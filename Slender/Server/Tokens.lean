@@ -203,11 +203,13 @@ private def Tok.beats (a b : Tok) : Bool :=
 
 /-- Splits overlapping tokens so that each byte has exactly its best token. -/
 def resolveOverlaps (toks : Array Tok) : Array Tok := Id.run do
-  let toks := toks.qsort fun a b => a.start < b.start || (a.start == b.start && a.stop < b.stop)
+  -- Input is nearly sorted, which quicksort handles worst.
+  let toks := (toks.toList.mergeSort fun a b =>
+    a.start < b.start || (a.start == b.start && a.stop ≤ b.stop)).toArray
   let mut bounds : Array Nat := Array.mkEmpty (2 * toks.size)
   for t in toks do
     bounds := bounds.push t.start |>.push t.stop
-  bounds := bounds.qsort (· < ·)
+  bounds := (bounds.toList.mergeSort (· ≤ ·)).toArray
   let mut out : Array Tok := Array.mkEmpty toks.size
   let mut active : List Tok := []
   let mut next := 0
@@ -253,15 +255,46 @@ def encode (text : FileMap) (toks : Array Tok) : Array Nat := Id.run do
     lastCol := s.character
   return data
 
-/-- All tokens of the command snapshots `snaps`. -/
-def collect (text : FileMap) (snaps : List Snapshots.Snapshot) : Array Tok := Id.run do
+/-- All tokens of one command, overlaps resolved. -/
+def commandTokens (text : FileMap) (s : Snapshots.Snapshot) : Array Tok := Id.run do
   let mut toks : Array Tok := #[]
-  for s in snaps do
-    for t in collectSyntaxBasedSemanticTokens text s.stx do
-      toks := push? toks (Tok.ofStx? t.stx t.type.toNat 0 t.priority)
-    toks := syntaxTokens s.stx toks
-    toks := infoTokens s.infoTree toks
+  for t in collectSyntaxBasedSemanticTokens text s.stx do
+    toks := push? toks (Tok.ofStx? t.stx t.type.toNat 0 t.priority)
+  toks := syntaxTokens s.stx toks
+  toks := infoTokens s.infoTree toks
   return resolveOverlaps toks
+
+private unsafe def addressImpl (s : Command.State) : USize := ptrAddrUnsafe s
+@[implemented_by addressImpl] private opaque address (s : Command.State) : USize
+
+/--
+Tokens of the commands of the current document, as in Isabelle's per-command markup.
+
+An unchanged command keeps its snapshot across edits, so its tokens need no work. The key is
+the command state and not the syntax: a command with the same text elaborates differently
+when something above it changed, and then gets a new state. The info tree cannot be the key,
+since `Snapshot.infoTree` builds a new one per call. Entries hold their state, so that an
+address cannot be reused while it is in the table. The byte positions in the tokens stay
+valid, because a snapshot is only kept when nothing before it moved.
+-/
+builtin_initialize commandCache : IO.Ref (Std.HashMap USize (Command.State × Array Tok)) ←
+  IO.mkRef {}
+
+/-- All tokens of the command snapshots `snaps`, reusing what `commandCache` holds. -/
+def collect (text : FileMap) (snaps : List Snapshots.Snapshot) : BaseIO (Array Tok) := do
+  let old ← commandCache.get
+  let mut fresh : Std.HashMap USize (Command.State × Array Tok) := {}
+  let mut out : Array Tok := #[]
+  for s in snaps do
+    let key := address s.cmdState
+    let toks := match old[key]? with
+      | some (_, toks) => toks
+      | none => commandTokens text s
+    fresh := fresh.insert key (s.cmdState, toks)
+    out := out ++ toks
+  commandCache.set fresh
+  -- Commands can share ranges, so per-command results still need a pass over all of them.
+  return resolveOverlaps out
 
 /-- How long a full request waits before answering with the finished prefix. -/
 def latencyMs : UInt32 := 40
@@ -321,7 +354,7 @@ private def snapshotTokens : RequestM (Array Nat × Bool × Nat) := do
   let doc ← RequestM.readDoc
   let (snaps, _, isComplete) ←
     doc.cmdSnaps.getFinishedPrefixWithTimeout latencyMs (cancelTks := ctx.cancelTk.cancellationTasks)
-  let toks := collect doc.meta.text snaps
+  let toks ← (collect doc.meta.text snaps : BaseIO _)
   let data := encode doc.meta.text toks
   RequestM.checkCancelled
   return (data, isComplete, doc.meta.text.positions.size)
@@ -426,7 +459,7 @@ def handleRange (p : SemanticTokensRangeParams) : RequestM (RequestTask Semantic
   let t := doc.cmdSnaps.waitUntil (·.endPos >= endPos)
   RequestM.mapTaskCostly t fun (snaps, _) => do
     let snaps := snaps.filter (·.endPos > beginPos)
-    let toks := (collect text snaps).filter fun t =>
+    let toks := (← (collect text snaps : BaseIO _)).filter fun t =>
       beginPos.byteIdx <= t.start && t.start < endPos.byteIdx
     return { data := encode text toks }
 

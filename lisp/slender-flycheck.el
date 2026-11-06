@@ -28,15 +28,18 @@
   "Return the Flycheck error of raw diagnostic D for CHECKER."
   (let* ((range (plist-get d :range))
          (start (plist-get range :start))
-         (end (plist-get range :end)))
+         (end (plist-get range :end))
+         ;; A parse error is a point, usually where the input ended. As a point it
+         ;; would show only with the cursor exactly there, so it takes the whole line.
+         (point-like (equal start end)))
     (flycheck-error-new-at
-     (1+ (plist-get start :line)) (1+ (plist-get start :character))
+     (1+ (plist-get start :line)) (unless point-like (1+ (plist-get start :character)))
      (pcase (plist-get d :severity) (1 'error) (2 'warning) (_ 'info))
      (plist-get d :message)
      :checker checker
      :buffer (current-buffer)
-     :end-line (1+ (plist-get end :line))
-     :end-column (1+ (plist-get end :character)))))
+     :end-line (unless point-like (1+ (plist-get end :line)))
+     :end-column (unless point-like (1+ (plist-get end :character))))))
 
 (defun slender-flycheck--start (checker callback)
   "Report stored diagnostics for CHECKER through CALLBACK."

@@ -138,6 +138,7 @@
     ("v" "Lens" slender-lens-mode)
     ("t" "Proof tree" slender-proof-tree)]
    ["Code"
+    ("x" "Fix this line" slender-fix)
     ("a" "Code action" slender-code-action)
     ("f" "Fix all" slender-fix-all)
     ("r" "Rename" slender-rename)

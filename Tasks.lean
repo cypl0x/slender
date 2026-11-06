@@ -336,6 +336,17 @@ def visibleCheck (r : Report) : IO Unit := do
   finally
     s.child.kill
 
+/-- A file outside any project, with a server started as an editor starts it: no Lake variables. -/
+def standalone (r : Report) : IO Unit := do
+  let dir : System.FilePath := "build/standalone-probe"
+  IO.FS.removeDirAll dir <|> pure ()
+  IO.FS.createDirAll dir
+  IO.FS.writeFile (dir / "lean-toolchain") ""
+  IO.FS.writeFile (dir / "one.lean") "def standalone : Nat := 1\n#eval standalone\n"
+  let cmd := (sh!"env -u LEAN_SYSROOT -u LEAN_PATH -u LAKE emacs --batch -l test/standalone.el").argv
+    [(dir / "one.lean").toString]
+  r.step "standalone file" cmd
+
 /-- Talks to `slender mcp` as an agent would and checks what comes back. -/
 def mcpCheck (r : Report) : IO Unit := do
   let call (id : Nat) (name args : String) : String :=
@@ -491,7 +502,15 @@ def doomModule (r : Report) : IO Unit := do
     -- A snippet by its key, the way it is typed.
     .observe "(executable-find \"lean\")",
     .type "G", .wait 300, .type "o", .wait 300, .typeSlow "thm", .wait 300, .key "Tab", .wait 900, .shot "d10-snippet",
-    .observe (buf ++ "(buffer-substring-no-properties (pos-bol) (pos-eol)))"), .key "Escape"]
+    .observe (buf ++ "(buffer-substring-no-properties (pos-bol) (pos-eol)))"), .key "Escape", .wait 400,
+    -- The inbox report: both errors must show wherever the cursor is on the line, and RET fixes.
+    .type "11G", .wait 300, .type "0f(", .wait 200, .type "l", .wait 1500, .shot "d105-occurrences",
+    .observe (buf ++ "(list (thing-at-point 'symbol t) (length slender--highlights)))"),
+    .type "ggdGi", .wait 400, .typeSlow "def foo (a : Nat) : String = \"42", .key "Escape", .wait 200,
+    .type "0ft", .wait 3000, .shot "d11-point-anywhere",
+    .observe (buf ++ "(list (mapcar #'flycheck-error-message (flycheck-overlay-errors-at (point))) (mapcar (lambda (d) (truncate-string-to-width (plist-get d :message) 60)) slender-diag--items)))"),
+    .key "Return", .wait 3500, .shot "d12-fixed",
+    .observe (buf ++ "(list (buffer-substring-no-properties (point-min) (point-max)) (current-message) (mapcar (lambda (d) (truncate-string-to-width (plist-get d :message) 50)) slender-diag--items)))")]
   let s ← startSession "test/doom-module-init.el" "test/craft.lean"
     [("EMACSDIR", s!"{sandbox}/emacs"), ("DOOMDIR", s!"{sandbox}/doom")]
     (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := desktopEnv)
@@ -525,6 +544,7 @@ def allChecks : IO UInt32 := do
   lint r
   ert r
   leanTests r
+  standalone r
   r.finish
 
 def root : Command where

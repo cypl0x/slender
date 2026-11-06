@@ -49,6 +49,7 @@ See =doom/lang/lean/README.org=.
 | C-c C-y   | SPC m F   | apply every verified fix      |
 | C-c C-d   | SPC m A   | audit: axioms and sorry per declaration |
 | C-c C-v   | SPC m v   | lens: goal beside each tactic |
+| C-c C-x f | SPC m f, RET | fix this line, verified   |
 | C-c C-x t | SPC m c d | trust diff against HEAD       |
 | C-c C-x g | SPC m c g | dependency graph, coloured by trust |
 | C-c RET   | SPC m m   | menu of every command         |

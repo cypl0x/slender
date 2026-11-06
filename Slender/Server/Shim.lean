@@ -43,8 +43,12 @@ def patch (setup : Json) : IO Json := do
 def run (args : List String) : IO UInt32 := do
   let real := (← IO.getEnv "SLENDER_REAL_LAKE").getD "lake"
   let input ← (← IO.getStdin).readToEnd
-  let child ← IO.Process.spawn {
-    cmd := real, args := args.toArray, stdin := .piped, stdout := .piped, stderr := .inherit }
+  -- No Lake means no project: exit code 2 is how Lake itself reports that, and the
+  -- worker then treats the file as standalone.
+  let child ← try
+      IO.Process.spawn {
+        cmd := real, args := args.toArray, stdin := .piped, stdout := .piped, stderr := .inherit }
+    catch _ => return 2
   let (stdin, child) ← child.takeStdin
   stdin.putStr input
   stdin.flush

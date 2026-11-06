@@ -352,6 +352,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 
 (define-key slender-mode-map (kbd "C-c C-i") #'slender-panel-toggle)
 (define-key slender-mode-map (kbd "C-c C-a") #'slender-code-action)
+(define-key slender-mode-map (kbd "C-c C-x f") #'slender-fix)
 (define-key slender-mode-map (kbd "C-c C-r") #'slender-rename)
 (define-key slender-mode-map (kbd "C-c C-h") #'slender-call-hierarchy)
 (define-key slender-mode-map (kbd "C-c C-f") #'slender-fold-toggle)

@@ -32,6 +32,14 @@
   (slender-eval (buffer-substring-no-properties beg end)))
 
 ;;;###autoload
+(defun +lean/fix-or-return ()
+  "On a line with an error, fix it.  Elsewhere, RET as usual."
+  (interactive)
+  (if (and (bound-and-true-p slender--attached) (slender-error-on-line-p))
+      (call-interactively #'slender-fix)
+    (call-interactively #'evil-ret)))
+
+;;;###autoload
 (defun +lean/search ()
   "Search theorems, live with Consult when it is available."
   (interactive)

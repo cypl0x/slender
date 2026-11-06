@@ -17,6 +17,7 @@
 (require 'slender-doc)
 
 (defvar slender-diag--items)
+(declare-function slender-require-server "slender-panel")
 
 (defun slender--file-of-uri (uri)
   "Return the file name of URI."
@@ -283,9 +284,40 @@
                    (caar titles))
                  titles)))))
 
+(defun slender--verified-actions ()
+  "Return the verified fixes for the current line."
+  (cl-remove-if-not (lambda (a) (string-prefix-p "✓" (plist-get a :title)))
+                    (slender--code-actions (pos-bol) (pos-eol))))
+
+(defun slender-error-on-line-p ()
+  "Return non-nil when this line has an error."
+  (cl-some (lambda (d) (eql (plist-get d :severity) 1))
+           (slender--line-diagnostics (pos-bol) (pos-eol))))
+
+(defun slender-fix ()
+  "Fix this line with a verified fix.
+One fix applies at once, several are offered in the minibuffer.  Every
+fix was elaborated first, so none leaves an error or `sorry' behind."
+  (interactive)
+  (slender-require-server)
+  (let* ((actions (slender--verified-actions))
+         (titles (mapcar (lambda (a) (cons (string-trim-left (plist-get a :title) "✓ ") a))
+                         actions)))
+    (pcase titles
+      ('nil (message "No verified fix for this line"))
+      (`(,only)
+       (slender--perform-action (cdr only))
+       (message "Fixed: %s" (car only)))
+      (_ (slender--perform-action
+          (cdr (assoc (completing-read (format-prompt "Fix" (caar titles))
+                                       titles nil t nil nil (caar titles))
+                      titles)))))))
+
 ;;; Highlights
 
-(defface slender-highlight '((t :inherit highlight)) "Other uses of the symbol at point."
+;; No background: in many themes `highlight' has the colour of the cursor, which then
+;; disappears among the occurrences, and it would cover the semantic colours as well.
+(defface slender-highlight '((t :underline t)) "Other uses of the symbol at point."
   :group 'slender-faces)
 
 (defvar-local slender--highlights nil "Overlays of the symbol at point.")

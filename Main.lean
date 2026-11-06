@@ -17,7 +17,8 @@ unsafe def main (args : List String) : IO UInt32 := do
   | ["audit", file] => Slender.Audit.run file
   | "lake" :: rest =>
     -- The wrapped binary knows its Lean; an editor's PATH may not.
-    let lake := (← IO.getEnv "SLENDER_REAL_LAKE").getD (← Lean.determineLakePath).toString
+    let lake := (← IO.getEnv "SLENDER_REAL_LAKE").getD
+      ((← Lean.findSysroot) / "bin" / "lake").toString
     (← IO.Process.spawn { cmd := lake, args := rest.toArray }).wait
   | ["keywords"] => Slender.Server.printKeywords
   | ["lean-version"] =>

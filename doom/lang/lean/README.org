@@ -77,6 +77,7 @@ Everything keeps its usual Doom key.
 | Key                     | Does                                                      |
 |-------------------------+-----------------------------------------------------------|
 | =gd=, =gD=, =K=           | definition, references, documentation                     |
+| =RET= on an error line    | fix it: one verified fix applies, several are offered     |
 | =SPC c a=, =SPC c r=       | code action, rename; verified fixes come marked with ✓    |
 | =SPC c x=, =[e=, =]e=      | errors, through Flycheck or Flymake as you configured     |
 | =gr= + motion             | evaluate in the environment at point; the file stays as it is |

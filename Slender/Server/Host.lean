@@ -68,12 +68,13 @@ private opaque setEnvRaw (name value : @& String) : BaseIO Unit
 
 /-- Entry point of the language server process. -/
 def runWatchdog (args : List String) : IO UInt32 := do
-  initSearchPath (← findSysroot)
+  let sysroot ← findSysroot
+  initSearchPath sysroot
   -- `findWorkerPath` prefers `$LEAN_SYSROOT/bin/lean`, which `lake` exports, and that
   -- worker would lack every handler of this binary.
   setEnvRaw "LEAN_WORKER_PATH" (← IO.appPath).toString
   -- Workers then ask this binary for their imports, see `Slender.Server.Shim`.
-  setEnvRaw "SLENDER_REAL_LAKE" (← determineLakePath).toString
+  setEnvRaw "SLENDER_REAL_LAKE" (sysroot / "bin" / "lake").toString
   setEnvRaw "LAKE" (← IO.appPath).toString
   let i ← IO.getStdin
   let o ← patchedStdout (← IO.getStdout)

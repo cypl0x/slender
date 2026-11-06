@@ -58,6 +58,7 @@
   (set-popup-rule! "^\\*slender-goal" :side 'right :size 0.42 :select nil :quit nil :ttl nil)
   (set-popup-rule! "^\\*slender-\\(timing\\|calls\\|tree\\|audit\\|preview\\|log\\|trust\\|graph\\|doctor\\|explain\\)\\*"
     :side 'bottom :size 0.3 :select t :quit t)
+  (set-popup-rule! "^\\*eldoc" :side 'bottom :size 0.25 :select nil :quit t)
   (set-popup-rule! "^\\*slender-repl " :side 'bottom :size 0.3 :select t :quit nil :ttl nil)
 
   (set-lookup-handlers! 'slender-mode
@@ -111,6 +112,7 @@
         [remap lsp-rename]         #'slender-rename
         [remap +lookup/file]       #'slender-preview
         :textobj "d" #'+lean:inner-declaration #'+lean:outer-declaration
+        :n "RET" #'+lean/fix-or-return
         :n "za" #'slender-fold-toggle
         :n "zc" #'slender-fold-toggle
         :n "zo" #'slender-fold-toggle
@@ -122,6 +124,7 @@
         :desc "Doctor"            "d" #'slender-doctor
         :desc "Goal panel"        "i" #'slender-panel-toggle
         :desc "Code action"       "a" #'slender-code-action
+        :desc "Fix this line"     "f" #'slender-fix
         :desc "Next step"         "n" #'slender-next-step
         :desc "Evaluate"          "e" #'slender-eval
         :desc "Find theorem"      "/" #'+lean/search

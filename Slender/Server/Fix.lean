@@ -64,6 +64,42 @@ private def unknownIdent? (msg : String) : Option String :=
         || msg.startsWith "Unknown constant" then some name else none
   | _ => none
 
+/-- The tokens a parse error lists: `unexpected x; expected ':=', 'where' or '|'`. -/
+def expectedTokens (msg : String) : Array String :=
+  match msg.splitOn "expected " with
+  | _ :: _ :: _ =>
+    let tail := (msg.splitOn "; expected ").getLast!
+    let parts := tail.splitOn "'"
+    -- Quoted tokens are the odd fields of the split.
+    (parts.toArray.mapIdx (fun i p => (i, p))).filterMap fun (i, p) =>
+      if i % 2 == 1 && !p.isEmpty then some p else none
+  | _ => #[]
+
+/--
+The last ` = ` before `pos` on the lines of the same command. Lean's most common slip for people
+coming from anywhere else: `def x : T = v`, which only fails at the end of the input.
+-/
+private def lastEquals? (src : String) (from_ pos : String.Pos.Raw) :
+    Option (String.Pos.Raw × String.Pos.Raw) := Id.run do
+  let text := String.Pos.Raw.extract src from_ pos
+  let parts := text.splitOn " = "
+  if parts.length < 2 then return none
+  let before := " = ".intercalate parts.dropLast
+  let s : String.Pos.Raw := ⟨from_.byteIdx + before.utf8ByteSize + 1⟩
+  return some (s, ⟨s.byteIdx + 1⟩)
+
+/-- Repairs for a parse error at `s`: each token it expected, and `=` for `:=`. -/
+private def parseCandidates (src : String) (cmdStart s : String.Pos.Raw) (msg : String) :
+    Array Candidate := Id.run do
+  let tokens := expectedTokens msg
+  let mut out : Array Candidate := #[]
+  if tokens.contains ":=" then
+    if let some (a, b) := lastEquals? src cmdStart s then
+      out := out.push { title := "replace = with :=", start := a, stop := b, newText := ":=" }
+  for t in tokens do
+    out := out.push { title := s!"insert {t}", start := s, stop := s, newText := s!" {t}" }
+  return out
+
 /-- The `sorry` token touching `pos` in `src`, as a range. -/
 private def sorryAt? (src : String) (pos : String.Pos.Raw) : Option (String.Pos.Raw × String.Pos.Raw) := Id.run do
   let word := "sorry"
@@ -74,8 +110,8 @@ private def sorryAt? (src : String) (pos : String.Pos.Raw) : Option (String.Pos.
     if s.byteIdx == 0 then break
   return none
 
-private def candidatesFor (env : Environment) (text : FileMap) (p : CodeActionParams) :
-    IO (Array Candidate) := do
+private def candidatesFor (env : Environment) (text : FileMap) (p : CodeActionParams)
+    (cmdStart : String.Pos.Raw) : IO (Array Candidate) := do
   let src := text.source
   let mut out : Array Candidate := #[]
   let pos := text.lspPosToUtf8Pos p.range.start
@@ -88,6 +124,8 @@ private def candidatesFor (env : Environment) (text : FileMap) (p : CodeActionPa
     if let some name := unknownIdent? d.message then
       for c in similarConstants env name do
         out := out.push { title := c, start := s, stop := e, newText := c }
+    if (d.message.splitOn "expected ").length > 1 && d.message.startsWith "unexpected" then
+      out := out ++ parseCandidates src cmdStart s d.message
     if d.message.startsWith "unsolved goals" then
       let line := d.range.end.line
       let eol := text.lspPosToUtf8Pos ⟨line, 100000⟩
@@ -206,13 +244,13 @@ def provider : CodeActionProvider := fun p snap => do
   let pos := text.lspPosToUtf8Pos p.range.end
   let finishing := p.context.only?.any (·.contains finishKind)
   let stepping := p.context.only?.any (·.contains stepKind)
-  let plain ← candidatesFor snap.env text p
-  if plain.isEmpty && !finishing && !stepping then return #[]
   -- `snap` is the command at `pos`, so everything awaited here is already finished.
   let (snaps, _) := (doc.cmdSnaps.waitUntil (·.endPos >= pos)).get
   let list := snaps.toArray
   let some containing := list.back? | return #[]
   let before := if h : list.size ≥ 2 then list[list.size - 2] else containing
+  let plain ← candidatesFor snap.env text p before.endPos
+  if plain.isEmpty && !finishing && !stepping then return #[]
   let tail := containing.stx.getTailPos?.getD containing.endPos
   if stepping then
     let found ← steps before doc.meta.mod.toString text.source containing.endPos text
