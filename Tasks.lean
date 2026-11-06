@@ -782,7 +782,8 @@ def suiteItem (r : Report) (label : String) (args : List String) (seconds : Nat)
     child.kill
     IO.sleep 500
     let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (·.startsWith "step: ")
-    r.fail s!"{label}: no end after {seconds}s, last {(lines.getLast?).getD \"step: none\"}"
+    let last := lines.getLast?.getD "step: none"
+    r.fail s!"{label}: no end after {seconds}s, last {last}"
 
 /-- Everything that drives a real frame, each item alone, and all of it reported in one run. -/
 def suite (r : Report) : IO Unit := do

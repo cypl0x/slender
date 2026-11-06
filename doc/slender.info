@@ -29,6 +29,7 @@ slender-mode
 * Working with other packages::
 * Customization::
 * Troubleshooting::
+* Developing slender::
 * Limits::
 * Index::
 
@@ -802,7 +803,7 @@ Option                            Default     Meaning
 ‘slender-rpc-log-size’            0           Messages logged; 0 disables
 
 
-File: slender.info,  Node: Troubleshooting,  Next: Limits,  Prev: Customization,  Up: Top
+File: slender.info,  Node: Troubleshooting,  Next: Developing slender,  Prev: Customization,  Up: Top
 
 15 Troubleshooting
 ******************
@@ -830,9 +831,23 @@ Anything else.
      protocol.
 
 
-File: slender.info,  Node: Limits,  Next: Index,  Prev: Troubleshooting,  Up: Top
+File: slender.info,  Node: Developing slender,  Next: Limits,  Prev: Troubleshooting,  Up: Top
 
-16 Limits
+16 Developing slender
+*********************
+
+Inside ‘nix develop’, ‘lake exe tasks check’ byte-compiles strictly,
+runs the unit tests and the Lean tests, holds the feature matrix to its
+tests, and builds this manual.  ‘lake exe tasks drive NAME’ runs a
+scenario in a real headless frame, with real key events.  ‘lake exe
+tasks suite’ runs every scenario and task, each alone with a time limit,
+reports all failures at the end, and keeps a log of each in
+‘build/logs’.  A scenario that hangs names the step it hung on.
+
+
+File: slender.info,  Node: Limits,  Next: Index,  Prev: Developing slender,  Up: Top
+
+17 Limits
 *********
 
 What slender does not do, so that you need not find out the hard way.
@@ -851,52 +866,53 @@ What slender does not do, so that you need not find out the hard way.
 
 File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
 
-17 Index
+18 Index
 ********
 
 
 Tag Table:
 Node: Top180
-Node: Introduction1213
-Node: Installation2760
-Node: Plain Emacs2968
-Node: Doom Emacs3589
-Node: Which server a project gets4069
-Node: The first ten minutes5333
-Node: How it works7567
-Node: What verified means7800
-Node: Checking8404
-Node: Tiers8940
-Node: Unsaved edits across files9376
-Node: Reading and navigating9847
-Node: Proving11448
-Node: The goal panel12082
-Node: Writing proofs13705
-Node: Fixing errors14463
-Node: Is the statement any good?15334
-Node: Testing statements15801
-Node: Hardening proofs17143
-Node: Minimizing proofs17681
-Node: Running code18053
-Node: Evaluating18674
-Node: Watches19053
-Node: Recording a run19685
-Node: Logpoints21005
-Node: Reviewing changes21298
-Node: Semantic diff21751
-Node: Trust22609
-Node: Performance23324
-Node: Projects and files24257
-Node: Working with other packages24833
-Node: Completion and search25117
-Node: Diagnostics25456
-Node: Org25753
-Node: Doom Emacs (1)26037
-Node: AI agents26671
-Node: Customization27208
-Node: Troubleshooting28999
-Node: Limits30118
-Node: Index30824
+Node: Introduction1236
+Node: Installation2783
+Node: Plain Emacs2991
+Node: Doom Emacs3612
+Node: Which server a project gets4092
+Node: The first ten minutes5356
+Node: How it works7590
+Node: What verified means7823
+Node: Checking8427
+Node: Tiers8963
+Node: Unsaved edits across files9399
+Node: Reading and navigating9870
+Node: Proving11471
+Node: The goal panel12105
+Node: Writing proofs13728
+Node: Fixing errors14486
+Node: Is the statement any good?15357
+Node: Testing statements15824
+Node: Hardening proofs17166
+Node: Minimizing proofs17704
+Node: Running code18076
+Node: Evaluating18697
+Node: Watches19076
+Node: Recording a run19708
+Node: Logpoints21028
+Node: Reviewing changes21321
+Node: Semantic diff21774
+Node: Trust22632
+Node: Performance23347
+Node: Projects and files24280
+Node: Working with other packages24856
+Node: Completion and search25140
+Node: Diagnostics25479
+Node: Org25776
+Node: Doom Emacs (1)26060
+Node: AI agents26694
+Node: Customization27231
+Node: Troubleshooting29022
+Node: Developing slender30153
+Node: Limits30790
+Node: Index31499
 
 End Tag Table
 
