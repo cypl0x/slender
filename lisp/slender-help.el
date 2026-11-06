@@ -170,6 +170,8 @@
     ("D" "Record a run and step it" slender-trace)
     ("V" "Test the statements" slender-spec-check)
     ("H" "Pin simp and grind" slender-harden)
+    ("w" "Watch an expression" slender-watch-add)
+    ("W" "Clear watches" slender-watch-clear)
     ("k" "How to type this" slender-input-show)]])
 
 (provide 'slender-help)

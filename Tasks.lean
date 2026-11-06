@@ -97,8 +97,12 @@ def Session.play (s : Session) (r : Report) : Step → IO Unit
     let (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
     IO.println s!"expect {expr}\n  → {out.trimAscii}"
     if code != 0 then r.fail s!"expect {expr}"
+    -- Emacs wraps what it prints, wherever the line happens to end.
+    let flatten (s : String) :=
+      " ".intercalate ((s.split Char.isWhitespace).toList.map (·.toString) |>.filter (!·.isEmpty))
     for n in needles do
-      unless (out.splitOn n).length > 1 do r.fail s!"expected {n} in: {out.trimAscii}"
+      unless ((flatten out).splitOn (flatten n)).length > 1 do
+        r.fail s!"expected {n} in: {out.trimAscii}"
   | .shot name => do
     IO.FS.createDirAll "build/shots"
     let code ← (s.tool sh!"grim build/shots/{name}.png").status
@@ -316,6 +320,14 @@ def scenarios : List (String × List Step) := [
     ++ run 7 ++ run 10 ++ run 14 ++ run 17 ++ [.wait 2500, .shot "g4-harden",
       .expect text ["simp only [", "simp only [Nat.add_zero] at h", "simp only [Nat.add_zero]\\n", "grind only"],
       .expect "(with-current-buffer \"harden.lean\" (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items))" ["0"]]),
+  ("watch", let state := "(with-current-buffer \"prog.lean\" (mapcar (lambda (w) (mapcar #'cdr (slender-watch-values w))) slender-watches))"
+    [.wait 4000] ++ gotoLine 7 ++ [ctrl "c", ctrl "x", .type "w", .wait 300, ctrl "a", ctrl "k", .type "sumTo 3", .key "Return", .wait 2500,
+      .expect state ["\"3\""]] ++ gotoLine 4 ++ [ctrl "e", .type " + 1", .wait 3000, .shot "g5-watch",
+      .expect state ["\"6\" \"3\""],
+      .expect "(with-current-buffer \"*slender-watch*\" (buffer-string))" ["sumTo 3", "6", "3"],
+      .key "BackSpace", .key "BackSpace", .key "BackSpace", .key "BackSpace", .wait 3000,
+      .expect state ["(\"3\" \"6\" \"3\")"],
+      .expect "(with-current-buffer \"prog.lean\" (buffer-modified-p))" ["t"]]),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -367,7 +379,7 @@ def drive (r : Report) (name : String) : IO Unit := do
   let home := (← IO.getEnv "HOME").getD ""
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
     else if name == "proof2" || name == "termgoal" then "test/proof.lean"
-    else if name == "log" || name == "trace" then "test/prog.lean"
+    else if name == "log" || name == "trace" || name == "watch" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
     else if name == "harden" then "test/harden.lean"
     else if name == "spec" then "test/spec.lean"

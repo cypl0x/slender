@@ -495,6 +495,17 @@
       (delete-directory repo t)
       (delete-directory build t))))
 
+(ert-deftest slender-watch-history-records-changes-only ()
+  (require 'slender-watch)
+  (let ((a '(t . "3")) (b '(t . "6")) (bad '(nil . "error")))
+    (should (equal (slender-watch-record (list a) a 8) (list a)))
+    (should (equal (slender-watch-record (list a) b 8) (list b a)))
+    (should (equal (slender-watch-record (list b a) a 2) (list a b)))
+    (should (equal (slender-watch-record (list a) bad 8) (list bad a)))
+    ;; A failure stays out of the history once the code works again.
+    (should (equal (slender-watch-record (list bad a) b 8) (list b a)))
+    (should (equal (slender-watch-record (list bad a) a 8) (list a)))))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))
