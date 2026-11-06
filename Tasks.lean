@@ -305,6 +305,17 @@ def scenarios : List (String × List Step) := [
        "stronger oneSide", "echo     echo", "known    known", "Nat.add_comm", "Nat.le_antisymm"],
     .expect "(with-current-buffer \"*slender-spec*\" (string-search \"unfinished\" (buffer-string)))" ["nil"],
     .type "q", .wait 200]),
+  ("harden", let text := "(with-current-buffer \"harden.lean\" (buffer-string))"
+    let run (line : Nat) : List Step := gotoLine line ++ [ctrl "c", ctrl "x", .type "h", .wait 2500]
+    -- The engine under all of this must reject what is wrong, whatever command comes after.
+    let verdict (text : String) :=
+      "(with-current-buffer \"harden.lean\" (save-excursion (goto-char (point-min)) (forward-line 6) (let ((pos (slender-doc-position)) got) (slender-rpc-call \"Slender.eval\" (list :position pos :text \"#check 1\" :logpoints (vector (list :line 6 :text \"" ++ text ++ "\")))  pos (lambda (r) (setq got (list :verdict (plist-get r :ok))))) (while (not got) (accept-process-output nil 0.05)) got)))"
+    [.wait 3500, .expect (verdict "  no_such_tactic") [":verdict nil"],
+     .expect (verdict "  [apply] simp") [":verdict nil"],
+     .expect (verdict "  have _x : 1 = 1 := rfl") [":verdict t"]]
+    ++ run 7 ++ run 10 ++ run 14 ++ run 17 ++ [.wait 2500, .shot "g4-harden",
+      .expect text ["simp only [", "simp only [Nat.add_zero] at h", "simp only [Nat.add_zero]\\n", "grind only"],
+      .expect "(with-current-buffer \"harden.lean\" (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items))" ["0"]]),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -358,6 +369,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "proof2" || name == "termgoal" then "test/proof.lean"
     else if name == "log" || name == "trace" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
+    else if name == "harden" then "test/harden.lean"
     else if name == "spec" then "test/spec.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.

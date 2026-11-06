@@ -19,14 +19,33 @@ structure Verdict where
 
 def Verdict.clean (v : Verdict) : Bool := v.errors == 0 && v.sorries == 0
 
-private partial def loop (stop : String.Pos.Raw) : Frontend.FrontendM Unit := do
-  let done ← Frontend.processCommand
-  let pos := (← get).parserState.pos
-  if !done && pos < stop then loop stop
+/--
+What a tactic suggests in an info message, in one line. In text Lean marks a suggestion with
+`[apply]`, which is meant for the reader and is not Lean.
+-/
+def Verdict.suggestion? (v : Verdict) : Option String :=
+  v.infos.findSome? fun i =>
+    (i.splitOn "Try this:")[1]? |>.map fun s =>
+      let words := (s.split Char.isWhitespace).toList.map (·.toString) |>.filter (!·.isEmpty)
+      " ".intercalate (words.filter (· != "[apply]"))
 
-private def tally (log : MessageLog) : IO Verdict := do
+/--
+Runs commands until parsing passes `stop`, gathering the messages of each. The log of the final
+state is not enough: it holds what the last command said, and a parse error makes the parser
+recover into a following command, which would hide the error of the text under test.
+-/
+private partial def loop (stop : String.Pos.Raw) (gathered : IO.Ref (Array Message)) :
+    Frontend.FrontendM Unit := do
+  let done ← Frontend.processCommand
+  let log := (← Frontend.getCommandState).messages
+  gathered.modify (· ++ log.toArray)
+  Frontend.setMessages {}
+  let pos := (← get).parserState.pos
+  if !done && pos < stop then loop stop gathered
+
+private def tally (log : Array Message) : IO Verdict := do
   let mut v : Verdict := {}
-  for m in log.toList do
+  for m in log do
     let text ← m.data.toString
     match m.severity with
     | .error => v := { v with errors := v.errors + 1, errorTexts := v.errorTexts.push text }
@@ -46,7 +65,8 @@ def check (before : Snapshots.Snapshot) (text fileName : String) (stop : String.
   let commandState := { before.cmdState with messages := {}, scopes, infoState := { enabled := false } }
   let state : Frontend.State :=
     { commandState, parserState := before.mpState, cmdPos := before.mpState.pos }
-  let (_, final) ← ((loop stop).run { inputCtx }).run state
-  tally final.commandState.messages
+  let gathered ← IO.mkRef #[]
+  discard <| ((loop stop gathered).run { inputCtx }).run state
+  tally (← gathered.get)
 
 end Slender.Server.Verify

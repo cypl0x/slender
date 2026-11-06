@@ -2,7 +2,8 @@
 Proof editing that cannot make things worse: every result is elaborated before it is returned.
 
 `Slender.caseSplit` is Agda's case split from the type at the goal. `Slender.minimize` removes
-tactics a proof does not need.
+tactics a proof does not need. `Slender.harden` pins tactics that depend on what the library
+marks, so that a proof does not break when the marks change.
 -/
 import Lean.Server.Rpc.RequestHandling
 import Lean.Server.Requests
@@ -158,7 +159,61 @@ def handleMinimize (p : MinParams) : RequestM (RequestTask MinResult) := do
     return { removed, newText, start := (text.utf8PosToLspPos cmdStart).line,
              stop := (text.utf8PosToLspPos cmdStop).line }
 
+/-! ## Harden -/
+
+/-- Tactics whose outcome depends on attributes, with the `?` form that says what they used. -/
+private def pinnable : List String := ["simp_all", "dsimp", "simp", "grind"]
+
+/-- The tactic word of `text` if it can be pinned and is not pinned already. -/
+private def pinWord? (text : String) : Option String :=
+  pinnable.find? fun w =>
+    match text.dropPrefix? w with
+    | none => false
+    | some rest =>
+      let rest := rest.toString
+      (rest.isEmpty || (rest.front.isWhitespace)) && !(rest.trimAscii.toString.startsWith "only")
+
+def handleHarden (p : MinParams) : RequestM (RequestTask MinResult) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  withWaitFindSnapAtPos p.position fun snap => do
+    let pos := text.lspPosToUtf8Pos p.position
+    let some (before, containing) := snapsAround doc pos
+      | return { removed := #[], newText := "", start := 0, stop := 0 }
+    let file := doc.meta.mod.toString
+    let steps := (Tree.walk text 0 snap.infoTree #[]).filter fun s => (pinWord? s.text).isSome
+    -- Last to first, so that positions before an edit stay valid.
+    let ordered := (steps.qsort fun a b =>
+      a.line > b.line || (a.line == b.line && a.character > b.character))
+    let mut src := text.source
+    let mut stop := containing.endPos
+    let mut pinned := #[]
+    for s in ordered.extract 0 40 do
+      RequestM.checkCancelled
+      let some word := pinWord? s.text | continue
+      let start := text.lspPosToUtf8Pos ⟨s.line, s.character⟩
+      let wordEnd : String.Pos.Raw := ⟨start.byteIdx + word.utf8ByteSize⟩
+      let tail : String.Pos.Raw := ⟨start.byteIdx + s.text.utf8ByteSize⟩
+      -- Ask the tactic what it used.
+      let asked := splice src wordEnd wordEnd "?"
+      let v ← Verify.check before asked file (shift stop 0 1)
+      let some pin := v.suggestion? | continue
+      let cand := splice src start tail pin
+      let stop' := shift stop s.text.utf8ByteSize pin.utf8ByteSize
+      let w ← Verify.check before cand file stop'
+      if w.clean then
+        src := cand
+        stop := stop'
+        pinned := pinned.push s.line
+    let cmdStart := containing.stx.getPos?.getD before.endPos
+    let cmdStop := containing.stx.getTailPos?.getD containing.endPos
+    let delta : Int := (src.utf8ByteSize : Int) - text.source.utf8ByteSize
+    let newText := String.Pos.Raw.extract src cmdStart ⟨(cmdStop.byteIdx + delta).toNat⟩
+    return { removed := pinned, newText, start := (text.utf8PosToLspPos cmdStart).line,
+             stop := (text.utf8PosToLspPos cmdStop).line }
+
 builtin_initialize
+  registerBuiltinRpcProcedure `Slender.harden MinParams MinResult handleHarden
   registerBuiltinRpcProcedure `Slender.caseSplit CaseParams CaseResult handleCaseSplit
   registerBuiltinRpcProcedure `Slender.minimize MinParams MinResult handleMinimize
 

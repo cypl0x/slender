@@ -313,11 +313,29 @@ Replaces a `sorry' at point.  Recursive types get `induction'."
            (slender--minimize-apply r version))))
      (lambda (e) (message "Minimize failed: %s" (plist-get e :message))))))
 
-(defun slender--minimize-apply (r version)
-  "Install the minimized proof R, computed for VERSION of this buffer."
+(defun slender-harden ()
+  "Pin the `simp' and `grind' calls of this proof to what they use.
+A pinned call stays as it is when the library changes what it marks.
+Each one is kept only if the proof still checks."
+  (interactive)
+  (slender-require-server)
+  (slender-doc-flush)
+  (let ((buffer (current-buffer)) (version slender--version) (pos (slender-doc-position)))
+    (message "Hardening…")
+    (slender-rpc-call
+     "Slender.harden" (list :position pos) pos
+     (lambda (r)
+       (when (buffer-live-p buffer)
+         (with-current-buffer buffer
+           (slender--minimize-apply r version "Nothing to pin" "Pinned %d call(s)"))))
+     (lambda (e) (message "Hardening failed: %s" (plist-get e :message))))))
+
+(defun slender--minimize-apply (r version &optional nothing done)
+  "Install the changed proof R, computed for VERSION of this buffer.
+NOTHING and DONE are the messages without a change and with a count."
   (let ((removed (plist-get r :removed)))
     (cond
-     ((= 0 (length removed)) (message "Nothing to remove"))
+     ((= 0 (length removed)) (message "%s" (or nothing "Nothing to remove")))
      ;; It runs for seconds; text typed since then must not be overwritten.
      ((/= version slender--version) (message "The buffer changed: minimize again"))
      (t
@@ -328,7 +346,7 @@ Replaces a `sorry' at point.  Recursive types get `induction'."
           (forward-line (- (plist-get r :stop) (plist-get r :start)))
           (delete-region beg (pos-eol))
           (insert (plist-get r :newText))))
-      (message "Removed %d line(s) the proof did not need" (length removed))))))
+      (message (or done "Removed %d line(s) the proof did not need") (length removed))))))
 
 ;;; Fix everything
 

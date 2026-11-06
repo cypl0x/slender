@@ -138,11 +138,8 @@ private def candidatesFor (env : Environment) (text : FileMap) (p : CodeActionPa
 
 /-- The `exact?` family answers with a suggestion, which is what should land in the text. -/
 private def concrete (c : Candidate) (v : Verify.Verdict) : Candidate :=
-  match v.infos.findSome? fun i => (i.splitOn "Try this:")[1]? with
-  | some s =>
-    let s := s.trimAscii.toString
-    let s := (s.dropPrefix "[apply]").trimAscii.toString
-    { c with title := s, newText := c.newText.replace "exact?" s }
+  match v.suggestion? with
+  | some s => { c with title := s, newText := c.newText.replace "exact?" s }
   | none => c
 
 /-- Keeps the candidates that verify. They are checked in parallel. -/

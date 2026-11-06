@@ -154,7 +154,8 @@
          :desc "Restart server"   "s" #'slender-restart-server
          :desc "Stop or resume"   "x" #'slender-abort
          :desc "Record a run"     "d" #'slender-trace
-         :desc "Test statements"  "S" #'slender-spec-check))
+         :desc "Test statements"  "S" #'slender-spec-check
+         :desc "Pin simp, grind"  "H" #'slender-harden))
 
   (map! :map slender-panel-mode-map
         :n "RET" #'slender-panel-describe
