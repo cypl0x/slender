@@ -12,6 +12,8 @@
 (require 'cl-lib)
 (require 'slender-rpc)
 (require 'slender-doc)
+(require 'font-lock)
+(require 'slender-hover)
 
 (declare-function slender--perform-action "slender-nav")
 (declare-function slender--line-diagnostics "slender-nav")
@@ -112,17 +114,31 @@ stored in `slender-rpc-last-id'."
 
 ;;; Tagged text
 
+(defcustom slender-panel-max-pieces 2000
+  "Most printed pieces of a panel that get semantic tokens."
+  :type 'integer :group 'slender)
+
+(defvar slender-panel--pieces 'off
+  "Printed pieces of the render in progress, or `off' outside one.")
+(defvar slender-panel--info nil "Reference of the innermost tag being inserted.")
+
 (defun slender-panel--insert-tagged (tt)
   "Insert the TaggedText TT, attaching subterm references."
   (cond
-   ((plist-member tt :text) (insert (plist-get tt :text)))
+   ((plist-member tt :text)
+    (let ((beg (point)) (text (plist-get tt :text)))
+      (insert text)
+      (when (and slender-panel--info (listp slender-panel--pieces)
+                 (not (string-blank-p text)))
+        (push (list beg slender-panel--info text) slender-panel--pieces))))
    ((plist-member tt :append) (mapc #'slender-panel--insert-tagged (plist-get tt :append)))
    ((plist-member tt :tag)
     (let* ((pair (plist-get tt :tag))
            (info (aref pair 0))
            (body (aref pair 1))
            (beg (point)))
-      (slender-panel--insert-tagged body)
+      (let ((slender-panel--info (or (plist-get info :info) slender-panel--info)))
+        (slender-panel--insert-tagged body))
       (when (plist-get info :info)
         (add-text-properties
          beg (point)
@@ -228,12 +244,59 @@ stored in `slender-rpc-last-id'."
       (unless (derived-mode-p 'slender-panel-mode) (slender-panel-mode)))
     b))
 
+(defvar slender-panel--tokens (make-hash-table :test #'equal)
+  "Tokens the server gave a piece of text, so that a redraw starts with them.
+Moving through a proof prints the same terms again; waiting for the reply
+each time would flash them plain.")
+
+(defun slender-panel--unpaint (decoder spans base)
+  "Remove the faces of SPANS, painted under DECODER from BASE."
+  (seq-do
+   (lambda (s)
+     (let* ((beg (+ base (plist-get s :start))) (end (+ beg (plist-get s :length))))
+       (dolist (face (slender-tok--face decoder (plist-get s :type) (plist-get s :mods)))
+         (font-lock--remove-face-from-text-property beg (min end (point-max)) 'face face))))
+   spans))
+
+(defun slender-panel--paint-pieces (panel pieces)
+  "Give PIECES of PANEL, as (BEG INFO TEXT), the tokens the server finds for them."
+  (let* ((source (buffer-local-value 'slender-panel--source panel))
+         (pieces (seq-take (reverse pieces) slender-panel-max-pieces)))
+    (when (and pieces (buffer-live-p source)
+               (with-current-buffer source (and slender--conn (slender-server-p))))
+      (let ((decoder (slender-tok--decoder (buffer-local-value 'slender--conn source)))
+            (drawn (with-current-buffer panel (buffer-chars-modified-tick))))
+        (with-current-buffer panel
+          (let ((inhibit-read-only t))
+            (dolist (p pieces)
+              (when-let* ((spans (gethash (nth 2 p) slender-panel--tokens)))
+                (slender-hover-paint decoder spans (car p)))))
+          (slender-panel--doc-call
+           "Slender.pieceTokens"
+           (list :pieces (vconcat (mapcar (lambda (p) (list :info (nth 1 p) :text (nth 2 p)))
+                                          pieces)))
+           (lambda (all)
+             (when (buffer-live-p panel)
+               (with-current-buffer panel
+                 (when (= drawn (buffer-chars-modified-tick))
+                   (let ((inhibit-read-only t))
+                     (when (> (hash-table-count slender-panel--tokens) 20000)
+                       (clrhash slender-panel--tokens))
+                     (cl-loop
+                      for p in pieces for spans across all do
+                      (let ((old (gethash (nth 2 p) slender-panel--tokens)))
+                        (unless (equal old spans)
+                          (when old (slender-panel--unpaint decoder old (car p)))
+                          (slender-hover-paint decoder spans (car p))
+                          (puthash (nth 2 p) spans slender-panel--tokens)))))))))))))))
+
 (defun slender-panel--render (panel doc-name line col goals term msgs)
   "Redraw PANEL for DOC-NAME at LINE:COL with GOALS, TERM goal and MSGS."
   (with-current-buffer panel
     (let ((inhibit-read-only t)
           (wstart (window-start (get-buffer-window panel)))
-          (opoint (point)))
+          (opoint (point))
+          (slender-panel--pieces nil))
       (erase-buffer)
       (setq header-line-format
             (format " %s:%d:%d%s" doc-name (1+ line) col
@@ -262,6 +325,7 @@ stored in `slender-rpc-last-id'."
       (goto-char (min opoint (point-max)))
       (when-let* ((w (get-buffer-window panel)))
         (set-window-start w (min wstart (point-max)) t))
+      (slender-panel--paint-pieces panel slender-panel--pieces)
       (run-hooks 'slender-panel-render-hook))))
 
 (defcustom slender-panel-auto-tools t

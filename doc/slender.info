@@ -50,6 +50,7 @@ How it works
 
 Proving
 
+* Semantic tokens in the echo area and the panel::
 * The goal panel::
 * Writing proofs::
 
@@ -358,13 +359,40 @@ C-c C-v   SPC m p v   ‘slender-lens-mode’
 
 * Menu:
 
+* Semantic tokens in the echo area and the panel::
 * The goal panel::
 * Writing proofs::
 
 
-File: slender.info,  Node: The goal panel,  Next: Writing proofs,  Up: Proving
+File: slender.info,  Node: Semantic tokens in the echo area and the panel,  Next: The goal panel,  Up: Proving
 
-6.1 The goal panel
+6.1 Semantic tokens in the echo area and the panel
+==================================================
+
+A name looks the same wherever it is printed.  A pretty-printed term
+carries, for each piece, the expression it stands for, and the server
+classifies that expression as it does a token of the buffer.  So ‘α’ in
+a signature in the echo area is a type parameter because it is one,
+‘DecidableEq’ is a type, and ‘max’ in ‘Sort (max 1 u)’ is no constant at
+all.
+
+   • *Hover*, in the echo area and ‘M-x eldoc-doc-buffer’.  Docstrings
+     are rendered: quoted code gets the colours of the names it resolves
+     to in the scope at point, and Markdown markers go.
+   • *Signature help*, which has no tags, resolves word by word in the
+     same scope.
+   • *Goals and messages* in the panel.  Terms painted before redraw
+     with what they had last time, so moving through a proof does not
+     flash them plain.
+
+   Colours are the faces of the buffer's tokens, so a theme or a
+customized face covers all of it.  A stock Lean server has none of this,
+and the plain hover remains.
+
+
+File: slender.info,  Node: The goal panel,  Next: Writing proofs,  Prev: Semantic tokens in the echo area and the panel,  Up: Proving
+
+6.2 The goal panel
 ==================
 
 The panel shows the goals at point, the expected type, messages, and
@@ -395,7 +423,7 @@ goals it can also show a counterexample.
 
 File: slender.info,  Node: Writing proofs,  Prev: The goal panel,  Up: Proving
 
-6.2 Writing proofs
+6.3 Writing proofs
 ==================
 
 ‘slender-next-step’ shows the next tactics that work, each with the goal
@@ -781,7 +809,7 @@ File: slender.info,  Node: Customization,  Next: Troubleshooting,  Prev: Working
 All options are in the customize group ‘slender’.
 
 Option                            Default     Meaning
-----------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------
 ‘slender-program’                 "slender"   The binary
 ‘slender-server-command’          nil         Command list; nil selects automatically
 ‘slender-start-server’            t           nil gives the lexer tier only
@@ -796,6 +824,7 @@ Option                            Default     Meaning
 ‘slender-panel-hide-instances’    nil         Hide instance hypotheses
 ‘slender-panel-hide-types’        nil         Hide hypotheses that are types
 ‘slender-panel-hide-values’       nil         Hide let values
+‘slender-panel-max-pieces’        2000        Most printed pieces that get semantic tokens
 ‘slender-lens-width’              70          Longest goal in a lens
 ‘slender-graph-limit’             150         Most declarations drawn
 ‘slender-trace-seconds’           10          Longest recording
@@ -872,47 +901,48 @@ File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
 
 Tag Table:
 Node: Top180
-Node: Introduction1236
-Node: Installation2783
-Node: Plain Emacs2991
-Node: Doom Emacs3607
-Node: Which server a project gets4082
-Node: The first ten minutes5346
-Node: How it works7580
-Node: What verified means7813
-Node: Checking8417
-Node: Tiers8953
-Node: Unsaved edits across files9389
-Node: Reading and navigating9860
-Node: Proving11461
-Node: The goal panel12095
-Node: Writing proofs13718
-Node: Fixing errors14476
-Node: Is the statement any good?15347
-Node: Testing statements15814
-Node: Hardening proofs17156
-Node: Minimizing proofs17694
-Node: Running code18066
-Node: Evaluating18687
-Node: Watches19066
-Node: Recording a run19698
-Node: Logpoints21018
-Node: Reviewing changes21311
-Node: Semantic diff21764
-Node: Trust22622
-Node: Performance23337
-Node: Projects and files24270
-Node: Working with other packages24846
-Node: Completion and search25130
-Node: Diagnostics25469
-Node: Org25766
-Node: Doom Emacs (1)26050
-Node: AI agents26684
-Node: Customization27221
-Node: Troubleshooting29012
-Node: Developing slender30143
-Node: Limits30780
-Node: Index31489
+Node: Introduction1287
+Node: Installation2834
+Node: Plain Emacs3042
+Node: Doom Emacs3658
+Node: Which server a project gets4133
+Node: The first ten minutes5397
+Node: How it works7631
+Node: What verified means7864
+Node: Checking8468
+Node: Tiers9004
+Node: Unsaved edits across files9440
+Node: Reading and navigating9911
+Node: Proving11512
+Node: Semantic tokens in the echo area and the panel12197
+Node: The goal panel13418
+Node: Writing proofs15096
+Node: Fixing errors15854
+Node: Is the statement any good?16725
+Node: Testing statements17192
+Node: Hardening proofs18534
+Node: Minimizing proofs19072
+Node: Running code19444
+Node: Evaluating20065
+Node: Watches20444
+Node: Recording a run21076
+Node: Logpoints22396
+Node: Reviewing changes22689
+Node: Semantic diff23142
+Node: Trust24000
+Node: Performance24715
+Node: Projects and files25648
+Node: Working with other packages26224
+Node: Completion and search26508
+Node: Diagnostics26847
+Node: Org27144
+Node: Doom Emacs (1)27428
+Node: AI agents28062
+Node: Customization28599
+Node: Troubleshooting30490
+Node: Developing slender31621
+Node: Limits32258
+Node: Index32967
 
 End Tag Table
 

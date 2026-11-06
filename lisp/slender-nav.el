@@ -15,6 +15,7 @@
 (require 'imenu)
 (require 'slender-rpc)
 (require 'slender-doc)
+(require 'slender-hover)
 
 (defvar slender-diag--items)
 (declare-function slender-require-server "slender-panel")
@@ -45,26 +46,6 @@
       (goto-char (point-min))
       (while (re-search-forward "^\\*\\*\\*$" nil t) (replace-match ""))
       (buffer-string))))
-
-(defun slender--eldoc-hover (callback &rest _)
-  "ElDoc function showing hover information through CALLBACK."
-  (when slender--attached
-    (slender-doc-flush)
-    (slender-rpc-request
-     slender--conn "textDocument/hover" (slender-doc-position-params)
-     (lambda (r)
-       (funcall callback (and r (string-trim (slender--markup (plist-get r :contents)))))))
-    t))
-
-(defun slender--eldoc-signature (callback &rest _)
-  "ElDoc function showing signature help through CALLBACK."
-  (when (and slender--attached (eq (char-before) ?\s))
-    (slender-rpc-request
-     slender--conn "textDocument/signatureHelp" (slender-doc-position-params)
-     (lambda (r)
-       (when (and r (> (length (plist-get r :signatures)) 0))
-         (funcall callback (plist-get (aref (plist-get r :signatures) 0) :label)))))
-    t))
 
 ;;; xref
 

@@ -10,6 +10,7 @@ come from reading their source (=.refs=) or their manuals, see =docs/research.or
 | Feature                                | slender | lean4-mode | nael     | Eglot only  |
 |----------------------------------------+---------+------------+----------+-------------|
 | Semantic types actually distinguished  | 14+ V   | 4          | 4        | 4           |
+| Semantic tokens in echo area, goals, messages | V | no | no | no |
 | Semantic modifiers                     | 6 V     | 0          | 0        | 0           |
 | Tokens complete without further edits  | V       | no         | no       | no          |
 | Client-side token tracking while typing| V       | no         | no       | no          |

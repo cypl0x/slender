@@ -658,3 +658,41 @@
   (should (equal (cdr (assq 'to slender-input--table)) "→")))
 
 ;;; slender-tests.el ends here
+
+(ert-deftest slender-hover-render-keeps-tokens-through-markdown ()
+  (let* ((decoder (list (vector 'slender-keyword 'slender-type) (vector)
+                        (make-hash-table :test #'eql)))
+         (text (slender-hover-render
+                (list :code "Nat.add" :spans (vector (list :start 0 :length 7 :type 1 :mods 0))
+                      :doc "Adds `Nat` by **value** and *more*, `a * b`.\n```lean\nx * y\n```\n***\n*import Init.Prelude*"
+                      ;; `Nat` starts at 6 in the docstring as the server sees it.
+                      :docSpans (vector (list :start 6 :length 3 :type 0 :mods 0)))
+                decoder)))
+    (should (equal (substring-no-properties text)
+                   (concat "Nat.add\n\nAdds Nat by value and more, a * b.\nx * y\n"
+                           (make-string 40 ?─) "\nimport Init.Prelude")))
+    (should (equal (get-text-property 0 'face text) 'slender-type))
+    (let ((face (get-text-property (string-search "Nat by" text) 'face text)))
+      (should (memq 'slender-keyword face))
+      (should (memq 'slender-hover-code face)))
+    (should (equal (get-text-property (string-search "value" text) 'face text) 'bold))
+    (should (equal (get-text-property (string-search "more" text) 'face text) 'italic))
+    ;; A star inside a fenced block is code.
+    (should (string-search "x * y" text))
+    (should (equal (get-text-property (string-search "import" text) 'face text)
+                   'slender-hover-module))))
+
+(ert-deftest slender-panel-records-pieces-under-their-innermost-tag ()
+  (with-temp-buffer
+    (let ((slender-panel--pieces nil))
+      (slender-panel--insert-tagged
+       (list :tag (vector (list :info 'outer)
+                          (list :append (vector (list :tag (vector (list :info 'inner)
+                                                                   (list :text "x")))
+                                                (list :text " + ")
+                                                (list :text " "))))))
+      (should (equal (reverse slender-panel--pieces)
+                     '((1 inner "x") (2 outer " + ")))))
+    ;; Outside a render nothing is kept.
+    (slender-panel--insert-tagged (list :tag (vector (list :info 'a) (list :text "y"))))
+    (should (eq slender-panel--pieces 'off))))

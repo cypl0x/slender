@@ -220,6 +220,22 @@ does not render Verso.
 | C-c C-p   | SPC m p t   | =slender-proof-tree=                  |
 | C-c C-v   | SPC m p v   | =slender-lens-mode=                   |
 
+** Semantic tokens in the echo area and the panel
+
+A name looks the same wherever it is printed. A pretty-printed term carries, for each piece, the
+expression it stands for, and the server classifies that expression as it does a token of the
+buffer. So =α= in a signature in the echo area is a type parameter because it is one, =DecidableEq=
+is a type, and =max= in =Sort (max 1 u)= is no constant at all.
+
+- *Hover*, in the echo area and =M-x eldoc-doc-buffer=. Docstrings are rendered: quoted code gets
+  the colours of the names it resolves to in the scope at point, and Markdown markers go.
+- *Signature help*, which has no tags, resolves word by word in the same scope.
+- *Goals and messages* in the panel. Terms painted before redraw with what they had last time, so
+  moving through a proof does not flash them plain.
+
+Colours are the faces of the buffer's tokens, so a theme or a customized face covers all
+of it. A stock Lean server has none of this, and the plain hover remains.
+
 ** The goal panel
 
 The panel shows the goals at point, the expected type, messages, and suggestions. It follows point
@@ -526,6 +542,7 @@ All options are in the customize group =slender=.
 | =slender-panel-hide-instances=    | nil         | Hide instance hypotheses                      |
 | =slender-panel-hide-types=        | nil         | Hide hypotheses that are types                |
 | =slender-panel-hide-values=       | nil         | Hide let values                               |
+| =slender-panel-max-pieces=        | 2000        | Most printed pieces that get semantic tokens  |
 | =slender-lens-width=              | 70          | Longest goal in a lens                        |
 | =slender-graph-limit=             | 150         | Most declarations drawn                       |
 | =slender-trace-seconds=           | 10          | Longest recording                             |

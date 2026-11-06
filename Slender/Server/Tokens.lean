@@ -24,8 +24,8 @@ def tokenTypes : Array String :=
 def tokenModifiers : Array String :=
   SemanticTokenModifier.names ++ #["implicit", "unsafe", "noncomputable"]
 
-private def ty (name : String) : Nat := tokenTypes.idxOf name
-private def modBit (name : String) : Nat := 1 <<< tokenModifiers.idxOf name
+def ty (name : String) : Nat := tokenTypes.idxOf name
+def modBit (name : String) : Nat := 1 <<< tokenModifiers.idxOf name
 
 /-- A token over a byte range, before overlap resolution. -/
 structure Tok where
@@ -47,7 +47,7 @@ private def push? (acc : Array Tok) (t? : Option Tok) : Array Tok :=
   | none => acc
 
 /-- Atoms that are structure, not operators. -/
-private def punctuation : Array String :=
+def punctuation : Array String :=
   #["(", ")", "[", "]", "{", "}", "⟨", "⟩", ",", ":", ";", ":=", "|", ".", "..", "@", "@[", "=>",
     "↦", "·", "<;>", "$", "#[", "%[", "/--", "-/", "/-!", "`(", "``", "`"]
 

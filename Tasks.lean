@@ -203,6 +203,18 @@ def actionAt (line : Nat) : List Step :=
   gotoLine line ++ [ctrl "a", .chord ["alt"] "m", .wait 300, ctrl "c", ctrl "a", .wait 2500]
 
 set_option maxRecDepth 4000 in
+/-- Whether a hover reached the echo area, as `(WORD FACE...)` lists after that. -/
+def echoShown : String :=
+  "(and (current-message) (get-text-property 1 'face (current-message)) t)"
+
+/-- Each run of one face in `s`, as `(WORD FACE...)`. -/
+def faceRuns (s : String) : String :=
+  s!"(let* ((s {s}) (i 0) out) (while (< i (length s)) (let ((n (or (next-single-property-change i 'face s) (length s))) (f (get-text-property i 'face s))) (when f (push (cons (substring-no-properties s i n) (if (listp f) f (list f))) out)) (setq i n))) (nreverse out))"
+
+def echoFaces : String := faceRuns "(current-message)"
+def panelFaces : String :=
+  faceRuns "(with-current-buffer \"*slender-goal*\" (buffer-string))"
+
 def scenarios : List (String × List Step) := [
   -- The tour of the README. Each step is an action; `caption` says what is going on.
   ("film", let caption (t : String) : Step := .observe s!"(slender-film-caption \"{t}\")"
@@ -246,6 +258,15 @@ def scenarios : List (String × List Step) := [
     .type "e", .wait 800, .shot "12-explicit",
     .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
     ctrl "x", .type "o", .wait 300]),
+  ("echo", [settled, ctrl "c", ctrl "i", .wait 300]
+    ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "f",
+    .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "b", .wait 1200, .shot "echo-signature",
+    .until_ echoShown,
+    .expect echoFaces ["(\"DecidableEq\" slender-type)", "(\"Sort\" slender-type)", "(\"α\" slender-type-parameter"],
+    .expect "(with-current-buffer (eldoc-doc-buffer) (buffer-string))" ["import Init.Prelude"]]
+    ++ gotoLine 1 ++ [ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", .wait 300]
+    ++ gotoLine 5 ++ [ctrl "a", ctrl "f", ctrl "f", ctrl "f", .wait 1500, .shot "echo-panel",
+    .expect panelFaces ["(\"same\" slender-function", "slender-parameter"]]),
   ("nav", [.wait 5000, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 13 ++ [
     -- Point on `p` in `p.x`: ElDoc hover.
     ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", ctrl "b", .wait 1500, .shot "60-hover",
@@ -537,6 +558,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "tour" || name == "film" then "test/tour.lean"
     else if name == "profile" then "test/profile.lean"
     else if name == "harden" then "test/harden.lean"
+    else if name == "echo" then "test/hover.lean"
     else if name == "spec" then "test/spec.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
@@ -544,7 +566,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "craft" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]
-      else if name == "film" then [("SLENDER_SHOTS", "1")]
+      else if name == "film" || name == "echo" then [("SLENDER_SHOTS", "1")]
       else if name == "pinned" then [("SLENDER_FIND_SERVER", "1")] else [])
     (prefixCmd := if name == "pinned" then desktopEnv else [])
   try
@@ -857,7 +879,7 @@ def pictures : List (String × String × String) := [
   ("query", "42-timing", "timing"), ("complete", "f9-complete", "completion"),
   ("proof2", "91-counterexample", "counterexample"), ("proof2", "92-proof-tree", "proof-tree"),
   ("proof2", "94-mismatch", "type-mismatch"), ("proof2", "96-trace-expanded", "trace"),
-  ("eval", "97-eval", "eval"), ("log", "88-logpoint", "logpoint"),
+  ("eval", "97-eval", "eval"), ("echo", "echo-signature", "hover-tokens"), ("log", "88-logpoint", "logpoint"),
   ("craft", "a0-lens", "lens"), ("craft", "a5-audit", "audit"),
   ("step", "a6-steps", "next-step"), ("graph", "e4-graph", "graph"),
   ("help", "e1-doctor", "doctor"), ("help", "e2-menu", "menu"),

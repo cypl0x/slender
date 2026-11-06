@@ -19,6 +19,7 @@ import Slender.Server.Tree
 import Slender.Server.Eval
 import Slender.Server.Trace
 import Slender.Server.Spec
+import Slender.Server.Hover
 import Slender.Server.Structure
 import Slender.Server.Refactor
 import Lean.Util.LakePath

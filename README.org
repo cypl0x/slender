@@ -24,6 +24,11 @@ implicit and explicit binders. Tokens follow every keystroke, and only changed l
 
 [[file:doc/img/semantic-tokens.png]]
 
+The same colours everywhere a term is printed, from what the printer knows and not from the look of
+a word: the echo area, the ElDoc buffer, signature help, goals and messages.
+
+[[file:doc/img/hover-tokens.png]]
+
 ** The goal panel
 Goals, expected types and messages beside the code, following point. Subterms are interactive.
 
