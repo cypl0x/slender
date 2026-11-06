@@ -550,6 +550,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 (define-key slender-mode-map (kbd "C-c C-d") #'slender-audit)
 (define-key slender-mode-map (kbd "C-c C-x t") #'slender-trust-diff)
 (define-key slender-mode-map (kbd "C-c C-x =") #'slender-semantic-diff)
+(define-key slender-mode-map (kbd "C-c C-x p") #'slender-profile)
 (define-key slender-mode-map (kbd "C-c C-j") #'slender-minimize)
 (define-key slender-mode-map (kbd "C-c C-x h") #'slender-harden)
 (define-key slender-mode-map (kbd "C-c C-y") #'slender-fix-all)

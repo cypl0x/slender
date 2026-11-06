@@ -459,6 +459,75 @@ and a file git does not know yet counts as all new."
       (goto-char (point-min))
       (display-buffer (current-buffer)))))
 
+;;; Profile
+
+(defface slender-profile-cheap '((t :inherit shadow))
+  "Time of a tactic that costs little." :group 'slender-faces)
+(defface slender-profile-costly '((t :inherit warning))
+  "Time of a tactic with a real share of the proof." :group 'slender-faces)
+(defface slender-profile-worst '((t :inherit error :weight bold))
+  "Time of the most expensive tactic." :group 'slender-faces)
+
+(defvar-local slender-profile--overlays nil "Times shown beside tactics.")
+
+(defun slender-profile-clear ()
+  "Remove the times from this buffer."
+  (interactive)
+  (mapc #'delete-overlay slender-profile--overlays)
+  (setq slender-profile--overlays nil))
+
+(defun slender-profile-lines (items)
+  "Return alist from line to milliseconds of ITEMS, the costliest of each line."
+  (let (lines)
+    (dolist (item items)
+      (let* ((line (plist-get item :line))
+             (ms (plist-get item :ms))
+             (known (assq line lines)))
+        (cond ((null known) (push (cons line ms) lines))
+              ((> ms (cdr known)) (setcdr known ms)))))
+    lines))
+
+(defun slender-profile--face (ms worst)
+  "Return the face of MS, given the WORST time."
+  (cond ((and (>= ms worst) (> worst 1)) 'slender-profile-worst)
+        ((> ms (* 0.1 worst)) 'slender-profile-costly)
+        (t 'slender-profile-cheap)))
+
+(defun slender--profile-show (items)
+  "Show ITEMS beside their lines."
+  (slender-profile-clear)
+  (let* ((lines (slender-profile-lines items))
+         (worst (apply #'max 0 (mapcar #'cdr lines))))
+    (save-excursion
+      (pcase-dolist (`(,line . ,ms) lines)
+        (goto-char (point-min))
+        (forward-line line)
+        (let ((o (make-overlay (pos-eol) (pos-eol))))
+          (overlay-put o 'after-string
+                       (concat "  " (propertize (format "%.1f ms" ms)
+                                                'face (slender-profile--face ms worst))))
+          (push o slender-profile--overlays))))
+    (message "The costliest tactic took %.1f ms" worst)))
+
+(defun slender-profile ()
+  "Show what each tactic of this proof costs.  Again, remove the times."
+  (interactive)
+  (if slender-profile--overlays
+      (slender-profile-clear)
+    (slender-require-server)
+    (slender-doc-flush)
+    (let ((buffer (current-buffer)) (pos (slender-doc-position)))
+      (message "Timing this proof…")
+      (slender-rpc-call
+       "Slender.profile" (list :position pos) pos
+       (lambda (r)
+         (when (buffer-live-p buffer)
+           (with-current-buffer buffer
+             (if (= 0 (length r))
+                 (message "No tactics to time here")
+               (slender--profile-show (append r nil))))))
+       (lambda (e) (message "Timing failed: %s" (plist-get e :message)))))))
+
 ;;; Semantic diff
 
 (defun slender-diff--changed (old new)

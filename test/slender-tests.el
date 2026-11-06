@@ -536,6 +536,16 @@
     (should-not (funcall of "deep"))
     (should (= 0 (car (car rows))))))
 
+(ert-deftest slender-profile-keeps-the-costliest-of-a-line ()
+  (require 'slender-craft)
+  (should (equal (sort (slender-profile-lines
+                        '((:line 1 :ms 2.0) (:line 1 :ms 9.0) (:line 3 :ms 1.0) (:line 1 :ms 4.0)))
+                       (lambda (a b) (< (car a) (car b))))
+                 '((1 . 9.0) (3 . 1.0))))
+  (should (eq (slender-profile--face 90.0 90.0) 'slender-profile-worst))
+  (should (eq (slender-profile--face 50.0 90.0) 'slender-profile-costly))
+  (should (eq (slender-profile--face 1.0 90.0) 'slender-profile-cheap)))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))

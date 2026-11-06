@@ -54,19 +54,24 @@ private def tally (log : Array Message) : IO Verdict := do
     | .information => v := { v with infos := v.infos.push text }
   return v
 
-/-- Elaborates `text` from the state in `before` until parsing passes `stop`. -/
-def check (before : Snapshots.Snapshot) (text fileName : String) (stop : String.Pos.Raw) :
-    IO Verdict := do
+/-- The messages of elaborating `text` from `before` until parsing passes `stop`. -/
+def messages (before : Snapshots.Snapshot) (text fileName : String) (stop : String.Pos.Raw)
+    (options : Options → Options := id) : IO (Array Message) := do
   let inputCtx := Parser.mkInputContext text fileName
   -- Theorem bodies must finish here, not in a background task, for errors to count.
   -- The heartbeat limit bounds what a speculative search may cost.
   let scopes := before.cmdState.scopes.modifyHead fun s =>
-    { s with opts := (Elab.async.set s.opts false).insert `maxHeartbeats (.ofNat 20000) }
+    { s with opts := options <| (Elab.async.set s.opts false).insert `maxHeartbeats (.ofNat 20000) }
   let commandState := { before.cmdState with messages := {}, scopes, infoState := { enabled := false } }
   let state : Frontend.State :=
     { commandState, parserState := before.mpState, cmdPos := before.mpState.pos }
   let gathered ← IO.mkRef #[]
   discard <| ((loop stop gathered).run { inputCtx }).run state
-  tally (← gathered.get)
+  gathered.get
+
+/-- Elaborates `text` from the state in `before` until parsing passes `stop`. -/
+def check (before : Snapshots.Snapshot) (text fileName : String) (stop : String.Pos.Raw) :
+    IO Verdict := do
+  tally (← messages before text fileName stop)
 
 end Slender.Server.Verify

@@ -159,6 +159,74 @@ def handleMinimize (p : MinParams) : RequestM (RequestTask MinResult) := do
     return { removed, newText, start := (text.utf8PosToLspPos cmdStart).line,
              stop := (text.utf8PosToLspPos cmdStop).line }
 
+/-! ## Profile -/
+
+structure ProfileItem where
+  line : Nat
+  ms : Float
+  text : String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+/-- The steps a trace records, in order, each with its text and its time. -/
+private partial def traceSteps (m : MessageData) : IO (Array (String × Float)) := do
+  match m with
+  | .trace data msg children =>
+    let inner ← children.foldlM (fun acc c => do return acc ++ (← traceSteps c)) #[]
+    if data.cls == `Elab.step then
+      return #[((← msg.toString), data.stopTime - data.startTime)] ++ inner
+    return inner
+  | .withContext _ m | .withNamingContext _ m | .nest _ m | .group m | .tagged _ m => traceSteps m
+  | .compose a b => return (← traceSteps a) ++ (← traceSteps b)
+  | _ => return #[]
+
+/-- Source text without spacing. -/
+private def compact (s : String) : String :=
+  String.ofList (s.toList.filter (!·.isWhitespace))
+
+/--
+The atoms of syntax as a trace prints it, in order and without spacing, which is what the source
+text comes to with its spacing removed. Atoms are quoted and identifiers start with a backquote.
+-/
+private partial def atoms (s : String) : String :=
+  let rec go (cs : List Char) (out : List Char) : List Char :=
+    match cs with
+    | [] => out.reverse
+    | '"' :: rest =>
+      let (word, after) := rest.span (· != '"')
+      go (after.drop 1) (word.reverse ++ out)
+    | '`' :: rest =>
+      let (word, after) := rest.span fun c => !(c.isWhitespace || c == ')' || c == ']')
+      go after (word.reverse ++ out)
+    | _ :: rest => go rest out
+  String.ofList (go s.toList [])
+
+
+def handleProfile (p : MinParams) : RequestM (RequestTask (Array ProfileItem)) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  withWaitFindSnapAtPos p.position fun snap => do
+    let pos := text.lspPosToUtf8Pos p.position
+    let some (before, containing) := snapsAround doc pos | return #[]
+    let steps := Tree.walk text 0 snap.infoTree #[]
+    let log ← Verify.messages before text.source doc.meta.mod.toString containing.endPos fun o =>
+      (((o.insert `trace.profiler true).insert `trace.profiler.threshold (.ofNat 0)).insert
+        `trace.profiler.useHeartbeats false).insert `maxHeartbeats (.ofNat 0)
+    let traced ← log.foldlM (fun acc m => do return acc ++ (← traceSteps m.data)) #[]
+    -- Both lists follow the source, so each step takes the next trace of the same text.
+    let mut at_ := 0
+    let mut out := #[]
+    for s in steps do
+      if s.text == "by" || s.text.startsWith "by " then continue
+      let wanted := compact s.text
+      let mut k := at_
+      while h : k < traced.size do
+        if atoms traced[k].1 == wanted then
+          out := out.push { line := s.line, ms := traced[k].2 * 1000, text := s.text }
+          at_ := k + 1
+          break
+        k := k + 1
+    return out
+
 /-! ## Harden -/
 
 /-- Tactics whose outcome depends on attributes, with the `?` form that says what they used. -/
@@ -214,6 +282,7 @@ def handleHarden (p : MinParams) : RequestM (RequestTask MinResult) := do
 
 builtin_initialize
   registerBuiltinRpcProcedure `Slender.harden MinParams MinResult handleHarden
+  registerBuiltinRpcProcedure `Slender.profile MinParams (Array ProfileItem) handleProfile
   registerBuiltinRpcProcedure `Slender.caseSplit CaseParams CaseResult handleCaseSplit
   registerBuiltinRpcProcedure `Slender.minimize MinParams MinResult handleMinimize
 

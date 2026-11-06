@@ -337,6 +337,12 @@ def scenarios : List (String × List Step) := [
         "Demo.chatty statement changed", "0 + n = n"],
      -- The fixture must come back as it was.
      .expect "(with-current-buffer \"craft.lean\" (let ((old (slender-trust--old-text))) (erase-buffer) (insert old) (save-buffer) (equal (buffer-string) (slender-trust--old-text))))" ["t"]]),
+  ("profile", [.wait 7000] ++ gotoLine 3 ++ [ctrl "c", ctrl "x", .type "p", .wait 5000, .shot "g7-profile",
+    .expect "(with-current-buffer \"profile.lean\" (mapcar (lambda (o) (list (line-number-at-pos (overlay-start o)) (substring-no-properties (overlay-get o 'after-string)) (get-text-property 2 'face (overlay-get o 'after-string)))) (reverse slender-profile--overlays)))"
+      ["ms", "slender-profile-worst"],
+    .expect "(with-current-buffer \"profile.lean\" (let ((worst (cl-find 'slender-profile-worst slender-profile--overlays :key (lambda (o) (get-text-property 2 'face (overlay-get o 'after-string)))))) (line-number-at-pos (overlay-start worst))))" ["3"],
+    ctrl "c", ctrl "x", .type "p", .wait 300,
+    .expect "(with-current-buffer \"profile.lean\" (length slender-profile--overlays))" ["0"]]),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -390,6 +396,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "proof2" || name == "termgoal" then "test/proof.lean"
     else if name == "log" || name == "trace" || name == "watch" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
+    else if name == "profile" then "test/profile.lean"
     else if name == "harden" then "test/harden.lean"
     else if name == "spec" then "test/spec.lean"
     else if name == "tracing" then "test/trace.lean"

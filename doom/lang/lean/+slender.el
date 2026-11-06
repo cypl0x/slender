@@ -158,7 +158,8 @@
          :desc "Pin simp, grind"  "H" #'slender-harden
          :desc "Watch expression" "w" #'slender-watch-add
          :desc "Clear watches"    "W" #'slender-watch-clear
-         :desc "Semantic diff"    "=" #'slender-semantic-diff))
+         :desc "Semantic diff"    "=" #'slender-semantic-diff
+         :desc "Time tactics"     "%" #'slender-profile))
 
   (map! :map slender-panel-mode-map
         :n "RET" #'slender-panel-describe

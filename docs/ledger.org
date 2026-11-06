@@ -75,6 +75,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Proofs pinned against library changes        | drive:harden                                              |
 | Watches that follow every edit, with history | drive:watch, ert:slender-watch-history-records-changes-only |
 | Semantic diff against HEAD                   | drive:diff, ert:slender-diff-tells-proof-from-statement   |
+| Time of each tactic, beside it               | drive:profile, ert:slender-profile-keeps-the-costliest-of-a-line |
 | Org Babel blocks, with sessions              | drive:org, drive:session                                  |
 | Scratch buffers, without a file              | drive:scratch                                             |
 | Library source, in the project's server      | drive:jump, ert:slender-library-files-join-the-project    |
