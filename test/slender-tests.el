@@ -346,7 +346,7 @@
     (insert-file-contents (expand-file-name "README.org"))
     (goto-char (point-min))
     (let ((seen 0))
-      (while (re-search-forward "^| \\(C-c C-[a-zA-Z@]\\|C-c C-SPC\\) " nil t)
+      (while (re-search-forward "^| \\(C-c C-x t\\|C-c C-[a-zA-Z@]\\|C-c C-SPC\\) " nil t)
         (cl-incf seen)
         (should (commandp (lookup-key slender-mode-map (kbd (match-string 1))))))
       (should (> seen 10)))))
