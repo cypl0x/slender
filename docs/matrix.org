@@ -107,4 +107,5 @@ Org Babel: V for evaluation; =C-c '= uses the same path as scratch buffers.
 - Mathlib itself was not used; the large-file row uses a
   5427-line core file. Files with far heavier imports are unmeasured.
 - Bench figures are one machine, two files, headless software rendering.
-- Typing during recheck on the large file is behind Eglot, see =docs/bench.org=.
+- Typing during recheck on the large file is behind Eglot, see =docs/bench.org=. This is accepted:
+  richer highlighting comes first, so there is no lighter mode that weakens tokens.

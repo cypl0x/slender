@@ -49,7 +49,8 @@ goals. Measured on the same machine in a real frame, on a 1083-line and a 5427-l
 | Typing during recheck, 5427 lines: stalls  | 20-24     | 16-18     | 28         |
 | Typing during recheck, 5427 lines: longest | 44-50 ms  | 39-40 ms  | 251 ms     |
 
-Eglot still leads on that last pair, by a small margin. Eglot is what =(lean +lsp)= uses on a
+Eglot still leads on that last pair, by a small margin. That is the price of richer highlighting,
+and it is kept on purpose. Eglot is what =(lean +lsp)= uses on a
 =(lsp +eglot)= setup; nael itself was not benchmarked separately. Full method and raw numbers:
 =docs/bench.org= in the repository.
 
