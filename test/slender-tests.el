@@ -433,11 +433,6 @@
   (pcase-let ((`(,steps . ,_) (slender-trace-parse "\0012\002s\003a\nb\004\n")))
     (should (equal (cadr (aref steps 0)) '(("s" . "a\nb"))))))
 
-(ert-deftest slender-trace-prints-what-the-server-names ()
-  (require 'slender-trace)
-  (should (equal (slender-trace-print '(:line 3 :indent 2 :vars ["x"] :shows ["repr x"]))
-                 "  IO.println s!\"\\x013\\x02x\\x03{repr x}\\x04\"")))
-
 (ert-deftest slender-spell-only-in-prose ()
   "Comments and docstrings are checked, code never is."
   (with-temp-buffer

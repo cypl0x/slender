@@ -27,6 +27,9 @@ structure Params where
   position : Lsp.Position
   text : String
   logpoints : Array Logpoint := #[]
+  /-- A file the logpoints write to, returned before the output and removed. Optional in
+  JSON too: a derived parser requires every field that is not an `Option`. -/
+  recording : Option String := none
   deriving FromJson, ToJson, RpcEncodable
 
 structure Result where
@@ -63,8 +66,16 @@ def handle (p : Params) : RequestM (RequestTask Result) := do
     let source := s!"{insertAll text stop p.logpoints}\n{command}\n"
     let v ← Verify.check base source doc.meta.mod.toString ⟨source.utf8ByteSize⟩
     let ok := v.errors == 0
-    let out := if ok then v.infos else v.errorTexts
-    return { ok, output := "\n".intercalate out.toList }
+    -- A recording is worth having up to the point where the run failed.
+    let out := if ok then v.infos
+      else if p.logpoints.isEmpty then v.errorTexts else v.infos ++ v.errorTexts
+    let recorded ← match p.recording with
+      | none => pure ""
+      | some file =>
+        let text ← IO.FS.readFile file
+        IO.FS.removeFile file
+        pure text
+    return { ok, output := recorded ++ "\n".intercalate out.toList }
 
 structure TextParams where
   position : Lsp.Position

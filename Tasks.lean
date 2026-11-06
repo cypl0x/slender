@@ -281,6 +281,15 @@ def scenarios : List (String × List Step) := [
     .observe "(and (get-buffer \"*Completions*\") (with-current-buffer \"*Completions*\" (buffer-substring-no-properties (point-min) (min (point-max) 240))))"]),
   ("termgoal", [.wait 5000, ctrl "c", ctrl "i", .wait 400] ++ gotoLine 16 ++ [ctrl "e", ctrl "b", .wait 1500, .shot "f10-term-goal",
     .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (min (point-max) 200)))"]),
+  ("tracing", let state := "(with-current-buffer \"trace.lean\" (list slender-trace-mode (mapcar #'car (append slender-trace--steps nil)) slender-trace--ending header-line-format))"
+    let run (line : Nat) (prefix_ : List Step) (expr : String) : List Step :=
+      [.type "q", .wait 300] ++ gotoLine line ++ prefix_ ++ [ctrl "c", ctrl "x", .type "d", .wait 300, .type expr, .key "Return"]
+    [.wait 4000] ++ gotoLine 8 ++ [ctrl "u", ctrl "c", ctrl "x", .type "d", .wait 300, .type "total 2", .key "Return", .wait 3500, .shot "g0-into-callee", .observe state]
+    ++ run 18 [] "fails" ++ [.wait 3500, .chord ["alt"] ">", .type ">", .wait 300, .shot "g1-failed", .observe state]
+    ++ [.observe "(setq slender-trace-seconds 2)"]
+    ++ run 23 [] "spin" ++ [.wait 12000, .shot "g2-limit", .observe "(with-current-buffer \"trace.lean\" (list slender-trace-mode (length slender-trace--steps) slender-trace--ending))"]
+    ++ [.type "q", .wait 300] ++ gotoLine 13 ++ [ctrl "c", ctrl "x", .type "d", .wait 300, .type "pureSum 2", .key "Return", .wait 1500,
+        .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 120)) (point-max)))"]),
   ("abort", [.wait 7000, .shot "f2-running",
     .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
     ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
@@ -334,6 +343,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "proof2" || name == "termgoal" then "test/proof.lean"
     else if name == "log" || name == "trace" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
+    else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then home ++ "/dev/pinned/Main.lean"
     else if name == "craft" || name == "step" || name == "trust" || name == "graph" then "test/craft.lean" else "test/sample.lean"

@@ -18,6 +18,11 @@
 (defface slender-trace-changed '((t :inherit warning :weight bold))
   "Values that the previous step changed." :group 'slender-faces)
 
+(defcustom slender-trace-seconds 10
+  "How long a recording may run, counted from the request."
+  :type 'natnum :group 'slender)
+
+(defvar-local slender-trace--ending nil "What ended the recording, if it failed.")
 (defvar-local slender-trace--steps nil "Vector of (LINE ALIST OUTPUT).")
 (defvar-local slender-trace--index 0 "Current position in `slender-trace--steps'.")
 (defvar-local slender-trace--overlays nil "Overlays of the current step.")
@@ -41,15 +46,6 @@ A record is \\001LINE, then \\002NAME\\003VALUE for each variable, then \\004."
               steps)
         (setq start end)))
     (cons (vconcat (nreverse steps)) (substring output start))))
-
-(defun slender-trace-print (point)
-  "Return the Lean statement recording POINT, one result of `Slender.tracePoints'."
-  (format "%sIO.println s!\"\\x01%d%s\\x04\""
-          (make-string (plist-get point :indent) ?\s)
-          (plist-get point :line)
-          (cl-loop for name across (plist-get point :vars)
-                   for show across (plist-get point :shows)
-                   concat (format "\\x02%s\\x03{%s}" name show))))
 
 (defun slender-trace--clear ()
   "Remove the overlays of the current step."
@@ -85,11 +81,15 @@ A record is \\001LINE, then \\002NAME\\003VALUE for each variable, then \\004."
                    (concat "   " (slender-trace--values (cadr step) before)))
       (setq slender-trace--overlays (list line values)))
     (setq header-line-format
-          (format " step %d of %d   n next  p previous  l to this line  < first  > last  q quit%s"
+          (format " step %d of %d   n next  p previous  l to this line  < first  > last  q quit%s%s"
                   (1+ slender-trace--index) (length steps)
                   (if (string-empty-p printed) ""
                     (format "   printed: %s"
-                            (car (last (split-string printed "\n" t)))))))))
+                            (car (last (split-string printed "\n" t)))))
+                  (if (and slender-trace--ending
+                           (= slender-trace--index (1- (length steps))))
+                      (format "   then: %s" slender-trace--ending)
+                    "")))))
 
 (defun slender-trace-go (index)
   "Show step INDEX, kept within the recording."
@@ -156,38 +156,39 @@ A record is \\001LINE, then \\002NAME\\003VALUE for each variable, then \\004."
   "Start the replay of RESULT in BUFFER."
   (with-current-buffer buffer
     (pcase-let ((`(,steps . ,rest) (slender-trace-parse (plist-get result :output))))
-      (cond
-       ((eq (plist-get result :ok) :false)
-        (message "The run failed: %s" (plist-get result :output)))
-       ((= 0 (length steps))
-        (message "The run never reached this declaration: %s" rest))
-       (t
-        (setq slender-trace--steps steps)
-        (slender-trace-mode 1)
-        (slender-trace-go 0)
-        (message "Recorded %d steps, result: %s" (length steps) (string-trim rest)))))))
+      (let ((failed (memq (plist-get result :ok) '(:false nil))))
+        (cond
+         ((= 0 (length steps))
+          (message "Nothing was recorded: %s" (string-trim rest)))
+         (t
+          (setq slender-trace--steps steps
+                slender-trace--ending (and failed (string-trim rest)))
+          (slender-trace-mode 1)
+          (slender-trace-go 0)
+          (message "Recorded %d steps, %s: %s" (length steps)
+                   (if failed "then it failed" "result") (string-trim rest))))))))
 
-(defun slender-trace (expression)
+(defun slender-trace (expression &optional whole)
   "Run EXPRESSION, record the declaration at point, and replay it.
-Works on the `do' blocks of code that can do `IO'.  The buffer is not changed."
-  (interactive (list (read-string "Run: ")))
+With a prefix argument, WHOLE, record the declarations above it too, so
+that the steps go into what it calls.  Works on the `do' blocks of code
+that can do `IO'.  The buffer is not changed."
+  (interactive (list (read-string "Run: ") current-prefix-arg))
   (slender-require-server)
   (slender-doc-flush)
   (let ((pos (slender-doc-position)) (buffer (current-buffer)))
     (slender-rpc-call
-     "Slender.tracePoints" (list :position pos) pos
-     (lambda (points)
-       (if (= 0 (length points))
-           (message "No `do' block here to record")
+     "Slender.tracePoints"
+     (list :position pos :whole (if whole t :false) :seconds slender-trace-seconds) pos
+     (lambda (found)
+       (if (= 0 (length (plist-get found :points)))
+           (message "No `do' block here that can do IO")
          (with-current-buffer buffer
            (slender-rpc-call
             "Slender.eval"
             (list :position pos :text expression
-                  :logpoints (vconcat
-                              (mapcar (lambda (p)
-                                        (list :line (plist-get p :line)
-                                              :text (slender-trace-print p)))
-                                      points)))
+                  :logpoints (plist-get found :points)
+                  :recording (plist-get found :recording))
             pos
             (lambda (r) (slender-trace--replay buffer r))
             (lambda (e) (message "Recording failed: %s" (plist-get e :message)))))))

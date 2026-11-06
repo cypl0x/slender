@@ -47,7 +47,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Symbols                                      | drive:typing                                              |
 | Unsaved edits through imports                | task:multi                                                |
 | Visibility-driven checking                   | task:visible, ert:slender-doc-visible-limit               |
-| Prover-language debugger                     | drive:trace, drive:log, ert:slender-trace-splits-steps-from-output |
+| Prover-language debugger                     | drive:trace, drive:tracing, drive:log, ert:slender-trace-splits-steps-from-output |
 | Document preview                             | drive:eval                                                |
 | Semantic selection                           | ert:slender-selection-chain                               |
 | Live "checking here" colouring               | ert:slender-progress-overlay-lifecycle                    |
