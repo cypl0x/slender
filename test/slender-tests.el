@@ -396,6 +396,28 @@
         (with-temp-buffer (slender-nav-enable)))
       (should (equal timers '(timer))))))
 
+(ert-deftest slender-abort-cuts-at-the-running-command ()
+  "The server loses the running command and all after it, and gets them back."
+  (with-temp-buffer
+    (insert "def a := 1\n\nrun_cmd do\n  pure ()\n\ndef b := 2\n")
+    (let ((slender--conn nil) (slender--version 1) slender-doc--changes sent)
+      (cl-letf (((symbol-function 'slender-doc-flush)
+                 (lambda () (setq sent (append sent slender-doc--changes)
+                                  slender-doc--changes nil))))
+        (goto-char (point-min))
+        (search-forward "pure")
+        (let ((cut (slender-doc-pause (point))))
+          (should (= cut (save-excursion (goto-char (point-min))
+                                         (search-forward "run_cmd")
+                                         (match-beginning 0))))
+          (should slender-doc--paused)
+          (should (equal (plist-get (car sent) :text) ""))
+          (setq sent nil)
+          (slender-doc-resume)
+          (should-not slender-doc--paused)
+          (should-not slender-doc--limit)
+          (should (string-prefix-p "run_cmd" (plist-get (car sent) :text))))))))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))

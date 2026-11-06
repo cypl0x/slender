@@ -164,6 +164,7 @@
     ("d" "Doctor" slender-doctor)
     ("R" "Recheck file" slender-restart-file)
     ("S" "Restart server" slender-restart-server)
+    ("A" "Stop or resume checking" slender-abort)
     ("k" "How to type this" slender-input-show)]])
 
 (provide 'slender-help)

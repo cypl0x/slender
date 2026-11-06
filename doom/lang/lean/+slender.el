@@ -147,7 +147,8 @@
          :desc "Call hierarchy"   "h" #'slender-call-hierarchy
          :desc "Logpoint"         "l" #'slender-logpoint-toggle
          :desc "Restart file"     "r" #'slender-restart-file
-         :desc "Restart server"   "s" #'slender-restart-server))
+         :desc "Restart server"   "s" #'slender-restart-server
+         :desc "Stop or resume"   "x" #'slender-abort))
 
   (map! :map slender-panel-mode-map
         :n "RET" #'slender-panel-describe

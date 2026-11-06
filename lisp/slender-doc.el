@@ -125,6 +125,46 @@ only what is read, as with Isabelle's visible perspective."
           (setq slender-doc--limit nil))
         (slender-doc-flush)))))
 
+(defvar-local slender-doc--paused nil
+  "Non-nil while the user stopped checking at `slender-doc--limit'.")
+
+(defun slender-doc--command-start (pos)
+  "Return the start of the command holding POS, or nil before the first one.
+Any text at the margin counts, as `run_cmd' and user syntax start commands too."
+  (save-excursion
+    (goto-char pos)
+    (end-of-line)
+    (when (re-search-backward "^[[:alpha:]#@]" nil t)
+      (match-beginning 0))))
+
+(defun slender-doc-pause (pos)
+  "Stop checking at the command holding POS.
+The server loses the rest of the file, which is what cancels a running
+command.  Every other route to it would only ask the server to check more."
+  (save-restriction
+    (widen)
+    (let* ((cut (or (slender-doc--command-start pos) pos))
+           (end (or slender-doc--limit (point-max))))
+      (when (< cut end)
+        (push (list :range (list :start (slender-doc-position cut)
+                                 :end (slender-doc-position end))
+                    :text "")
+              slender-doc--changes)
+        (setq slender--version (1+ slender--version))
+        (if slender-doc--limit
+            (set-marker slender-doc--limit cut)
+          (setq slender-doc--limit (copy-marker cut)))
+        ;; Scrolling must not undo this.
+        (remove-hook 'window-scroll-functions #'slender-doc--on-scroll t)
+        (setq slender-doc--paused t)
+        (slender-doc-flush)
+        cut))))
+
+(defun slender-doc-resume ()
+  "Give the server the whole file again."
+  (setq slender-doc--paused nil)
+  (slender-doc--extend (point-max)))
+
 (defun slender-doc--on-scroll (win _start)
   "Extend the server's document to cover WIN."
   (when slender-doc--limit

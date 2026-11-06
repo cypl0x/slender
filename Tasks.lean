@@ -255,7 +255,26 @@ def scenarios : List (String × List Step) := [
   ("pinned", [.wait 45000, .shot "f1-pinned",
     .observe "(with-current-buffer (window-buffer (frame-first-window)) (list major-mode slender--attached slender-tok-stats (and slender--conn (process-command (slender-conn-process slender--conn))) (with-current-buffer \" *slender-stderr*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 700)) (point-max)))))"]),
   ("graph", [.wait 4500, ctrl "c", ctrl "x", .type "g", .wait 2000, .shot "e4-graph",
-    .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))"]),
+    .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))",
+    -- The node of `magic`, as drawn in the screenshot above.
+    -- wtype has no pointer, and a virtual pointer of wlrctl lives for one call, too short for
+    -- the compositor to enter a surface. This event is the one Emacs builds from a click.
+    .observe "(let* ((posn (posn-at-x-y 100 436 (selected-frame)))) (setq unread-command-events (list (list 'mouse-1 posn))) (list (posn-area posn) (posn-object posn)))",
+    .wait 800, .shot "e5-graph-click",
+    .observe "(with-selected-window (selected-window) (list (buffer-name) (line-number-at-pos) (buffer-substring-no-properties (line-beginning-position) (line-end-position))))",
+    -- The keyboard way: into the graph window, RET, a name.
+    .observe "(progn (select-window (get-buffer-window \"*slender-graph*\")) (goto-char (point-min)))",
+    .key "Return", .wait 500, .type "Demo.typo", .key "Return", .wait 800, .shot "e6-graph-key",
+    .observe "(with-selected-window (selected-window) (list (buffer-name) (line-number-at-pos) (buffer-substring-no-properties (line-beginning-position) (line-end-position))))"]),
+  ("abort", [.wait 7000, .shot "f2-running",
+    .observe "(with-current-buffer \"slow.lean\" (list slender-progress (mapcar #'process-id (process-list))))",
+    ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f3-stopped",
+    .observe "(with-current-buffer \"slow.lean\" (list :progress slender-progress :limit (marker-position slender-doc--limit) :paused slender-doc--paused))",
+    .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 120)) (point-max)))",
+    ctrl "e", .type "-", .key "BackSpace", .wait 1500,
+    .observe "(with-current-buffer \"slow.lean\" (list :progress slender-progress :diagnostics (length slender-diag--items)))",
+    ctrl "c", ctrl "x", .type "a", .wait 4000, .shot "f4-resumed",
+    .observe "(with-current-buffer \"slow.lean\" (list :progress slender-progress :limit slender-doc--limit :paused slender-doc--paused))"]),
   ("stock", [.wait 4500, ctrl "c", ctrl "q", .wait 300, .type "Nat.add", .key "Return", .wait 1500, .shot "b0-stock",
     .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 300)) (point-max)))"]),
   ("help", [.wait 5000, .observe "(with-current-buffer \"fixme.lean\" (mapcar (lambda (d) (plist-get d :code)) slender-diag--items))"]
@@ -299,6 +318,7 @@ def drive (r : Report) (name : String) : IO Unit := do
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
     else if name == "proof2" then "test/proof.lean"
     else if name == "log" then "test/prog.lean"
+    else if name == "abort" then "test/slow.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then home ++ "/dev/pinned/Main.lean"
     else if name == "craft" || name == "step" || name == "trust" || name == "graph" then "test/craft.lean" else "test/sample.lean"

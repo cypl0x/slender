@@ -88,24 +88,41 @@ EDGES are (USER . USED) pairs.  A node stands right of everything it uses."
                   :x (+ x 6) :y (+ y 16) :font-size 12 :fill "#101010")))
     svg))
 
+(defun slender-graph--jump (source line)
+  "Show LINE of buffer SOURCE, counted from 0."
+  (pop-to-buffer source)
+  (goto-char (point-min))
+  (forward-line line))
+
 (defun slender-graph--map (nodes places source)
-  "Return an image map for NODES at PLACES, and bind each area to jump into SOURCE."
-  (let ((keymap (make-sparse-keymap)) (areas nil) (i 0))
+  "Return an image map for NODES at PLACES and a keymap that jumps into SOURCE.
+A click arrives as `mouse-1' with the area in its position, with or without
+the area as a prefix key, so the area is read from the event.  The keyboard
+gets the same jumps by name."
+  (let ((keymap (make-sparse-keymap)) (areas nil) (lines nil) (names nil) (i 0))
     (dolist (node nodes)
-      (pcase-let* ((`(,x . ,y) (cdr (assoc (plist-get node :name) places)))
-                   (id (intern (format "slender-node-%d" (cl-incf i))))
-                   (line (plist-get node :line)))
+      (pcase-let* ((name (plist-get node :name))
+                   (`(,x . ,y) (cdr (assoc name places)))
+                   (id (intern (format "slender-node-%d" (cl-incf i)))))
+        (push (cons id (plist-get node :line)) lines)
+        (push (cons name (plist-get node :line)) names)
         (push (list (cons 'rect (cons (cons x y)
                                       (cons (+ x slender-graph--node-width)
                                             (+ y slender-graph--node-height))))
-                    id (list 'pointer 'hand 'help-echo (plist-get node :name)))
-              areas)
-        (define-key keymap (vector id 'mouse-1)
-                    (lambda ()
-                      (interactive)
-                      (pop-to-buffer source)
-                      (goto-char (point-min))
-                      (forward-line line)))))
+                    id (list 'pointer 'hand 'help-echo name))
+              areas)))
+    (let ((click (lambda (event)
+                   (interactive "e")
+                   (when-let* ((line (alist-get (posn-area (event-start event)) lines)))
+                     (slender-graph--jump source line)))))
+      (define-key keymap [mouse-1] click)
+      (pcase-dolist (`(,id . ,_) lines)
+        (define-key keymap (vector id 'mouse-1) click)))
+    (define-key keymap (kbd "RET")
+                (lambda ()
+                  (interactive)
+                  (let ((name (completing-read "Declaration: " names nil t)))
+                    (slender-graph--jump source (cdr (assoc name names))))))
     (cons areas keymap)))
 
 (defun slender-graph--show (result source)
@@ -125,7 +142,7 @@ EDGES are (USER . USED) pairs.  A node stands right of everything it uses."
         (erase-buffer)
         (insert (propertize " " 'display (svg-image svg :map (car map))
                             'keymap (cdr map)))
-        (insert "\n\nred: rests on sorry   orange: on an axiom of its own   "
+        (insert "\n\nRET or a click on a node goes to its source.\n\nred: rests on sorry   orange: on an axiom of its own   "
                 "green: theorem   blue: definition\n")
         (goto-char (point-min)))
       (special-mode)

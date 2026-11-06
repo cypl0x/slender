@@ -418,6 +418,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 (autoload 'slender-menu "slender-help" nil t)
 (autoload 'slender-graph "slender-graph" nil t)
 (define-key slender-mode-map (kbd "C-c C-x g") #'slender-graph)
+(define-key slender-mode-map (kbd "C-c C-x a") #'slender-abort)
 (autoload 'slender-doctor "slender-help" nil t)
 (autoload 'slender-explain "slender-help" nil t)
 (define-key slender-mode-map (kbd "C-c RET") #'slender-menu)

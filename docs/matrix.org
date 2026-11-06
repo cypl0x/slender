@@ -66,7 +66,7 @@ Only vscode-lean4 has user widgets, by running JavaScript. Emacs cannot, short o
 | Unique strength                     | Source              | slender                         |
 |-------------------------------------+---------------------+---------------------------------|
 | Live "checking here" colouring      | agda2-mode          | V, equivalent                   |
-| Abort a running command             | agda2-mode          | V, every edit cancels; no key   |
+| Abort a running command             | agda2-mode          | V, =slender-abort= stops at the running command and resumes; every edit cancels too |
 | Holes: give, refine, case split     | agda2, idris-mode   | V, case split with verified alternatives, next-step search with goal preview |
 | Rewrite a term in place             | idris-mode          | V, =e= in the panel             |
 | Lemma from goal                     | company-coq         | V, =slender-extract-lemma=      |
@@ -91,7 +91,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Proof minimizer, each removal verified     | V      |
 | Trust audit per declaration                | V      |
 | Trust diff against HEAD                    | V for new axioms, T for the rest |
-| Dependency graph coloured by trust         | V for display, click untested |
+| Dependency graph coloured by trust         | V for display and keyboard; click through Emacs's own event, no pointer in the headless frame |
 | Goal lens beside each tactic               | V      |
 | Logpoints on a private copy                | V      |
 | Unsaved text through imports for Lean      | V      |

@@ -347,5 +347,19 @@ RET jumps to the source."
                           (max 1 (buffer-size))))
     ""))
 
+(defun slender-abort ()
+  "Stop checking at the running command, or resume if already stopped."
+  (interactive)
+  (cond
+   (slender-doc--paused
+    (slender-doc-resume)
+    (message "Checking the whole file again"))
+   (slender-progress
+    (let ((cut (slender-doc-pause (caar slender-progress))))
+      (when cut
+        (message "Stopped at line %d: %s resumes" (line-number-at-pos cut)
+                 (substitute-command-keys "\\[slender-abort]")))))
+   (t (message "Nothing is being checked"))))
+
 (provide 'slender-diag)
 ;;; slender-diag.el ends here
