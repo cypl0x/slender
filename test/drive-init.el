@@ -1,4 +1,6 @@
 ;;; drive-init.el --- plain Emacs setup for real-frame verification  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 (let ((root (file-name-directory (directory-file-name
                                   (file-name-directory load-file-name)))))

@@ -1,4 +1,6 @@
 ;;; slender-tests.el --- ERT suite  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 (require 'ert)
 (require 'slender)

@@ -1,4 +1,6 @@
 ;;; bench-init.el --- one client under measurement in a real frame  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;; BENCH_CLIENT selects the client.  Measurements are taken inside this Emacs with
 ;; timers and command hooks.  Input comes from real key events.

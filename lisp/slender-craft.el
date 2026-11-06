@@ -1,4 +1,6 @@
 ;;; slender-craft.el --- editing that understands Lean  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;;; Commentary:
 

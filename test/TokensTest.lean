@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 Wolfhard Prell
+-- SPDX-License-Identifier: Apache-2.0
 import Slender.Server.Tokens
 open Slender.Server.Tokens
 

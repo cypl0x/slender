@@ -1,4 +1,6 @@
 ;;; query-probe.el --- headless check of the Slender.query RPC  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 (setq load-prefer-newer t)
 (add-to-list 'load-path (expand-file-name "lisp"))
 (setq slender-server-command (list (expand-file-name ".lake/build/bin/slender") "serve"))

@@ -1,4 +1,6 @@
 ;;; smoke.el --- headless end-to-end check against a real server  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 (setq load-prefer-newer t)
 (add-to-list 'load-path (expand-file-name "lisp" (file-name-directory

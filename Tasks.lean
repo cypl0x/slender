@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 Wolfhard Prell
+-- SPDX-License-Identifier: Apache-2.0
 /-
 Project tasks. Run with `lake exe tasks <command>` inside `nix develop`.
 
@@ -770,6 +772,8 @@ def genKeywords : IO UInt32 := do
   let words ← (sh!".lake/build/bin/slender keywords").lines
   let items := " ".intercalate (words.map (s!"\"{·}\""))
   IO.FS.writeFile "lisp/slender-keywords.el" s!";;; slender-keywords.el --- generated  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;;; Commentary:
 

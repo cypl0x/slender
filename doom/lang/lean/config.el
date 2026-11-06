@@ -1,4 +1,5 @@
 ;;; lang/lean/config.el -*- lexical-binding: t; -*-
+;; SPDX-License-Identifier: MIT
 
 (use-package! lean-mode  ; lean 3 support
   :when (modulep! +v3)

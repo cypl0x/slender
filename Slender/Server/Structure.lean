@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 Wolfhard Prell
+-- SPDX-License-Identifier: Apache-2.0
 /-
 What a document is made of: syntax for selection, tactics for the proof lens, and trust.
 -/

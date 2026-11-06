@@ -1,4 +1,5 @@
 ;;; lang/lean/+slender.el -*- lexical-binding: t; -*-
+;; SPDX-License-Identifier: MIT
 
 (defvar +lean-slender-program nil
   "The `slender' binary.  Nil finds it by `+lean-slender-find-program'.")

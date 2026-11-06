@@ -1,4 +1,5 @@
 ;;; lang/lean/doctor.el -*- lexical-binding: t; -*-
+;; SPDX-License-Identifier: MIT
 
 (assert! (or (not (and (modulep! +lsp) (not (modulep! +slender))))
              (modulep! :tools lsp))

@@ -1,4 +1,6 @@
 ;;; standalone.el --- a lone Lean file must work, with no Lake and no Lake variables  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 (add-to-list 'load-path (expand-file-name "lisp"))
 (setq slender-server-command (list (expand-file-name ".lake/build/bin/slender") "serve"))

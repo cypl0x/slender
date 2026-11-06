@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 Wolfhard Prell
+-- SPDX-License-Identifier: Apache-2.0
 /-
 `slender audit FILE`: what the declarations of a file rest on, from the command line.
 

@@ -1,4 +1,6 @@
 ;;; ob-slender.el --- Org Babel for Lean through slender  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;;; Commentary:
 

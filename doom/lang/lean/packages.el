@@ -1,4 +1,5 @@
 ;; -*- no-byte-compile: t; -*-
+;; SPDX-License-Identifier: MIT
 ;;; lang/lean/packages.el
 
 (when (modulep! +v3)

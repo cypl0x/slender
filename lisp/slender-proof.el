@@ -1,4 +1,6 @@
 ;;; slender-proof.el --- proof tree, lemma extraction, mismatch diffs  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;;; Commentary:
 

@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 Wolfhard Prell
+-- SPDX-License-Identifier: Apache-2.0
 /-
 Semantic tokens for text that is not in the buffer: hovers, goals, messages, signatures.
 

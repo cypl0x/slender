@@ -1,4 +1,5 @@
 ;;; lang/lean/autoload.el -*- lexical-binding: t; -*-
+;; SPDX-License-Identifier: MIT
 ;;;###if (modulep! +slender)
 
 ;;;###autoload

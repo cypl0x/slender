@@ -1,5 +1,10 @@
 ;;; slender.el --- Lean 4 integration  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
+;; Author: Wolfhard Prell
+;; URL: https://github.com/cypl0x/slender
+;; Keywords: languages, tools
 ;; Package-Requires: ((emacs "30.1"))
 ;; Version: 0.1.0
 

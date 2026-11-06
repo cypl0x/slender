@@ -1,4 +1,6 @@
 ;;; slender-help.el --- doctor, error explanations, command menu  -*- lexical-binding: t; -*-
+;; Copyright (C) 2026 Wolfhard Prell
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;;; Commentary:
 
