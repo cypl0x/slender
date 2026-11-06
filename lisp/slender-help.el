@@ -148,6 +148,7 @@
    ["Project"
     ("c" "Lake build" slender-lake-build)
     ("A" "Audit axioms" slender-audit)
+    ("D" "Trust diff" slender-trust-diff)
     ("T" "Timing" slender-timing)
     ("h" "Call hierarchy" slender-call-hierarchy)
     ("o" "Preview" slender-preview)]

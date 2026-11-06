@@ -244,6 +244,12 @@ def scenarios : List (String × List Step) := [
     .chord ["alt"] "x", .wait 300, .type "slender-mode", .key "Return", .wait 800,
     .typeSlow "theorem x : 1 = 2 := rfl", .wait 3500, .shot "a7-scratch",
     .observe "(with-current-buffer \"scratchpad\" (list major-mode slender--attached slender--uri (mapcar (lambda (d) (truncate-string-to-width (plist-get d :message) 60)) slender-diag--items)))"]),
+  ("session", [.wait 3500, .observe "(progn (require 'org) (require 'ob-slender) (with-temp-buffer (org-mode) (insert \"#+begin_src lean :session s\\ndef answer := 41\\n#eval 1\\n#+end_src\\n#+begin_src lean :session s\\n#eval answer + 1\\n#+end_src\\n\") (goto-char (point-max)) (forward-line -2) (let ((org-confirm-babel-evaluate nil)) (org-babel-execute-src-block nil nil '((:results . \"output silent\"))))))"]),
+  ("trust", [.wait 4500, ctrl "c", ctrl "d", .wait 2000, .shot "e3-overview",
+    .observe "(with-current-buffer \"*slender-audit*\" (buffer-substring-no-properties (point-min) (min (point-max) 420)))",
+    .type "q", .wait 300,
+    .observe "(with-current-buffer \"craft.lean\" (goto-char (point-max)) (insert \"\\naxiom sneaky : 1 = 2\\n\") (save-buffer) (slender-trust-diff) (with-current-buffer \"*slender-trust*\" (buffer-string)))",
+    .observe "(with-current-buffer \"craft.lean\" (delete-region (- (point-max) 22) (point-max)) (save-buffer) (buffer-modified-p))"]),
   ("stock", [.wait 4500, ctrl "c", ctrl "q", .wait 300, .type "Nat.add", .key "Return", .wait 1500, .shot "b0-stock",
     .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 300)) (point-max)))"]),
   ("help", [.wait 5000, .observe "(with-current-buffer \"fixme.lean\" (mapcar (lambda (d) (plist-get d :code)) slender-diag--items))"]
@@ -281,7 +287,7 @@ def drive (r : Report) (name : String) : IO Unit := do
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
     else if name == "proof2" then "test/proof.lean"
     else if name == "log" then "test/prog.lean"
-    else if name == "craft" || name == "step" then "test/craft.lean" else "test/sample.lean"
+    else if name == "craft" || name == "step" || name == "trust" then "test/craft.lean" else "test/sample.lean"
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")] else [])
   try

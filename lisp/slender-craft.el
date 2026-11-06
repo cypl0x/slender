@@ -367,22 +367,114 @@ Replaces a `sorry' at point.  Recursive types get `induction'."
              (cl-count 1 slender-diag--items
                        :key (lambda (d) (plist-get d :severity))))))
 
+;;; Trust diff
+
+(defun slender-trust--audit-text (text)
+  "Return audit rows of Lean TEXT as an alist from name to (KIND . AXIOMS)."
+  (let ((file (make-temp-file "slender-trust" nil ".lean" text))
+        (default-directory (slender--root)))
+    (unwind-protect
+        (with-temp-buffer
+          (let ((status (apply #'call-process (car (slender-lake-command)) nil t nil
+                               (append (cdr (slender-lake-command))
+                                       (list "env" slender-program "audit" file)))))
+            (unless (eql status 0)
+              (user-error "Audit failed: %s" (string-trim (buffer-string)))))
+          (cl-loop for line in (split-string (buffer-string) "\n" t)
+                   for fields = (split-string line "\t")
+                   when (= 3 (length fields))
+                   collect (cons (nth 0 fields)
+                                 (cons (nth 1 fields)
+                                       (split-string (nth 2 fields) "," t)))))
+      (delete-file file))))
+
+(defun slender-trust--old-text ()
+  "Return the text of this file at HEAD, or the empty string if it has none."
+  (let* ((default-directory (file-name-directory buffer-file-name))
+         (file (file-name-nondirectory buffer-file-name)))
+    (with-temp-buffer
+      (if (eql 0 (call-process "git" nil t nil "show" (concat "HEAD:./" file)))
+          (buffer-string)
+        ""))))
+
+(defun slender-trust-diff-rows (old new)
+  "Return what changed in trust from audit OLD to audit NEW, worst first."
+  (let (rows)
+    (pcase-dolist (`(,name ,kind . ,axioms) new)
+      (let* ((before (assoc name old))
+             (gained (cl-set-difference axioms (cddr before) :test #'equal)))
+        (cond ((and (equal kind "axiom") (not before))
+               (push (list 0 name "new axiom") rows))
+              ((member "sorryAx" gained)
+               (push (list 1 name "now rests on sorry") rows))
+              (gained
+               (push (list 2 name (concat "now uses " (string-join gained ", "))) rows)))))
+    (pcase-dolist (`(,name ,_ . ,axioms) old)
+      (let ((after (assoc name new)))
+        (cond ((null after) (push (list 4 name "removed") rows))
+              ((and (member "sorryAx" axioms) (not (member "sorryAx" (cddr after))))
+               (push (list 3 name "no longer rests on sorry") rows)))))
+    (sort rows (lambda (a b) (< (car a) (car b))))))
+
+(defun slender-trust-diff ()
+  "Show what changed in trust in this file against HEAD: axioms and `sorry'.
+Works from real axiom data, so a `sorry' reached through a lemma counts,
+and a file git does not know yet counts as all new."
+  (interactive)
+  (save-buffer)
+  (let* ((new (slender-trust--audit-text (buffer-string)))
+         (old-text (slender-trust--old-text))
+         (old (and (not (string-empty-p old-text)) (slender-trust--audit-text old-text)))
+         (rows (slender-trust-diff-rows old new)))
+    (with-current-buffer (get-buffer-create "*slender-trust*")
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (if rows
+            (pcase-dolist (`(,rank ,name ,what) rows)
+              (insert (propertize what 'face (if (< rank 3) 'warning 'success)) "  " name "\n"))
+          (insert "No change in trust.\n")))
+      (special-mode)
+      (goto-char (point-min))
+      (display-buffer (current-buffer)))))
+
 ;;; Audit
 
 (defvar-local slender-audit--source nil "Audited buffer.")
 
 (define-derived-mode slender-audit-mode tabulated-list-mode "Slender-Audit"
   "What each declaration of a file rests on."
-  (setq tabulated-list-format [("" 2 t) ("declaration" 40 t) ("kind" 10 t) ("axioms" 0 t)])
+  (setq tabulated-list-format [("" 2 t) ("declaration" 40 t) ("kind" 10 t)
+                               ("ms" 7 slender-audit--by-ms) ("axioms" 0 t)])
   (tabulated-list-init-header))
 
-(defun slender-audit--row (item source)
-  "Return the table row of ITEM from buffer SOURCE."
+(defun slender-audit--by-ms (a b)
+  "Sort rows A and B by checking time."
+  (> (string-to-number (aref (cadr a) 3)) (string-to-number (aref (cadr b) 3))))
+
+(defun slender-audit--ms (line timing)
+  "Return the checking time of the span of TIMING starting at zero-based LINE."
+  (let ((entry (cl-find (1+ line) timing :key #'cadr)))
+    (if entry (format "%.0f" (car entry)) "")))
+
+(defun slender-audit--error-p (line next)
+  "Return non-nil when an error lies between lines LINE and NEXT."
+  (cl-some (lambda (d)
+             (and (eql (plist-get d :severity) 1)
+                  (<= line (plist-get (plist-get (plist-get d :range) :start) :line) next)))
+           slender-diag--items))
+
+(defun slender-audit--row (item source &optional timing next)
+  "Return the table row of ITEM from buffer SOURCE.
+TIMING holds spans from `slender-timing-entries', NEXT is the line of the
+next declaration."
   (let* ((axioms (append (plist-get item :axioms) nil))
          (sorry (plist-get item :sorry_))
          (classical '("propext" "Classical.choice" "Quot.sound"))
          (extra (cl-set-difference axioms (cons "sorryAx" classical) :test #'equal))
-         (mark (cond (sorry (propertize "✗" 'face 'error))
+         (failed (and next (with-current-buffer source
+                             (slender-audit--error-p (plist-get item :line) next))))
+         (mark (cond (failed (propertize "E" 'face 'error))
+                     (sorry (propertize "✗" 'face 'error))
                      (extra (propertize "!" 'face 'warning))
                      (t (propertize "✓" 'face 'success))))
          (line (plist-get item :line)))
@@ -394,6 +486,7 @@ Replaces a `sorry' at point.  Recursive types get `induction'."
                                   (goto-char (point-min))
                                   (forward-line line)))
                   (plist-get item :kind)
+                  (slender-audit--ms line timing)
                   (if axioms (string-join axioms ", ") "none")))))
 
 (defun slender-audit ()
@@ -414,8 +507,13 @@ A theorem marked ✗ rests on `sorry', maybe through another declaration."
 
 (defun slender-audit--show (items source)
   "Show the audit ITEMS of buffer SOURCE."
-  (let ((rows (cl-map 'list (lambda (it) (slender-audit--row it source)) items))
-        (bad (cl-count-if (lambda (it) (plist-get it :sorry_)) items)))
+  (let* ((timing (with-current-buffer source (slender-timing-entries)))
+         (list (append items nil))
+         (rows (cl-loop for (it next) on list
+                        collect (slender-audit--row
+                                 it source timing
+                                 (if next (1- (plist-get next :line)) most-positive-fixnum))))
+         (bad (cl-count-if (lambda (it) (plist-get it :sorry_)) items)))
     (with-current-buffer (get-buffer-create "*slender-audit*")
       (slender-audit-mode)
       (setq slender-audit--source source

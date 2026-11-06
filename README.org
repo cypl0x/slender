@@ -49,6 +49,9 @@ See =doom/lang/lean/README.org=.
 | C-c C-y   | SPC m F   | apply every verified fix      |
 | C-c C-d   | SPC m A   | audit: axioms and sorry per declaration |
 | C-c C-v   | SPC m v   | lens: goal beside each tactic |
+| C-c C-x t | SPC m c d | trust diff against HEAD       |
+| C-c RET   | SPC m m   | menu of every command         |
+| C-c ?     | SPC m ?   | explain the error on this line |
 | C-c C-n, C-c C-u | SPC m n, N | step through a proof   |
 | C-c C-SPC | SPC m SPC | expand selection by syntax    |
 | C-c C-c   | SPC m c   | lake build, errors for next-error |

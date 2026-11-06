@@ -328,6 +328,29 @@
         (slender-doc-flush)
         (should (= sent 1))))))
 
+(ert-deftest slender-trust-diff-ranks-worst-first ()
+  (let* ((old '(("a" "theorem") ("b" "theorem" "sorryAx") ("gone" "def")))
+         (new '(("a" "theorem" "sorryAx") ("b" "theorem") ("ax" "axiom" "ax")
+                ("c" "theorem" "ax")))
+         (rows (slender-trust-diff-rows old new)))
+    (should (equal (nth 1 (nth 0 rows)) "ax"))
+    (should (equal (nth 2 (nth 1 rows)) "now rests on sorry"))
+    (should (assoc 3 rows))
+    (should (assoc 4 rows)))
+  ;; No baseline: an untracked file counts as all new.
+  (should (assoc 0 (slender-trust-diff-rows nil '(("ax" "axiom" "ax"))))))
+
+(ert-deftest slender-readme-keys-are-bound ()
+  "Every key the README lists must do what it says exists."
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "README.org"))
+    (goto-char (point-min))
+    (let ((seen 0))
+      (while (re-search-forward "^| \\(C-c C-[a-zA-Z@]\\|C-c C-SPC\\) " nil t)
+        (cl-incf seen)
+        (should (commandp (lookup-key slender-mode-map (kbd (match-string 1))))))
+      (should (> seen 10)))))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))

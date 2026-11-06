@@ -138,6 +138,7 @@
          :desc "Lens"             "v" #'slender-lens-mode)
         (:prefix ("c" . "check")
          :desc "Audit axioms"     "a" #'slender-audit
+         :desc "Trust diff"       "d" #'slender-trust-diff
          :desc "Timing"           "t" #'slender-timing
          :desc "Call hierarchy"   "h" #'slender-call-hierarchy
          :desc "Logpoint"         "l" #'slender-logpoint-toggle
