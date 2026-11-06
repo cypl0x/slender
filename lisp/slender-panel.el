@@ -71,16 +71,20 @@ announces token deltas."
          (with-current-buffer buffer
            (setq slender-rpc--session (plist-get r :sessionId)
                  slender-rpc--keepalive
-                 (run-with-timer
-                  10 10
-                  (lambda ()
-                    (if (buffer-live-p buffer)
-                        (with-current-buffer buffer
-                          (when (and slender--conn slender-rpc--session)
-                            (slender-rpc-notify
-                             slender--conn "$/lean/rpc/keepAlive"
-                             (list :uri slender--uri :sessionId slender-rpc--session))))
-                      (cancel-function-timers 'ignore)))))
+                 ;; The variable is local to BUFFER, so the timer holds itself to
+                 ;; stop once BUFFER is gone.
+                 (let (timer)
+                   (setq timer
+                         (run-with-timer
+                          10 10
+                          (lambda ()
+                            (if (buffer-live-p buffer)
+                                (with-current-buffer buffer
+                                  (when (and slender--conn slender-rpc--session)
+                                    (slender-rpc-notify
+                                     slender--conn "$/lean/rpc/keepAlive"
+                                     (list :uri slender--uri :sessionId slender-rpc--session))))
+                              (cancel-timer timer)))))))
            (funcall cont slender-rpc--session)))))))
 
 (defun slender-rpc-call (method params pos on-ok &optional on-err)

@@ -321,7 +321,8 @@ fix was elaborated first, so none leaves an error or `sorry' behind."
   :group 'slender-faces)
 
 (defvar-local slender--highlights nil "Overlays of the symbol at point.")
-(defvar-local slender--highlight-timer nil "Idle timer of highlights.")
+(defvar slender--highlight-timer nil
+  "Idle timer of highlights.  One for all buffers: only the current one is asked.")
 
 (defun slender--highlight-now (buffer)
   "Request symbol highlights in BUFFER."
@@ -508,13 +509,10 @@ holds before the server answers."
   (setq-local eldoc-echo-area-use-multiline-p 1)
   (setq-local imenu-create-index-function #'slender--imenu)
   (add-hook 'slender-diag-update-hook #'slender--inlay-schedule nil t)
-  (setq slender--highlight-timer
-        (run-with-idle-timer 0.25 t
-                             (let ((buffer (current-buffer)))
-                               (lambda ()
-                                 (if (buffer-live-p buffer)
-                                     (slender--highlight-now buffer)
-                                   (cancel-timer slender--highlight-timer)))))))
+  (unless slender--highlight-timer
+    (setq slender--highlight-timer
+          (run-with-idle-timer
+           0.25 t (lambda () (slender--highlight-now (current-buffer)))))))
 
 (provide 'slender-nav)
 ;;; slender-nav.el ends here

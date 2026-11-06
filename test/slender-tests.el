@@ -387,6 +387,15 @@
       (let ((buffer-file-name "/home/q/Main.lean"))
         (should-not (slender--library-root))))))
 
+(ert-deftest slender-highlight-timer-outlives-its-buffers ()
+  "One timer serves every buffer, so killing a buffer cannot orphan it."
+  (let ((slender--highlight-timer nil) timers)
+    (cl-letf (((symbol-function 'run-with-idle-timer)
+               (lambda (&rest _) (push 'timer timers) 'timer)))
+      (dotimes (_ 2)
+        (with-temp-buffer (slender-nav-enable)))
+      (should (equal timers '(timer))))))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))
