@@ -450,6 +450,56 @@
     (should-not (progn (search-forward "wrod") (slender--spell-word-p)))
     (should (progn (search-forward "wrod") (slender--spell-word-p)))))
 
+(ert-deftest slender-pin-reads-the-version ()
+  (let ((dir (make-temp-file "slender-pin" t)))
+    (unwind-protect
+        (progn
+          (should-not (slender--pin-of dir))
+          (with-temp-file (expand-file-name "lean-toolchain" dir)
+            (insert "leanprover/lean4:v4.30.0-rc2\n"))
+          (should (equal (slender--pin-of dir) "4.30.0-rc2")))
+      (delete-directory dir t))))
+
+(ert-deftest slender-pin-rebuilds-for-new-sources ()
+  "The directory depends on the Lean and on the text of the sources."
+  (let* ((source (make-temp-file "slender-src" t))
+         (project (make-temp-file "slender-prj" t))
+         (host (expand-file-name "Slender/Server/Host.lean" source)))
+    (unwind-protect
+        (progn
+          (make-directory (file-name-directory host) t)
+          (dolist (f '("lakefile.lean" "Main.lean"))
+            (write-region "" nil (expand-file-name f source)))
+          (write-region "a" nil host)
+          (with-temp-file (expand-file-name "lean-toolchain" project)
+            (insert "v4.30.0"))
+          (cl-letf (((symbol-function 'slender--source-root) (lambda () source)))
+            (let ((before (slender--pin-directory project)))
+              (should (string-match-p "slender/4\\.30\\.0-" before))
+              (write-region "b" nil host)
+              (should-not (equal before (slender--pin-directory project))))))
+      (delete-directory source t)
+      (delete-directory project t))))
+
+(ert-deftest slender-source-root-follows-package-links ()
+  "Straight links the Lisp files into its build directory."
+  (let* ((repo (file-truename (make-temp-file "slender-repo" t)))
+         (build (make-temp-file "slender-build" t))
+         (real (expand-file-name "lisp/slender.el" repo))
+         (host (expand-file-name "Slender/Server/Host.lean" repo))
+         (link (expand-file-name "slender.el" build)))
+    (unwind-protect
+        (progn
+          (make-directory (file-name-directory real) t)
+          (make-directory (file-name-directory host) t)
+          (write-region "" nil real)
+          (write-region "" nil host)
+          (make-symbolic-link real link)
+          (let ((load-path (list build)))
+            (should (equal (slender--source-root) (file-name-as-directory repo)))))
+      (delete-directory repo t)
+      (delete-directory build t))))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))

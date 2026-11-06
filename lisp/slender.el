@@ -92,21 +92,127 @@ portable across versions."
                                (string-trim (buffer-string)))))))
           (string-suffix-p ver pin)))))
 
+;;; A server for each Lean
+
+(defcustom slender-build-for-pinned-lean t
+  "Build the slender server for a project that pins another Lean.
+This happens once for each Lean, in the background, with the Lean of the
+project.  The stock server of that Lean serves until it is done."
+  :type 'boolean :group 'slender)
+
+(defvar slender--pin-builds (make-hash-table :test #'equal)
+  "Directories whose build is running.")
+
+(defun slender--source-root ()
+  "Return the checkout holding the Lean sources of the server, or nil.
+Package managers link the Lisp files into a directory of their own, and
+only the link leads back here."
+  (when-let* ((lib (locate-library "slender.el"))
+              (root (file-name-directory
+                     (directory-file-name
+                      (file-name-directory (file-truename lib))))))
+    (and (file-exists-p (expand-file-name "Slender/Server/Host.lean" root)) root)))
+
+(defun slender--source-files (root)
+  "Return the files of ROOT that a build of the server needs, sorted."
+  (sort (append (mapcar (lambda (f) (expand-file-name f root))
+                        '("lakefile.lean" "Main.lean"))
+                (directory-files-recursively (expand-file-name "Slender" root) "\\.lean\\'"))
+        #'string<))
+
+(defun slender--pin-of (root)
+  "Return the version ROOT pins, as a safe file name, or nil."
+  (let ((file (expand-file-name "lean-toolchain" root)))
+    (when (file-exists-p file)
+      (with-temp-buffer
+        (insert-file-contents file)
+        (when (re-search-forward "\\([0-9][-.0-9a-zA-Z]*\\)\\s-*\\'" nil t)
+          (match-string 1))))))
+
+(defun slender--pin-directory (root)
+  "Return where the server for the Lean of ROOT is built, or nil.
+Its name has a hash of the sources, so an update of slender rebuilds it."
+  (when-let* ((pin (slender--pin-of root))
+              (source (slender--source-root)))
+    (let ((hash (with-temp-buffer
+                  (mapc #'insert-file-contents-literally (slender--source-files source))
+                  (substring (sha1 (current-buffer)) 0 12))))
+      (expand-file-name
+       (format "slender/%s-%s/" pin hash)
+       (or (getenv "XDG_CACHE_HOME") "~/.cache")))))
+
+(defun slender--project-prefix (root)
+  "Return how to run a command with the Lean of ROOT, a list, or nil for none.
+A project that pins its own Lean usually brings it in a flake."
+  (let ((flake (and (executable-find "nix")
+                    (locate-dominating-file root "flake.nix"))))
+    (cond (flake (list "nix" "develop" (expand-file-name flake) "--command"))
+          ((executable-find "lake") (list "env")))))
+
+(defun slender--pinned-command (root)
+  "Return the command of a server built for the Lean of ROOT, or nil."
+  (when-let* ((dir (slender--pin-directory root))
+              (binary (expand-file-name ".lake/build/bin/slender" dir))
+              ((file-executable-p binary))
+              (prefix (slender--project-prefix root)))
+    (append prefix (list binary "serve"))))
+
+(defun slender--pin-finished (root process)
+  "Use the server built for ROOT, or report why PROCESS failed."
+  (if (= 0 (process-exit-status process))
+      (let ((buffer (cl-find-if
+                     (lambda (b)
+                       (and (eq (buffer-local-value 'major-mode b) 'slender-mode)
+                            (buffer-file-name b)
+                            (with-current-buffer b (equal (slender--root) root))))
+                     (buffer-list))))
+        (message "Built the slender server for this Lean")
+        (when buffer
+          (with-current-buffer buffer (slender-restart-server))))
+    (message "Could not build slender for this Lean, see %s"
+             (buffer-name (process-buffer process)))))
+
+(defun slender--pin-build (root)
+  "Build the server for the Lean of ROOT in the background, unless it exists."
+  (when-let* ((slender-build-for-pinned-lean)
+              ((not slender-server-command))
+              ((not (and (executable-find slender-program)
+                         (slender--binary-matches-p root))))
+              ((not (slender--pinned-command root)))
+              (dir (slender--pin-directory root))
+              ((not (gethash dir slender--pin-builds)))
+              (prefix (slender--project-prefix root))
+              (source (slender--source-root)))
+    (puthash dir t slender--pin-builds)
+    (dolist (file (slender--source-files source))
+      (let ((target (expand-file-name (file-relative-name file source) dir)))
+        (make-directory (file-name-directory target) t)
+        (copy-file file target t)
+        (set-file-modes target #o644)))
+    (message "Building the slender server for this Lean in the background")
+    (let ((default-directory dir))
+      (make-process
+       :name "slender-build" :noquery t
+       :buffer (get-buffer-create "*slender-build*")
+       :command (append prefix (list "lake" "build" "slender"))
+       :sentinel (lambda (process _event)
+                   (unless (process-live-p process)
+                     (remhash dir slender--pin-builds)
+                     (slender--pin-finished root process)))))))
+
 (defun slender--server-command (root)
   "Return the server command for ROOT."
   (cond (slender-server-command)
         ((and (executable-find slender-program) (slender--binary-matches-p root))
          (list slender-program "serve"))
+        ((slender--pinned-command root))
         ((and (executable-find "lake")
               (cl-some (lambda (f) (file-exists-p (expand-file-name f root)))
                        '("lakefile.lean" "lakefile.toml")))
          (list "lake" "serve"))
         ((executable-find "lean") (list "lean" "--server"))
-        ;; A project that pins its own Lean usually brings it in a flake.
         ((and (executable-find "nix") (locate-dominating-file root "flake.nix"))
-         (append (list "nix" "develop" (expand-file-name
-                                        (locate-dominating-file root "flake.nix"))
-                       "--command")
+         (append (slender--project-prefix root)
                  (if (cl-some (lambda (f) (file-exists-p (expand-file-name f root)))
                               '("lakefile.lean" "lakefile.toml"))
                      '("lake" "serve")
@@ -288,6 +394,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
   (interactive)
   (when (and slender-start-server
              (or buffer-file-name (not (string-prefix-p " " (buffer-name)))))
+    (slender--pin-build (slender--root))
     (let ((conn (slender--connect (slender--root))))
       (setq slender--conn conn
             slender--uri (concat "file://"

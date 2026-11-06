@@ -74,6 +74,6 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Org Babel blocks, with sessions              | drive:org, drive:session                                  |
 | Scratch buffers, without a file              | drive:scratch                                             |
 | Library source, in the project's server      | drive:jump, ert:slender-library-files-join-the-project    |
-| Projects pinned to another Lean              | drive:pinned, ert:slender-mode-survives-a-failed-server   |
+| Projects pinned to another Lean              | drive:pinned, ert:slender-pin-rebuilds-for-new-sources    |
 | Stock Lean server as a fallback              | drive:stock                                               |
 | Doctor, error explanations, menu             | drive:help                                                |

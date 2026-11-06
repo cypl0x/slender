@@ -50,10 +50,9 @@ def run (args : List String) : IO UInt32 := do
     if args.any (·.startsWith src.toString) then return 2
   -- No Lake means no project: exit code 2 is how Lake itself reports that, and the
   -- worker then treats the file as standalone.
-  let child ← try
-      IO.Process.spawn {
-        cmd := real, args := args.toArray, stdin := .piped, stdout := .piped, stderr := .inherit }
-    catch _ => return 2
+  let spawned ← (IO.Process.spawn {
+      cmd := real, args := args.toArray, stdin := .piped, stdout := .piped, stderr := .inherit }).toBaseIO
+  let .ok child := spawned | return (2 : UInt32)
   let (stdin, child) ← child.takeStdin
   stdin.putStr input
   stdin.flush

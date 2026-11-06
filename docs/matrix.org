@@ -98,7 +98,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Org Babel blocks, with sessions            | V      |
 | Scratch buffers, without a file            | V      |
 | Library source, in the project's server    | V      |
-| Projects pinned to another Lean            | V, with that Lean's stock server, so without the slender features |
+| Projects pinned to another Lean            | V, slender builds itself for that Lean in the background; stock server until then |
 | Stock Lean server as a fallback            | V      |
 | Doctor, error explanations, menu           | V      |
 

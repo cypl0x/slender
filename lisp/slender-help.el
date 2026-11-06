@@ -17,6 +17,7 @@
 (defvar slender-diagnostics-ui)
 (defvar slender-diag--items)
 (declare-function slender--root "slender")
+(declare-function slender--pinned-command "slender")
 (declare-function slender--server-command "slender")
 (declare-function slender-doc-range "slender-doc")
 (declare-function slender-lake-build "slender-craft")
@@ -54,9 +55,10 @@
      (cl-list* (and version t)
             (format "binary %s: %s" slender-program (or version "not found"))
             "run `nix build .#slender' or `lake build' in the slender repository")
-     (cl-list* (or (not pin) (not version) (string-suffix-p version pin))
+     (cl-list* (or (not pin) (not version) (string-suffix-p version pin)
+                   (slender--pinned-command root))
             (format "toolchain of %s: %s" root (or pin "none pinned"))
-            (format "the binary is Lean %s: rebuild it for this version, or use the stock server"
+            (format "the binary is Lean %s: reopen this file to build slender for this version, see *slender-build*"
                     version))
      (cl-list* (and running (equal running expected))
             (format "running %s" (if running (string-join running " ") "nothing"))

@@ -11,7 +11,7 @@ only those Lean can print.
 -/
 import Lean.Server.Rpc.RequestHandling
 import Lean.Server.Requests
-import Lean.Elab.InfoTree.Util
+import Lean.Server.InfoUtils
 import Lean.Meta.SynthInstance
 import Lean.Meta.AppBuilder
 
