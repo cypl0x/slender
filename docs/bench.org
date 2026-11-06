@@ -98,6 +98,10 @@ remaining cost is that the text has about four times as many distinct faces to r
 On the 1083-line file slender now has 6 stalls, longest 30-35 ms, against Eglot's 7-9 and
 27-35 ms.
 
+Per-command token reuse took a full request on this file from about 800 to about 175 ms, also
+after an edit. It did not change client stalls: same session, slender 22-25 typing stalls, longest
+55-59 ms, against Eglot's 17 and 44 ms. Server time was never where those stalls came from.
+
 * Native JSON cost (decides against an external worker)
 | tokens | bytes   | parse ms |
 |--------+---------+----------|
