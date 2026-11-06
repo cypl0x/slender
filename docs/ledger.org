@@ -8,7 +8,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Feature                                      | Evidence                                                  |
 |----------------------------------------------+-----------------------------------------------------------|
 | Semantic types actually distinguished        | drive:basic, unit:TokensTest                              |
-| Semantic tokens in echo area, goals, messages | drive:echo, ert:slender-hover-render-keeps-tokens-through-markdown |
+| Semantic tokens in echo area, goals, messages | drive:echo, drive:latency, ert:slender-hover-render-keeps-tokens-through-markdown |
 | Semantic modifiers                           | drive:basic, unit:TokensTest                              |
 | Tokens complete without further edits        | drive:basic                                               |
 | Client-side token tracking while typing      | drive:typing, ert:slender-tok-edit-tracks-typing          |

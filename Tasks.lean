@@ -258,6 +258,12 @@ def scenarios : List (String × List Step) := [
     .type "e", .wait 800, .shot "12-explicit",
     .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))",
     ctrl "x", .type "o", .wait 300]),
+  ("latency", [settled, ctrl "c", ctrl "i", .wait 300] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "f",
+    .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "b", .wait 1200,
+    .observe "(with-current-buffer \"hover.lean\" (load (expand-file-name \"test/latency.el\" (locate-dominating-file default-directory \"lakefile.lean\"))) (slender-latency 200))",
+    ]
+    ++ gotoLine 5 ++ [ctrl "a", ctrl "f", ctrl "f", .wait 1200,
+    .observe "(with-current-buffer \"hover.lean\" (slender-latency-pieces 200))"]),
   ("echo", [settled, ctrl "c", ctrl "i", .wait 300]
     ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "f",
     .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "b", .wait 1200, .shot "echo-signature",
@@ -558,7 +564,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "tour" || name == "film" then "test/tour.lean"
     else if name == "profile" then "test/profile.lean"
     else if name == "harden" then "test/harden.lean"
-    else if name == "echo" then "test/hover.lean"
+    else if name == "echo" || name == "latency" then "test/hover.lean"
     else if name == "spec" then "test/spec.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
