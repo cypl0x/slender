@@ -43,6 +43,11 @@ def patch (setup : Json) : IO Json := do
 def run (args : List String) : IO UInt32 := do
   let real := (← IO.getEnv "SLENDER_REAL_LAKE").getD "lake"
   let input ← (← IO.getStdin).readToEnd
+  -- A source file of the toolchain is no part of the project that jumped to it, and the
+  -- options of that project would not compile it. It is standalone.
+  let toolchain := (System.FilePath.mk real).parent.bind (·.parent) |>.map (· / "src" / "lean")
+  if let some src := toolchain then
+    if args.any (·.startsWith src.toString) then return 2
   -- No Lake means no project: exit code 2 is how Lake itself reports that, and the
   -- worker then treats the file as standalone.
   let child ← try

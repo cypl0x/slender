@@ -250,6 +250,10 @@ def scenarios : List (String × List Step) := [
     .type "q", .wait 300,
     .observe "(with-current-buffer \"craft.lean\" (goto-char (point-max)) (insert \"\\naxiom sneaky : 1 = 2\\n\") (save-buffer) (slender-trust-diff) (with-current-buffer \"*slender-trust*\" (buffer-string)))",
     .observe "(with-current-buffer \"craft.lean\" (delete-region (- (point-max) 22) (point-max)) (save-buffer) (buffer-modified-p))"]),
+  ("jump", [.wait 5000] ++ gotoLine 5 ++ [ctrl "e", .chord ["alt"] "b", .chord ["alt"] ".", .wait 7000, .shot "f0-jump",
+    .observe "(with-current-buffer (window-buffer (frame-first-window)) (list (buffer-name) (line-number-at-pos) buffer-read-only slender--attached (slender-conn-root slender--conn) (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items) slender-tok-stats (hash-table-count slender--connections)))"]),
+  ("pinned", [.wait 45000, .shot "f1-pinned",
+    .observe "(with-current-buffer (window-buffer (frame-first-window)) (list major-mode slender--attached slender-tok-stats (and slender--conn (process-command (slender-conn-process slender--conn))) (with-current-buffer \" *slender-stderr*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 700)) (point-max)))))"]),
   ("graph", [.wait 4500, ctrl "c", ctrl "x", .type "g", .wait 2000, .shot "e4-graph",
     .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))"]),
   ("stock", [.wait 4500, ctrl "c", ctrl "q", .wait 300, .type "Nat.add", .key "Return", .wait 1500, .shot "b0-stock",
@@ -283,15 +287,25 @@ def scenarios : List (String × List Step) := [
     ctrl "c", ctrl "i", .wait 300] ++ gotoLine 15 ++ [.wait 1500, .shot "02-goal"])
 ]
 
+/-- What a desktop session has: no devShell, no Lake variables, no `lean` on the PATH. -/
+def desktopEnv : List String :=
+  ["env", "-u", "LEAN_SYSROOT", "-u", "LEAN_PATH", "-u", "LAKE", "-u", "LEAN_CC", "-u", "LEAN_AR",
+   "-u", "ELAN_TOOLCHAIN", "-u", "LD_LIBRARY_PATH", "PATH=/etc/profiles/per-user/user/bin:/run/current-system/sw/bin"]
+
 def drive (r : Report) (name : String) : IO Unit := do
   let some (_, steps) := scenarios.find? (·.1 == name)
     | r.fail s!"no scenario {name}"
+  let home := (← IO.getEnv "HOME").getD ""
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
     else if name == "proof2" then "test/proof.lean"
     else if name == "log" then "test/prog.lean"
+    -- A project pinned to another Lean than this binary, with that Lean in its own flake.
+    else if name == "pinned" then home ++ "/dev/pinned/Main.lean"
     else if name == "craft" || name == "step" || name == "trust" || name == "graph" then "test/craft.lean" else "test/sample.lean"
   let s ← startSession "test/drive-init.el" file
-    (env := if name == "stock" then [("SLENDER_STOCK", "1")] else [])
+    (env := if name == "stock" then [("SLENDER_STOCK", "1")]
+      else if name == "pinned" then [("SLENDER_FIND_SERVER", "1")] else [])
+    (prefixCmd := if name == "pinned" then desktopEnv else [])
   try
     for st in steps do s.play r st
     let sock := (s.runtime / "emacs" / "drive").toString
@@ -451,11 +465,6 @@ def genKeywords : IO UInt32 := do
 "
   IO.println s!"{words.length} keywords"
   return 0
-
-/-- What a desktop session has: no devShell, no Lake variables, no `lean` on the PATH. -/
-def desktopEnv : List String :=
-  ["env", "-u", "LEAN_SYSROOT", "-u", "LEAN_PATH", "-u", "LAKE", "-u", "LEAN_CC", "-u", "LEAN_AR",
-   "-u", "ELAN_TOOLCHAIN", "PATH=/etc/profiles/per-user/user/bin:/run/current-system/sw/bin"]
 
 /-- The real module through a real `doom sync`, in a copy of the user's Doom. -/
 def doomModule (r : Report) : IO Unit := do

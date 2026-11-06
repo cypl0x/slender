@@ -60,8 +60,13 @@
                     version))
      (cl-list* (and running (equal running expected))
             (format "running %s" (if running (string-join running " ") "nothing"))
-            (format "expected %s; M-x revert-buffer restarts this buffer"
-                    (string-join expected " ")))
+            (format "expected %s; M-x slender-restart-server. %s"
+                    (if expected (string-join expected " ") "no Lean anywhere")
+                    (let ((b (get-buffer " *slender-stderr*")))
+                      (if b (with-current-buffer b
+                              (string-trim (buffer-substring-no-properties
+                                            (max (point-min) (- (point-max) 300)) (point-max))))
+                        ""))))
      (cl-list* (slender-server-p)
             (format "rich features: %s" (if (slender-server-p) "yes" "no"))
             "this project runs the stock Lean server, see the two lines above")
@@ -158,6 +163,7 @@
     ("?" "Explain error" slender-explain)
     ("d" "Doctor" slender-doctor)
     ("R" "Recheck file" slender-restart-file)
+    ("S" "Restart server" slender-restart-server)
     ("k" "How to type this" slender-input-show)]])
 
 (provide 'slender-help)

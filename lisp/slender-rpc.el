@@ -66,15 +66,18 @@ disappear either: this is what test scenarios assert to be empty.")
        proc (concat (format "Content-Length: %d\r\n\r\n" (string-bytes body)) body)))))
 
 (defun slender-rpc-notify (conn method &optional params)
-  "Send notification METHOD with PARAMS on CONN."
-  (slender-rpc--log conn '-> method)
-  (slender-rpc--send conn (if params
-                              (list :jsonrpc "2.0" :method method :params params)
-                            (list :jsonrpc "2.0" :method method))))
+  "Send notification METHOD with PARAMS on CONN.  Without CONN, do nothing."
+  (when conn
+    (slender-rpc--log conn '-> method)
+    (slender-rpc--send conn (if params
+                                (list :jsonrpc "2.0" :method method :params params)
+                              (list :jsonrpc "2.0" :method method)))))
 
 (cl-defun slender-rpc-request (conn method params on-ok &optional on-err)
   "Send request METHOD with PARAMS on CONN and return its id.
 ON-OK receives the result, ON-ERR the error object."
+  (unless conn
+    (user-error "No Lean server for this buffer: see M-x slender-doctor"))
   (let ((id (cl-incf (slender-conn-next-id conn))))
     (puthash id (list method on-ok on-err (float-time)) (slender-conn-pending conn))
     (slender-rpc--log conn '-> method id)

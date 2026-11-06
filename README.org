@@ -84,3 +84,9 @@ Inside =nix develop=:
 | =lake exe tasks gen=         | regenerate the keyword table from Lean      |
 
 See =docs/research.org=, =docs/matrix.org=, =docs/bench.org=.
+
+** Pinned projects and library source
+
+A project pinned to another Lean than the =slender= binary runs that Lean's own server: =lake serve= from the =PATH=, else through the project's =flake.nix= with =nix develop=. The features of the =slender= server need a matching binary. =M-x slender-doctor= says which server a project got, =M-x slender-restart-server= restarts it.
+
+Jumping to a definition reaches the sources of the toolchain and of Lake packages. They join the server of the project they were reached from, and toolchain files are checked standalone, without the options of that project.

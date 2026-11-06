@@ -3,10 +3,12 @@
 (let ((root (file-name-directory (directory-file-name
                                   (file-name-directory load-file-name)))))
   (add-to-list 'load-path (expand-file-name "lisp" root))
-  (setq slender-server-command
-        (if (getenv "SLENDER_STOCK")
-            (list "lean" "--server")
-          (list (expand-file-name ".lake/build/bin/slender" root) "serve"))))
+  (if (getenv "SLENDER_FIND_SERVER")
+      (setq slender-program (expand-file-name "result/bin/slender" root))
+    (setq slender-server-command
+          (if (getenv "SLENDER_STOCK")
+              (list "lean" "--server")
+            (list (expand-file-name ".lake/build/bin/slender" root) "serve")))))
 (setq inhibit-startup-screen t debug-on-error nil)
 (tool-bar-mode -1)
 (menu-bar-mode -1)

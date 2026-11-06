@@ -213,7 +213,7 @@ Markers cannot do this: `transpose-regions' moves them with the text."
                                (point-min) (or slender-doc--limit (point-max))))))
           slender-doc--lost nil)
     (when (fboundp 'slender-tok-resync) (slender-tok-resync)))
-  (when slender-doc--changes
+  (when (and slender-doc--changes slender--conn)
     ;; The queue must be empty before sending: while `process-send-string' waits on the
     ;; pipe, Emacs runs timers, and one of them flushing again would send it all twice.
     (let ((changes (nreverse slender-doc--changes)))

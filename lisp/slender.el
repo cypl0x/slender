@@ -49,10 +49,26 @@ inside a Lake project, then `lean --server'."
 (defvar slender--root-markers '("lakefile.lean" "lakefile.toml" "lean-toolchain")
   "Files marking a Lean project root.")
 
+(defun slender--library-root ()
+  "Return the root serving this buffer if it is library source, or nil.
+A definition in the toolchain or in a Lake package belongs to the project
+that jumped there: one more server for it would know nothing of that."
+  (let ((file (or buffer-file-name default-directory)))
+    (cond
+     ((string-match "\\`\\(.*?/\\)\\.lake/packages/" file)
+      (match-string 1 file))
+     ((string-match-p "\\`/nix/store/\\|/\\.elan/toolchains/" file)
+      ;; The project of the window jumped from, else any open project.
+      (or (with-current-buffer (window-buffer (old-selected-window))
+            (and slender--conn (slender-conn-root slender--conn)))
+          (catch 'found
+            (maphash (lambda (root _) (throw 'found root)) slender--connections)))))))
+
 (defun slender--root ()
   "Return the project root of the current file."
   (expand-file-name
-   (or (locate-dominating-file
+   (or (slender--library-root)
+       (locate-dominating-file
         default-directory
         (lambda (dir)
           (cl-some (lambda (f) (file-exists-p (expand-file-name f dir)))
@@ -85,7 +101,16 @@ portable across versions."
               (cl-some (lambda (f) (file-exists-p (expand-file-name f root)))
                        '("lakefile.lean" "lakefile.toml")))
          (list "lake" "serve"))
-        (t (list "lean" "--server"))))
+        ((executable-find "lean") (list "lean" "--server"))
+        ;; A project that pins its own Lean usually brings it in a flake.
+        ((and (executable-find "nix") (locate-dominating-file root "flake.nix"))
+         (append (list "nix" "develop" (expand-file-name
+                                        (locate-dominating-file root "flake.nix"))
+                       "--command")
+                 (if (cl-some (lambda (f) (file-exists-p (expand-file-name f root)))
+                              '("lakefile.lean" "lakefile.toml"))
+                     '("lake" "serve")
+                   '("lean" "--server"))))))
 
 (defun slender--client-capabilities ()
   "Return the capabilities announced to the server."
@@ -139,8 +164,31 @@ portable across versions."
 (defun slender--on-exit (conn)
   "Clean up after the server of CONN exits."
   (remhash (slender-conn-root conn) slender--connections)
-  (dolist (b (slender--buffers conn))
-    (with-current-buffer b (setq slender--conn nil))))
+  (let ((buffers (slender--buffers conn)))
+    (dolist (b buffers)
+      (with-current-buffer b
+        (setq slender--conn nil slender--attached nil)))
+    (when buffers
+      (message "Lean server stopped: M-x slender-restart-server, M-x slender-doctor explains"))))
+
+(defun slender-restart-server ()
+  "Start the server of this project anew, and reopen its files."
+  (interactive)
+  (let* ((root (slender--root))
+         (old (gethash root slender--connections))
+         (buffers (cl-remove-if-not
+                   (lambda (b) (and (buffer-file-name b)
+                                    (eq (buffer-local-value 'major-mode b) 'slender-mode)
+                                    (with-current-buffer b (equal (slender--root) root))))
+                   (buffer-list))))
+    (when old
+      (setf (slender-conn-on-exit old) nil)
+      (delete-process (slender-conn-process old))
+      (remhash root slender--connections))
+    (dolist (b buffers)
+      (with-current-buffer b
+        (setq slender--conn nil slender--attached nil)
+        (slender-start)))))
 
 (defun slender--ready (conn result)
   "Finish the handshake of CONN from the initialize RESULT."
@@ -153,9 +201,10 @@ portable across versions."
 (defun slender--connect (root)
   "Return the connection for ROOT, starting a server when needed."
   (or (gethash root slender--connections)
-      (let ((conn (slender-rpc-connect
+      (when-let* ((command (slender--server-command root)))
+       (let ((conn (slender-rpc-connect
                    :name "slender" :root root
-                   :command (slender--server-command root)
+                   :command command
                    :on-notification #'slender--on-notification
                    :on-request #'slender--on-request
                    :on-exit #'slender--on-exit)))
@@ -168,7 +217,7 @@ portable across versions."
                :clientInfo (list :name "slender")
                :initializationOptions (list :hasWidgets t))
          (lambda (r) (slender--ready conn r)))
-        conn)))
+        conn))))
 
 (defvar slender-attach-hook nil "Run in a document buffer once it is open on the server.")
 
@@ -245,6 +294,8 @@ The workers rerun `lake setup-file', which rebuilds what they import."
                                  (expand-file-name
                                   (or buffer-file-name
                                       (format "untitled-%s.lean" (md5 (buffer-name)))))))
+      (unless conn
+        (user-error "No Lean found for this project: see M-x slender-doctor"))
       (setf (slender-conn-plist conn)
             (plist-put (slender-conn-plist conn) :buffers
                        (cons (current-buffer)
@@ -340,7 +391,10 @@ The workers rerun `lake setup-file', which rebuilds what they import."
               outline-level #'slender--outline-level)
   (add-hook 'kill-buffer-hook #'slender--detach nil t)
   (add-hook 'change-major-mode-hook #'slender--detach nil t)
-  (slender-start))
+  (condition-case err
+      (slender-start)
+    ;; The mode must outlive its server: syntax and keywords need neither.
+    (error (message "Lean server did not start: %s" (error-message-string err)))))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.lean\\'" . slender-mode))

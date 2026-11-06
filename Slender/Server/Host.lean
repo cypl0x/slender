@@ -66,6 +66,25 @@ private def patchedStdout (o : IO.FS.Stream) : BaseIO IO.FS.Stream := do
 @[extern c inline "({ extern int setenv(const char *, const char *, int); lean_io_result_mk_ok(lean_box(setenv(lean_string_cstr(#1), lean_string_cstr(#2), 1))); })"]
 private opaque setEnvRaw (name value : @& String) : BaseIO Unit
 
+/--
+Where sources live, for jumping to definitions. Lean derives this from the location of its
+own binary and `lake serve` from the project, and this binary is neither in the toolchain nor
+started by Lake.
+-/
+private def sourcePath (sysroot : System.FilePath) : IO String := do
+  let core := sysroot / "src" / "lean"
+  let own := s!"{core}:{core / "lake"}"
+  let inherited := (← IO.getEnv "LEAN_SRC_PATH").getD ""
+  let hasLake := (← System.FilePath.pathExists "lakefile.lean")
+    || (← System.FilePath.pathExists "lakefile.toml")
+  let project ← if !hasLake then pure "" else
+    try
+      let out ← IO.Process.output {
+        cmd := (sysroot / "bin" / "lake").toString, args := #["env", "printenv", "LEAN_SRC_PATH"] }
+      pure out.stdout.trimAscii.toString
+    catch _ => pure ""
+  return ":".intercalate ([inherited, project, own].filter (!·.isEmpty))
+
 /-- Entry point of the language server process. -/
 def runWatchdog (args : List String) : IO UInt32 := do
   let sysroot ← findSysroot
@@ -75,6 +94,7 @@ def runWatchdog (args : List String) : IO UInt32 := do
   setEnvRaw "LEAN_WORKER_PATH" (← IO.appPath).toString
   -- Workers then ask this binary for their imports, see `Slender.Server.Shim`.
   setEnvRaw "SLENDER_REAL_LAKE" (sysroot / "bin" / "lake").toString
+  setEnvRaw "LEAN_SRC_PATH" (← sourcePath sysroot)
   setEnvRaw "LAKE" (← IO.appPath).toString
   let i ← IO.getStdin
   let o ← patchedStdout (← IO.getStdout)

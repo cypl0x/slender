@@ -361,6 +361,32 @@
   (let ((d (slender-graph-depths '("x" "y") '(("x" . "y") ("y" . "x")))))
     (should (numberp (gethash "x" d)))))
 
+(ert-deftest slender-mode-survives-a-failed-server ()
+  "Keywords and syntax need no server, so a failed start must not end the mode."
+  (with-temp-buffer
+    (cl-letf (((symbol-function 'slender-start) (lambda () (error "no such program")))
+              ((symbol-function 'message) #'ignore))
+      (slender-mode)
+      (should (derived-mode-p 'slender-mode))
+      (should font-lock-defaults))))
+
+(ert-deftest slender-no-connection-is-a-clear-error ()
+  (should-error (slender-rpc-request nil "x" nil #'ignore) :type 'user-error)
+  (should-not (slender-rpc-notify nil "x")))
+
+(ert-deftest slender-library-files-join-the-project ()
+  (let ((slender--connections (make-hash-table :test #'equal)))
+    (puthash "/home/p/" t slender--connections)
+    (with-temp-buffer
+      (let ((buffer-file-name "/nix/store/abc-lean/src/lean/Init/Prelude.lean"))
+        (should (equal (slender--library-root) "/home/p/")))
+      (let ((buffer-file-name "/home/r/.elan/toolchains/v4/src/lean/Init/Core.lean"))
+        (should (equal (slender--library-root) "/home/p/")))
+      (let ((buffer-file-name "/home/q/.lake/packages/cli/Cli.lean"))
+        (should (equal (slender--library-root) "/home/q/")))
+      (let ((buffer-file-name "/home/q/Main.lean"))
+        (should-not (slender--library-root))))))
+
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))
   (should (equal (cdr (assq 'to slender-input--table)) "→")))
