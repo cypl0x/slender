@@ -19,6 +19,8 @@
 (declare-function flycheck-buffer "flycheck")
 (declare-function flycheck-mode "flycheck")
 (declare-function flycheck-select-checker "flycheck")
+(declare-function flycheck-overlay-errors-at "flycheck")
+(declare-function flycheck-clear-displayed-errors "flycheck")
 (defvar flycheck-checkers)
 (defvar flycheck-check-syntax-automatically)
 
@@ -63,12 +65,20 @@
   (when (bound-and-true-p flycheck-mode)
     (flycheck-buffer)))
 
+(defun slender-flycheck--clear-stale ()
+  "Hide a shown error that the server no longer reports at point.
+Flycheck hides what it shows only on the next command, so the popup of a
+fixed error would stay until point moved."
+  (unless (flycheck-overlay-errors-at (point))
+    (flycheck-clear-displayed-errors)))
+
 (defun slender-flycheck-enable ()
   "Show diagnostics of this buffer through Flycheck."
   (setq-local flycheck-check-syntax-automatically nil)
   (flycheck-mode 1)
   (flycheck-select-checker 'slender)
-  (add-hook 'slender-diag-update-hook #'slender-flycheck--refresh nil t))
+  (add-hook 'slender-diag-update-hook #'slender-flycheck--refresh nil t)
+  (add-hook 'flycheck-after-syntax-check-hook #'slender-flycheck--clear-stale nil t))
 
 (provide 'slender-flycheck)
 ;;; slender-flycheck.el ends here
