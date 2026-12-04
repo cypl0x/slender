@@ -68,6 +68,24 @@
         '';
       };
 
+      tools = [
+        # Real-frame verification: headless compositor, key injection, screenshots.
+        pkgs.cage
+        pkgs.wtype
+        pkgs.grim
+        # The manual.
+        pkgs.texinfo
+        # Screenshots and the tour: the theme they are shown in, and what makes a film.
+        pkgs.gifsicle
+        pkgs.ffmpeg-headless
+      ];
+      shellEnv = {
+        SLENDER_DOOM_THEMES = pkgs.emacsPackages.doom-themes;
+        # The font of the pictures and of the test Doom, on any machine.
+        FONTCONFIG_FILE = pkgs.makeFontsConf {
+          fontDirectories = [ pkgs.maple-mono.NF pkgs.dejavu_fonts pkgs.nerd-fonts.symbols-only ];
+        };
+      };
     in
     {
       packages.${system} = {
@@ -85,25 +103,10 @@
       };
 
       devShells.${system} = {
-        default = pkgs.mkShell {
-          packages = [
-            pkgs.lean4
-            # Real-frame verification: headless compositor, key injection, screenshots.
-            pkgs.cage
-            pkgs.wtype
-            pkgs.grim
-            # The manual.
-            pkgs.texinfo
-            # Screenshots and the tour: the theme they are shown in, and what makes a film.
-            pkgs.gifsicle
-            pkgs.ffmpeg-headless
-          ];
-          SLENDER_DOOM_THEMES = pkgs.emacsPackages.doom-themes;
-          # The font of the pictures and of the test Doom, on any machine.
-          FONTCONFIG_FILE = pkgs.makeFontsConf {
-            fontDirectories = [ pkgs.maple-mono.NF pkgs.dejavu_fonts pkgs.nerd-fonts.symbols-only ];
-          };
-        };
+        default = pkgs.mkShell ({ packages = [ pkgs.lean4 ] ++ tools; } // shellEnv);
+        # The official toolchain through elan, for Mathlib: Lean refuses .olean files written by
+        # another build of Lean, and Mathlib's prebuilt files come from the official one.
+        mathlib = pkgs.mkShell ({ packages = [ pkgs.elan ] ++ tools; } // shellEnv);
       };
     };
 }
