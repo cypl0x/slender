@@ -209,6 +209,9 @@ The manual lists every key, command and option.
   not been used day to day. macOS and Windows are untested.
 - *Not measured on Mathlib.* The largest file tried has 5427 lines and imports little. Projects with
   heavy imports may behave differently.
+- *The Nix build cannot read Mathlib's prebuilt files.* Lean refuses =.olean= files written by
+  another build of Lean, and the Lean of nixpkgs is such a build. Build the server with =lake build=
+  and the official toolchain from elan, for Mathlib and any project that downloads =.olean= files.
 - *Typing while a large file rechecks* has more short stalls than Eglot, see above. Richer highlighting
   was chosen over fewer stalls.
 - *No user widgets.* Emacs cannot run their JavaScript, so their text fallback is shown.
