@@ -767,7 +767,8 @@
   "After a restart the server refuses the old session; the call is made again with a new one."
   (with-temp-buffer
     (let (calls result)
-      (setq slender--conn 'conn slender--uri "file:///x.lean" slender-rpc--session "old")
+      (setq slender--conn (slender-conn--make :plist (list :ready t))
+            slender--uri "file:///x.lean" slender-rpc--session "old")
       (cl-letf (((symbol-function 'slender-rpc-request)
                  (lambda (_conn method params ok &optional err)
                    (if (equal method "$/lean/rpc/connect")
@@ -790,3 +791,22 @@
             "/- nor admit here -/\ndef x := sorry_not\n  admit\n")
     (should (equal (mapcar (lambda (h) (buffer-substring (car h) (cdr h))) (slender--holes))
                    '("?_" "sorry" "admit")))))
+
+(ert-deftest slender-rpc-call-waits-for-the-handshake ()
+  "Lean's watchdog quits on anything sent before `initialized', so nothing is."
+  (with-temp-buffer
+    (let (sent failure)
+      (setq slender--conn (slender-conn--make) slender--uri "file:///x.lean")
+      (cl-letf (((symbol-function 'slender-rpc-request) (lambda (&rest _) (setq sent t) 1)))
+        (slender-rpc-call "M" nil nil #'ignore (lambda (e) (setq failure e)))
+        (should-not sent)
+        (should (plist-get failure :message))))))
+
+(ert-deftest slender-forgets-the-session-of-a-server-that-is-gone ()
+  (with-temp-buffer
+    (setq slender-rpc--session "old"
+          slender-rpc--keepalive (run-with-timer 1000 nil #'ignore))
+    (let ((timer slender-rpc--keepalive))
+      (slender--forget-session)
+      (should-not slender-rpc--session)
+      (should-not (memq timer timer-list)))))

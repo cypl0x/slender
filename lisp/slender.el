@@ -278,12 +278,20 @@ A project that pins its own Lean usually brings it in a flake."
            :key (lambda (b) (buffer-local-value 'slender--uri b))
            :test #'equal))
 
+(defun slender--forget-session ()
+  "Drop the RPC session of this buffer: it belonged to a server that is gone.
+Its keep-alive would reach the next server before the handshake is done,
+and Lean's watchdog quits on anything but `initialized' there."
+  (when (fboundp 'slender-rpc--stop-session)
+    (slender-rpc--stop-session)))
+
 (defun slender--on-exit (conn)
   "Clean up after the server of CONN exits."
   (remhash (slender-conn-root conn) slender--connections)
   (let ((buffers (slender--buffers conn)))
     (dolist (b buffers)
       (with-current-buffer b
+        (slender--forget-session)
         (setq slender--conn nil slender--attached nil)))
     (when buffers
       (message "Lean server stopped: M-x slender-restart-server, M-x slender-doctor explains"))))
@@ -304,6 +312,7 @@ A project that pins its own Lean usually brings it in a flake."
       (remhash root slender--connections))
     (dolist (b buffers)
       (with-current-buffer b
+        (slender--forget-session)
         (setq slender--conn nil slender--attached nil)
         (slender-start)))))
 

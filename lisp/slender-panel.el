@@ -88,7 +88,10 @@ announces token deltas."
                           (lambda ()
                             (if (buffer-live-p buffer)
                                 (with-current-buffer buffer
-                                  (when (and slender--conn slender-rpc--session)
+                                  (when (and slender--conn slender-rpc--session
+                                             ;; Before the handshake is done the server takes
+                                             ;; nothing else and quits.
+                                             (plist-get (slender-conn-plist slender--conn) :ready))
                                     (slender-rpc-notify
                                      slender--conn "$/lean/rpc/keepAlive"
                                      (list :uri slender--uri :sessionId slender-rpc--session))))
@@ -100,26 +103,29 @@ announces token deltas."
 ON-OK receives the result and ON-ERR the error.  The request id is
 stored in `slender-rpc-last-id'.  A session the server no longer knows,
 as after a restart, is replaced and the call made once more; RETRIED
-says that this already happened."
+says that this already happened.  A server still in its handshake gets
+nothing: it would quit."
   (let ((buffer (current-buffer)))
-    (slender-rpc--with-session
-     (lambda (session)
-       (with-current-buffer buffer
-         (setq slender-rpc-last-id
-               (slender-rpc-request
-                slender--conn "$/lean/rpc/call"
-                (list :textDocument (list :uri slender--uri) :position pos
-                      :sessionId session :method method :params params)
-                on-ok
-                (lambda (e)
-                  (let ((outdated (eql (plist-get e :code) -32900)))
-                    (when (and outdated (buffer-live-p buffer))
-                      (with-current-buffer buffer (slender-rpc--stop-session)))
-                    (cond
-                     ((and outdated (not retried) (buffer-live-p buffer))
-                      (with-current-buffer buffer
-                        (slender-rpc-call method params pos on-ok on-err t)))
-                     (on-err (funcall on-err e))))))))))))
+    (if (not (and slender--conn (plist-get (slender-conn-plist slender--conn) :ready)))
+        (when on-err (funcall on-err (list :message "The Lean server is not ready")))
+      (slender-rpc--with-session
+       (lambda (session)
+         (with-current-buffer buffer
+           (setq slender-rpc-last-id
+                 (slender-rpc-request
+                  slender--conn "$/lean/rpc/call"
+                  (list :textDocument (list :uri slender--uri) :position pos
+                        :sessionId session :method method :params params)
+                  on-ok
+                  (lambda (e)
+                    (let ((outdated (eql (plist-get e :code) -32900)))
+                      (when (and outdated (buffer-live-p buffer))
+                        (with-current-buffer buffer (slender-rpc--stop-session)))
+                      (cond
+                       ((and outdated (not retried) (buffer-live-p buffer))
+                        (with-current-buffer buffer
+                          (slender-rpc-call method params pos on-ok on-err t)))
+                       (on-err (funcall on-err e)))))))))))))
 
 (defvar-local slender-rpc-last-id nil "Id of the newest RPC call.")
 
