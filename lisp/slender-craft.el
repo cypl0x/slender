@@ -502,6 +502,76 @@ derives steps by unification."
     (slender--apply-text-edits (vector (list :range range :newText (plist-get r :newText))))))
 
 
+;;; Add clause
+
+(defconst slender--clause-keyword
+  (concat "^[ \t]*\\(?:@\\[[^]\n]*\\][ \t\n]*\\)?"
+          "\\(?:\\(?:private\\|protected\\|noncomputable\\|partial\\|unsafe\\)[ \t]+\\)*"
+          "\\(def\\|theorem\\|lemma\\|abbrev\\|instance\\|example\\)\\_>")
+  "The start of a declaration that `slender-add-clause' gives a body.")
+
+(defun slender--signature ()
+  "Return (KIND BINDERS TYPE END) of the declaration without a body around point.
+BINDERS is what stands between its name and the colon, TYPE what
+follows the colon, END where the declaration ends."
+  (save-excursion
+    (end-of-line)
+    (unless (re-search-backward slender--clause-keyword nil t)
+      (user-error "No declaration here"))
+    (let* ((kind (match-string-no-properties 1))
+           (start (match-end 1))
+           (end (save-excursion
+                  (goto-char start)
+                  (goto-char (if (re-search-forward "^[ \t]*$" nil t) (match-beginning 0)
+                               (point-max)))
+                  (skip-chars-backward " \t\n")
+                  (point)))
+           (depth 0) colon after-name)
+      (goto-char start)
+      (skip-chars-forward " \t\n")
+      (skip-chars-forward "^ \t\n:({[")
+      (setq after-name (point))
+      (while (and (< (point) end) (not colon))
+        (let ((c (char-after)))
+          (cond ((memq c '(?\( ?\[ ?\{ ?⟨)) (setq depth (1+ depth)))
+                ((memq c '(?\) ?\] ?\} ?⟩)) (setq depth (1- depth)))
+                ((and (eq c ?:) (= depth 0))
+                 (when (eq (char-after (1+ (point))) ?=)
+                   (user-error "This declaration has a body already"))
+                 (setq colon (point)))))
+        (forward-char 1))
+      (unless colon (user-error "This declaration has no type after a colon"))
+      (let ((type (buffer-substring-no-properties (1+ colon) end)))
+        (when (string-match-p ":=\\|^[ \t]*|\\|\\_<where\\_>" type)
+          (user-error "This declaration has a body already"))
+        (list kind (string-trim (buffer-substring-no-properties after-name colon))
+              (string-trim type) end)))))
+
+(defun slender-add-clause ()
+  "Give the declaration at point, which has only its signature, a first body.
+A definition whose type still takes arguments gets a clause naming
+each: `def f : Nat → Bool → Nat' gets `| n, b => sorry'.  A theorem gets
+`:= by', an `intro' of its hypotheses and `sorry'.  Lean reads the type
+for this, so the names follow the types and those the signature gives.
+Point ends on the `sorry': `slender-case-split' goes on from there, as
+Idris adds a clause and then splits it."
+  (interactive "*")
+  (pcase-let* ((`(,kind ,binders ,type ,end) (slender--signature))
+               (r (slender--call "Slender.clause"
+                                 (list :position (slender-doc-position)
+                                       :binders binders :type type)))
+               (names (append (plist-get r :names) nil)))
+    (unless (eq (plist-get r :ok) t)
+      (user-error "%s" (string-trim (plist-get r :message))))
+    (goto-char end)
+    (insert (cond ((member kind '("theorem" "lemma"))
+                   (concat " := by\n"
+                           (if names (format "  intro %s\n" (string-join names " ")) "")
+                           "  sorry"))
+                  (names (format "\n  | %s => sorry" (string-join names ", ")))
+                  (t " :=\n  sorry")))
+    (search-backward "sorry")))
+
 ;;; Holes
 
 (defconst slender--hole-regexp "\\_<\\(?:sorry\\|admit\\)\\_>\\|\\?_\\_>"

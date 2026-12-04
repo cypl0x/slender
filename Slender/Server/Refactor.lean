@@ -11,6 +11,8 @@ import Lean.Server.Rpc.RequestHandling
 import Lean.Server.Requests
 import Lean.Meta.Basic
 import Lean.Elab.InfoTree
+import Lean.Elab.SyntheticMVars
+import Lean.Parser
 import Slender.Server.Verify
 import Slender.Server.Tree
 
@@ -463,12 +465,90 @@ def handleHarden (p : MinParams) : RequestM (RequestTask MinResult) := do
     return { removed := pinned, newText, start := (text.utf8PosToLspPos cmdStart).line,
              stop := (text.utf8PosToLspPos cmdStop).line }
 
+/-! ## Add clause
+
+Idris's add clause: from the signature of a declaration that has no body yet, the names for a
+first clause, one for each explicit argument its type still takes.
+-/
+
+structure ClauseParams where
+  position : Lsp.Position
+  /-- The binders written before the colon, as text; they are in scope in the type. -/
+  binders : String
+  type : String
+  deriving FromJson, ToJson, RpcEncodable
+
+structure ClauseResult where
+  ok : Bool
+  message : String
+  names : Array String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+/-- A name for an argument of type `ty` that the signature left unnamed. -/
+private def argumentName (ty : Expr) : MetaM String := do
+  if (← Meta.isProp ty) then return "h"
+  let ty ← Meta.whnfR ty
+  if ty.isForall then return "f"
+  if ty.isSort then return "α"
+  match ty.getAppFn.constName? with
+  | some ``Nat => return "n"
+  | some ``Int => return "i"
+  | some ``Bool => return "b"
+  | some ``String => return "s"
+  | some ``Char => return "c"
+  | some ``List => return "xs"
+  | some ``Array => return "xs"
+  | some ``Option => return "o"
+  | some n => match n.getString!.toList with
+    | c :: _ => return String.singleton c.toLower
+    | [] => return "x"
+  | none => return "x"
+
+private def elabTypeText (text : String) : Term.TermElabM Expr := do
+  let stx ← match Parser.runParserCategory (← getEnv) `term text with
+    | .ok s => pure s
+    | .error m => throwError m
+  let e ← Term.elabType stx
+  Term.synthesizeSyntheticMVarsNoPostponing
+  let errors := (← Core.getMessageLog).toList.filter (·.severity == .error)
+  if let some m := errors.head? then throwError (← m.data.toString)
+  instantiateMVars e
+
+def handleClause (p : ClauseParams) : RequestM (RequestTask ClauseResult) := do
+  withWaitFindSnapAtPos p.position fun snap => do
+    RequestM.runTermElabM snap do
+      try
+        let none := p.binders.trimAscii.isEmpty
+        let wrap (body : String) := if none then body else s!"∀ {p.binders}, {body}"
+        -- How many arguments the binders are: those have their names already.
+        let written ← if none then pure 0 else
+          Meta.forallTelescope (← elabTypeText (wrap "True")) fun xs _ => pure xs.size
+        let ty ← elabTypeText (wrap s!"({p.type})")
+        Meta.forallTelescope ty fun xs _ => do
+          let mut names : Array String := #[]
+          for x in xs.extract written xs.size do
+            let decl ← x.fvarId!.getDecl
+            unless decl.binderInfo.isExplicit do continue
+            let user := decl.userName
+            let base ← if user.hasMacroScopes || user.isInternal || user.isAnonymous
+              then argumentName decl.type else pure user.toString
+            let mut name := base
+            let mut i := 2
+            while names.contains name do
+              name := s!"{base}{i}"
+              i := i + 1
+            names := names.push name
+          return { ok := true, message := "", names }
+      catch ex =>
+        return { ok := false, message := ← ex.toMessageData.toString, names := #[] }
+
 builtin_initialize
   registerBuiltinRpcProcedure `Slender.harden MinParams MinResult handleHarden
   registerBuiltinRpcProcedure `Slender.profile MinParams (Array ProfileItem) handleProfile
   registerBuiltinRpcProcedure `Slender.caseSplit CaseParams CaseResult handleCaseSplit
   registerBuiltinRpcProcedure `Slender.lemmaSteps CaseParams CaseResult handleLemmaSteps
   registerBuiltinRpcProcedure `Slender.give CaseParams GiveResult handleGive
+  registerBuiltinRpcProcedure `Slender.clause ClauseParams ClauseResult handleClause
   registerBuiltinRpcProcedure `Slender.minimize MinParams MinResult handleMinimize
 
 end Slender.Server.Refactor

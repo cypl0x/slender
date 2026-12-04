@@ -166,7 +166,8 @@
          :desc "Goals of the file" "g" #'slender-document-goals
          :desc "Holes of the file" "h" #'slender-holes
          :desc "Give for the hole" "i" #'slender-give
-         :desc "Normal forms"     "n" #'slender-normalize)
+         :desc "Normal forms"     "n" #'slender-normalize
+         :desc "Add a clause"     "c" #'slender-add-clause)
         (:prefix ("c" . "check")
          :desc "Audit axioms"     "a" #'slender-audit
          :desc "Trust diff"       "d" #'slender-trust-diff

@@ -41,7 +41,7 @@ Status: *-* missing, *partly* some of it exists.
 | Runnables: run =main= or a Lake target from a lens | rust-analyzer             | V, =slender-run=: a command with a list, not a lens | yes               |
 | Structural search and replace over a project      | rust-analyzer              | partly: one file, =slender-replace-structurally= | partly, =Syntax= patterns |
 | Structural editing: move, raise, swap tactic blocks | lispy, combobulate       | V, =slender-move-up=, =slender-move-down=, =slender-raise= | yes, syntax tree  |
-| Add clause: match arms from a signature           | idris2-mode                | partly: case split | yes      |
+| Add clause: match arms from a signature           | idris2-mode                | V, =slender-add-clause=, then =slender-case-split= | yes      |
 | Tactic snippets with fields                       | company-coq                | V, =slender-snippet= | n/a, client only  |
 | Describe buffer: docs, source, uses, instances in one | helpful.el              | V, =slender-describe= | yes      |
 | Enlighten: locals of a running function shown inline | CIDER                   | partly: logpoints, trace | IO only |

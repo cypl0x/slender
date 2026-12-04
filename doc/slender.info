@@ -807,6 +807,7 @@ C-c C-c     SPC m b     ‘slender-lake-build’
 C-c C-x q   SPC m c q   ‘slender-replace-structurally’
 C-c C-x Q   SPC m c Q   ‘slender-search-structurally’
 C-c C-x N   SPC m p n   ‘slender-normalize’
+C-c C-x c   SPC m p c   ‘slender-add-clause’
 C-c C-x j   SPC m j     ‘slender-inspect’
 C-c C-x n   SPC m &     ‘slender-snippet’
 C-c C-x x   SPC m x     ‘slender-run’
@@ -839,6 +840,15 @@ goal at point and may name its hypotheses, and without an expression the
 goal itself is normalised.  Outside a proof everything the file defines
 is in scope.  A form that cannot be had, or that runs out of its budget,
 says why and leaves the others standing.
+
+   ‘slender-add-clause’ gives a declaration that has only its signature
+a first body.  A definition whose type still takes arguments gets a
+clause that names each, so ‘def f : Nat → Bool → Nat’ gets ‘| n, b =>
+sorry’; a theorem gets ‘:’ by=, an ‘intro’ of its hypotheses and
+‘sorry’.  Lean reads the type for this, so the names follow the types,
+and those the signature gives are kept.  Point ends on the ‘sorry’,
+where ‘slender-case-split’ goes on, as Idris adds a clause and then
+splits it.
 
    ‘slender-inspect’ takes the value of an expression apart: its type,
 what it is, and its parts, which are the fields of a structure, the
@@ -1076,17 +1086,17 @@ Node: Semantic diff28001
 Node: Trust28859
 Node: Performance29574
 Node: Projects and files30693
-Node: Working with other packages34663
-Node: Completion and search34947
-Node: Diagnostics35286
-Node: Org35583
-Node: Doom Emacs (1)35867
-Node: AI agents36501
-Node: Customization37038
-Node: Troubleshooting39809
-Node: Developing slender40940
-Node: Limits41577
-Node: Index42286
+Node: Working with other packages35242
+Node: Completion and search35526
+Node: Diagnostics35865
+Node: Org36162
+Node: Doom Emacs (1)36446
+Node: AI agents37080
+Node: Customization37617
+Node: Troubleshooting40388
+Node: Developing slender41519
+Node: Limits42156
+Node: Index42865
 
 End Tag Table
 

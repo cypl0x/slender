@@ -177,6 +177,7 @@
     ("c" "Lake build" slender-lake-build)
     ("N" "Template with fields" slender-snippet)
     ("J" "Inspect a value" slender-inspect)
+    ("+" "Add a clause" slender-add-clause)
     ("z" "Normal forms" slender-normalize)
     ("q" "Replace by syntax" slender-replace-structurally)
     ("Q" "Search by syntax" slender-search-structurally)

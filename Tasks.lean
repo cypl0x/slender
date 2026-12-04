@@ -472,6 +472,19 @@ def scenarios : List (String × List Step) := [
     .expect buf ["xs ++ []\\n: List Nat", "Read in the goal at line 4, with its hypotheses.", "simp\\n  xs\\n"],
     ctrl "c", ctrl "x", .type "N", .wait 800, .key "Return", .wait 2500,
     .expect buf ["The goal at line 4", "as written\\n  (xs ++ []).length = double 1", "simp\\n"]]),
+  -- A first body from a signature: a clause for a definition, intro for a theorem, a plain body.
+  ("clause", let buf := "(with-current-buffer \"clause.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+    [settled] ++ gotoLine 4 ++ [ctrl "c", ctrl "x", .type "c", .wait 3000,
+    .expect buf ["def mix : Color → Nat → List Bool → Color\\n  | c, n, xs => sorry\\n"],
+    .expect "(with-current-buffer \"clause.lean\" (looking-at-p \"sorry\"))" ["t"]]
+    ++ gotoLine 7 ++ [ctrl "c", ctrl "x", .type "c", .wait 3000,
+    .expect buf ["def scale (k : Nat) : Nat → Nat\\n  | n => sorry\\n"]]
+    ++ gotoLine 10 ++ [ctrl "c", ctrl "x", .type "c", .wait 3000, .shot "j11-clause",
+    .expect buf ["theorem easy (p q : Prop) : p → q → p := by\\n  intro h h2\\n  sorry\\n"]]
+    ++ gotoLine 14 ++ [ctrl "c", ctrl "x", .type "c", .wait 3000,
+    .expect buf ["def origin : Nat :=\\n  sorry"],
+    ctrl "c", ctrl "x", .type "c", .wait 1500,
+    .expect buf ["def origin : Nat :=\\n  sorry\\n"]]),
   -- A value taken apart: a pair, a structure in it, a list in that, an element of the list.
   ("inspect", let buf := "(with-current-buffer \"*slender-inspect*\" (buffer-substring-no-properties (point-min) (point-max)))"
     [settled] ++ gotoLine 21 ++ [ctrl "c", ctrl "x", .type "j", .wait 800, .type "pair", .key "Return",
@@ -813,6 +826,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
     else if name == "imports" then "test/imports.lean"
+    else if name == "clause" then "test/clause.lean"
     else if name == "normal" then "test/normal.lean"
     else if name == "search" then "test/search.lean"
     else if name == "inspect" then "test/inspect.lean"
