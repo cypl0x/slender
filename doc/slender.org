@@ -216,6 +216,7 @@ does not render Verso.
 | C-c C-z   | SPC m p s   | =slender-case-split=                  |
 | C-c C-x u | SPC m p u   | =slender-lemma-steps=                 |
 | C-c C-x e | SPC m X     | =slender-macro-expand=                |
+| C-c C-x r | SPC m c T   | =slender-tests=                       |
 | C-c C-l   | SPC m p l   | =slender-extract-lemma=               |
 | C-c C-n   | ]g          | =slender-step-forward=                |
 | C-c C-u   | [g          | =slender-step-backward=               |
@@ -273,6 +274,12 @@ goal at point into a lemma above the declaration.
 
 =slender-macro-expand= shows how the macros and notations at point expand, one step at a time:
 for each, the syntax it saw and what it made, in the order Lean took them.
+
+=slender-tests= lists the tests of the file, =#guard_msgs= and =#guard=, and whether each
+holds. =RET= (=slender-tests-goto=) goes to a test, =a= (=slender-tests-accept=) writes the
+actual output into a failing =#guard_msgs= through Lean's own update, =A=
+(=slender-tests-accept-all=) does it for all of them, =g= (=slender-tests-refresh=) lists them
+again.
 
 =slender-step-forward= and =slender-step-backward= walk a finished proof one tactic at a time, with
 the panel following. =slender-proof-tree= shows the tactics of a declaration and their effect on

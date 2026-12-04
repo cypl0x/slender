@@ -62,6 +62,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Whole-document goals, memory in hover        | drive:docgoals, drive:profile                             |
 | Unification-derived steps                    | drive:lemmasteps                                          |
 | Macro and notation expansion, step by step   | drive:expand                                              |
+| Tests of a file, with output accepted        | drive:guards                                              |
 | Per-line verification gutter                 | drive:craft, ert:slender-marks-reconcile                  |
 | Counterexamples                              | drive:proof2                                              |
 | Binding-aware fontification                  | drive:basic                                               |

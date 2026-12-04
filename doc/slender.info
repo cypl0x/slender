@@ -353,6 +353,7 @@ C-c C-g     SPC m n     ‘slender-next-step’
 C-c C-z     SPC m p s   ‘slender-case-split’
 C-c C-x u   SPC m p u   ‘slender-lemma-steps’
 C-c C-x e   SPC m X     ‘slender-macro-expand’
+C-c C-x r   SPC m c T   ‘slender-tests’
 C-c C-l     SPC m p l   ‘slender-extract-lemma’
 C-c C-n     ]g          ‘slender-step-forward’
 C-c C-u     [g          ‘slender-step-backward’
@@ -440,6 +441,13 @@ above the declaration.
    ‘slender-macro-expand’ shows how the macros and notations at point
 expand, one step at a time: for each, the syntax it saw and what it
 made, in the order Lean took them.
+
+   ‘slender-tests’ lists the tests of the file, ‘#guard_msgs’ and
+‘#guard’, and whether each holds.  ‘RET’ (‘slender-tests-goto’) goes to
+a test, ‘a’ (‘slender-tests-accept’) writes the actual output into a
+failing ‘#guard_msgs’ through Lean's own update, ‘A’
+(‘slender-tests-accept-all’) does it for all of them, ‘g’
+(‘slender-tests-refresh’) lists them again.
 
    ‘slender-step-forward’ and ‘slender-step-backward’ walk a finished
 proof one tactic at a time, with the panel following.
@@ -930,35 +938,35 @@ Node: Tiers9004
 Node: Unsaved edits across files9440
 Node: Reading and navigating9911
 Node: Proving11512
-Node: Semantic tokens in the echo area and the panel12372
-Node: The goal panel13593
-Node: Writing proofs15271
-Node: Fixing errors16508
-Node: Is the statement any good?17379
-Node: Testing statements17846
-Node: Hardening proofs19188
-Node: Minimizing proofs19726
-Node: Running code20098
-Node: Evaluating20719
-Node: Watches21098
-Node: Recording a run21730
-Node: Logpoints23050
-Node: Reviewing changes23343
-Node: Semantic diff23796
-Node: Trust24654
-Node: Performance25369
-Node: Projects and files26488
-Node: Working with other packages27064
-Node: Completion and search27348
-Node: Diagnostics27687
-Node: Org27984
-Node: Doom Emacs (1)28268
-Node: AI agents28902
-Node: Customization29439
-Node: Troubleshooting31876
-Node: Developing slender33007
-Node: Limits33644
-Node: Index34353
+Node: Semantic tokens in the echo area and the panel12416
+Node: The goal panel13637
+Node: Writing proofs15315
+Node: Fixing errors16963
+Node: Is the statement any good?17834
+Node: Testing statements18301
+Node: Hardening proofs19643
+Node: Minimizing proofs20181
+Node: Running code20553
+Node: Evaluating21174
+Node: Watches21553
+Node: Recording a run22185
+Node: Logpoints23505
+Node: Reviewing changes23798
+Node: Semantic diff24251
+Node: Trust25109
+Node: Performance25824
+Node: Projects and files26943
+Node: Working with other packages27519
+Node: Completion and search27803
+Node: Diagnostics28142
+Node: Org28439
+Node: Doom Emacs (1)28723
+Node: AI agents29357
+Node: Customization29894
+Node: Troubleshooting32331
+Node: Developing slender33462
+Node: Limits34099
+Node: Index34808
 
 End Tag Table
 

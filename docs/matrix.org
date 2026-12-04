@@ -109,6 +109,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Stock Lean server as a fallback            | V      |
 | Doctor, error explanations, menu           | V      |
 | Macro and notation expansion, step by step | V, =slender-macro-expand= |
+| Tests of a file, with output accepted       | V, =slender-tests= |
 
 * What was not achieved
 

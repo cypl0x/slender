@@ -381,6 +381,132 @@ derives steps by unification."
     (slender--apply-text-edits (vector (list :range range :newText (plist-get r :newText))))))
 
 
+;;; Tests
+
+(defconst slender-tests--regexp "^[ \t]*\\(#guard_msgs\\|#guard_expr\\|#guard\\|#check_failure\\)\\_>"
+  "A command that is a test: it fails with an error when it does not hold.")
+
+(defconst slender-tests--update "Update #guard_msgs with generated message"
+  "Title of Lean's own code action that writes the actual output into a test.")
+
+(defun slender-tests--collect ()
+  "Return the tests of this buffer as plists, in order.
+Each has :pos, :line, :text, and :error, the first line of the error a
+failing test reports on its own line, or nil."
+  (save-excursion
+    (goto-char (point-min))
+    (let (tests)
+      (while (re-search-forward slender-tests--regexp nil t)
+        (let* ((pos (match-beginning 1))
+               (diags (slender--line-diagnostics (pos-bol) (pos-eol)))
+               (err (cl-find-if (lambda (d) (eql (plist-get d :severity) 1)) diags)))
+          (push (list :pos (copy-marker pos) :line (line-number-at-pos pos)
+                      :text (slender-tests--command)
+                      :error (and err (truncate-string-to-width
+                                       (string-join (split-string (plist-get err :message)) " ")
+                                       100 nil nil "…")))
+                tests)))
+      (nreverse tests))))
+
+(defun slender-tests--command ()
+  "Return the test command on this line, with what it tests if that follows."
+  (let ((text (string-trim (buffer-substring-no-properties (pos-bol) (pos-eol)))))
+    (if (and (string-suffix-p " in" text) (not (eobp)))
+        ;; `#guard_msgs in' says nothing by itself: the command it watches does.
+        (save-excursion
+          (forward-line 1)
+          (concat text " " (string-trim (buffer-substring-no-properties (pos-bol) (pos-eol)))))
+      text)))
+
+(defvar-local slender-tests--source nil "Buffer whose tests this buffer lists.")
+
+(defun slender-tests--accept-at (pos)
+  "Write the actual output into the `#guard_msgs' at POS.  Return non-nil if done."
+  (save-excursion
+    (goto-char pos)
+    (let ((action (cl-find slender-tests--update (slender--code-actions pos pos)
+                           :key (lambda (a) (plist-get a :title)) :test #'equal)))
+      (when action (slender--perform-action action) t))))
+
+(defun slender-tests--render ()
+  "Fill this buffer from the tests of `slender-tests--source'."
+  (let* ((source slender-tests--source)
+         (tests (with-current-buffer source (slender-tests--collect)))
+         (failing (cl-count-if (lambda (s) (plist-get s :error)) tests))
+         (checking (buffer-local-value 'slender-progress source))
+         (inhibit-read-only t))
+    (erase-buffer)
+    (insert (format "%d test(s), %d failing%s.  RET goes there, a accepts the output, A all, g again.\n\n"
+                    (length tests) failing
+                    (if checking " so far, still checking" "")))
+    (dolist (s tests)
+      (let ((start (point)))
+        (insert (if (plist-get s :error)
+                    (propertize "✗" 'face 'error)
+                  (propertize "✓" 'face 'slender-lens-done))
+                (format " %4d  " (plist-get s :line)) (plist-get s :text) "\n")
+        (when (plist-get s :error)
+          (insert "        " (propertize (plist-get s :error) 'face 'shadow) "\n"))
+        (put-text-property start (point) 'slender-test s)))
+    (goto-char (point-min))
+    (forward-line 2)))
+
+(defun slender-tests-goto ()
+  "Go to the test on this line."
+  (interactive)
+  (let ((s (get-text-property (point) 'slender-test)))
+    (unless s (user-error "No test on this line"))
+    (pop-to-buffer slender-tests--source)
+    (goto-char (plist-get s :pos))))
+
+(defun slender-tests-refresh ()
+  "List the tests again."
+  (interactive)
+  (slender-tests--render))
+
+(defun slender-tests-accept ()
+  "Write the actual output into the `#guard_msgs' on this line."
+  (interactive)
+  (let ((s (get-text-property (point) 'slender-test)))
+    (unless (and s (plist-get s :error)) (user-error "This test passes"))
+    (unless (with-current-buffer slender-tests--source (slender-tests--accept-at (plist-get s :pos)))
+      (user-error "Lean offers no update here: only #guard_msgs can take its output"))
+    (message "Accepted; the test runs again as Lean checks it")))
+
+(defun slender-tests-accept-all ()
+  "Write the actual output into every failing `#guard_msgs'."
+  (interactive)
+  (let ((n 0))
+    (with-current-buffer slender-tests--source
+      ;; From the bottom up, so that an edit does not move the tests still to come.
+      (dolist (s (reverse (slender-tests--collect)))
+        (when (and (plist-get s :error) (slender-tests--accept-at (plist-get s :pos)))
+          (setq n (1+ n)))))
+    (message "Accepted %d test(s); they run again as Lean checks them" n)))
+
+(defvar-keymap slender-tests-mode-map
+  :parent special-mode-map
+  "RET" #'slender-tests-goto
+  "a" #'slender-tests-accept
+  "A" #'slender-tests-accept-all
+  "g" #'slender-tests-refresh)
+
+(define-derived-mode slender-tests-mode special-mode "Slender-Tests"
+  "The tests of a Lean file and whether each holds.")
+
+(defun slender-tests ()
+  "List the tests of this file, `#guard_msgs' and `#guard', and whether each holds.
+In the list, RET goes to a test and `a' writes the actual output into a
+failing `#guard_msgs', through Lean's own update; `A' does it for all."
+  (interactive)
+  (slender-require-server)
+  (let ((source (current-buffer)))
+    (with-current-buffer (get-buffer-create (format "*slender-tests: %s*" (buffer-name)))
+      (slender-tests-mode)
+      (setq slender-tests--source source)
+      (slender-tests--render)
+      (display-buffer (current-buffer)))))
+
 ;;; Macro expansion
 
 (defface slender-expand-kind '((t :inherit font-lock-comment-face))

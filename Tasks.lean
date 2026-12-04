@@ -369,6 +369,19 @@ def scenarios : List (String × List Step) := [
     .key "Return", .wait 2500,
     .expect "(with-current-buffer \"tour.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["theorem double_eq (n : Nat) : double n = 2 * n := by\\n  sorry"]]),
+  -- The tests of a file, as ERT and CIDER list them: then the actual output accepted into the
+  -- failing #guard_msgs from the list, which leaves the #guard that no output can fix.
+  ("guards", [settled, ctrl "c", ctrl "x", .type "r",
+    .until_ "(get-buffer \"*slender-tests: guards.lean*\")", .wait 300, .shot "i7-tests",
+    .expect "(with-current-buffer \"*slender-tests: guards.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["4 test(s), 2 failing", "✓    4  #guard_msgs in #eval greet \\\"Lean\\\"",
+       "✗    8  #guard_msgs in #eval greet \\\"Emacs\\\"", "did not evaluate to `true`",
+       "✓   11  #guard greet", "✗   13  #guard greet"],
+    ctrl "x", .type "o", ctrl "n", .type "a", .wait 4000, .type "g", .wait 300, .shot "i8-tests-accepted",
+    .expect "(with-current-buffer \"*slender-tests: guards.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["4 test(s), 1 failing", "✓    8  #guard_msgs in #eval"],
+    .expect "(with-current-buffer \"guards.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["/-- info: \\\"Hello, Emacs!\\\" -/\\n#guard_msgs in\\n#eval greet \\\"Emacs\\\""]]),
   -- Macro expansion step by step, as macrostep shows Lisp: a user macro, then the notation it
   -- makes.
   ("expand", [settled] ++ gotoLine 3 ++ [ctrl "e", ctrl "b", ctrl "c", ctrl "x", .type "e",
@@ -647,6 +660,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "indent" then "test/indent.lean"
     else if name == "lemmasteps" then "test/steps.lean"
     else if name == "expand" then "test/expand.lean"
+    else if name == "guards" then "test/guards.lean"
     else if name == "repair" then "test/tour.lean"
     else if name == "prose" then "test/prose.lean"
     else if name == "tracing" then "test/trace.lean"

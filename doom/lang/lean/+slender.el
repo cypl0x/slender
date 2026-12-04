@@ -170,6 +170,7 @@
          :desc "Watch expression" "w" #'slender-watch-add
          :desc "Clear watches"    "W" #'slender-watch-clear
          :desc "Semantic diff"    "=" #'slender-semantic-diff
+         :desc "Tests of the file" "T" #'slender-tests
          :desc "Time tactics"     "%" #'slender-profile))
 
   (map! :map slender-panel-mode-map
