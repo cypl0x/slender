@@ -801,13 +801,15 @@ File: slender.info,  Node: Projects and files,  Next: Working with other package
 12 Projects and files
 *********************
 
-Key         Doom      Command
----------------------------------------------
-C-c C-c     SPC m b   ‘slender-lake-build’
-C-c C-x j   SPC m j   ‘slender-inspect’
-C-c C-x n   SPC m &   ‘slender-snippet’
-C-c C-x x   SPC m x   ‘slender-run’
-C-c C-x X   SPC m R   ‘slender-rerun’
+Key         Doom        Command
+---------------------------------------------------------
+C-c C-c     SPC m b     ‘slender-lake-build’
+C-c C-x q   SPC m c q   ‘slender-replace-structurally’
+C-c C-x Q   SPC m c Q   ‘slender-search-structurally’
+C-c C-x j   SPC m j     ‘slender-inspect’
+C-c C-x n   SPC m &     ‘slender-snippet’
+C-c C-x x   SPC m x     ‘slender-run’
+C-c C-x X   SPC m R     ‘slender-rerun’
 
    ‘slender-lake-build’ runs ‘lake build’ with errors as ‘next-error’
 targets.  ‘slender-run’ runs a program of the project: the ‘main’ of
@@ -815,6 +817,18 @@ this file, an executable or script of the lakefile, a library to build,
 the test driver.  A prefix argument asks for arguments, and
 ‘slender-rerun’ runs the same again.  A program that reads its input can
 be typed to in the output buffer.
+
+   ‘slender-search-structurally’ lists what matches a pattern in the
+file, by syntax and not by text.  A pattern is Lean with placeholders:
+‘$a + 0’ is every sum with the literal ‘0’ on its right, whatever stands
+for ‘$a’.  Layout and comments make no difference, nothing is found
+inside a comment or a string, and a placeholder used twice stands for
+the same syntax both times.  ‘slender-replace-structurally’ takes a
+template too and asks for each match: with ‘$a + 0’ and ‘$a’, every ‘x +
+0’ becomes ‘x’.  What a placeholder stood for is put in parentheses
+where it is more than one token and not the whole template.  A pattern
+matches the syntax tree as Lean built it: ‘f $a’ is ‘f’ applied to one
+argument, not to two.
 
    ‘slender-inspect’ takes the value of an expression apart: its type,
 what it is, and its parts, which are the fields of a structure, the
@@ -1052,17 +1066,17 @@ Node: Semantic diff28001
 Node: Trust28859
 Node: Performance29574
 Node: Projects and files30693
-Node: Working with other packages33150
-Node: Completion and search33434
-Node: Diagnostics33773
-Node: Org34070
-Node: Doom Emacs (1)34354
-Node: AI agents34988
-Node: Customization35525
-Node: Troubleshooting38296
-Node: Developing slender39427
-Node: Limits40064
-Node: Index40773
+Node: Working with other packages34060
+Node: Completion and search34344
+Node: Diagnostics34683
+Node: Org34980
+Node: Doom Emacs (1)35264
+Node: AI agents35898
+Node: Customization36435
+Node: Troubleshooting39206
+Node: Developing slender40337
+Node: Limits40974
+Node: Index41683
 
 End Tag Table
 

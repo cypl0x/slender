@@ -29,6 +29,7 @@ import Slender.Server.Describe
 import Slender.Server.Imports
 import Slender.Server.Move
 import Slender.Server.Inspect
+import Slender.Server.Search
 import Lean.Util.LakePath
 
 namespace Slender.Server

@@ -13,6 +13,7 @@
 
 (require 'cl-lib)
 (require 'compile)
+(require 'grep)
 (require 'outline)
 (require 'tabulated-list)
 (require 'slender-panel)
@@ -1925,6 +1926,99 @@ cannot reduce, as an opaque or partial definition, shows as written."
       (setq slender-inspect--source marker slender-inspect--text text slender-inspect--path nil)
       (slender-inspect--render))
     (pop-to-buffer buffer)))
+
+;;; Search and replace by syntax
+
+(defvar slender-search-history nil "Patterns given to the structural search.")
+
+(defun slender-search--hits (pattern template)
+  "Return the matches of PATTERN in this file, with TEMPLATE filled in for each."
+  (let ((r (slender--call "Slender.search"
+                          (list :position (slender-doc-position)
+                                :pattern pattern :template template)
+                          60)))
+    (unless (eq (plist-get r :ok) t)
+      (user-error "%s" (string-trim (plist-get r :message))))
+    (or (append (plist-get r :hits) nil)
+        (user-error "No syntax in this file matches %s" pattern))))
+
+(defun slender-search--read ()
+  "Read a pattern."
+  (read-string "Pattern, with $a for any syntax: " nil 'slender-search-history))
+
+(defun slender-search-structurally (pattern)
+  "List what matches PATTERN in this file, by syntax and not by text.
+PATTERN is Lean with placeholders: `$a + 0' is every sum with the
+literal 0 on its right, whatever stands for `$a'.  Layout and comments
+make no difference, and nothing is found inside a comment or a string.
+A placeholder used twice stands for the same syntax both times.  The
+matches are `next-error' targets."
+  (interactive (list (slender-search--read)))
+  (let* ((hits (slender-search--hits pattern ""))
+         (file (or buffer-file-name (user-error "This buffer has no file")))
+         (lines (mapcar (lambda (h)
+                          (save-excursion
+                            (goto-char (car (slender-doc-range (plist-get h :range))))
+                            (format "%s:%d:%d:%s\n" (file-name-nondirectory file)
+                                    (line-number-at-pos) (1+ (current-column))
+                                    (replace-regexp-in-string
+                                     "[ \t]*\n[ \t]*" " " (plist-get h :text)))))
+                        hits))
+         (buffer (get-buffer-create "*slender-search*")))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (setq default-directory (file-name-directory file))
+        (insert (format "%d match(es) of %s\n\n" (length hits) pattern))
+        (mapc #'insert lines))
+      (grep-mode)
+      (goto-char (point-min)))
+    (pop-to-buffer buffer)))
+
+(defun slender-replace-structurally (pattern template)
+  "Replace what matches PATTERN in this file with TEMPLATE, asking for each.
+PATTERN is as for `slender-search-structurally'.  TEMPLATE names its
+placeholders again: with `$a + 0' and `$a', every `x + 0' becomes `x'.
+What a placeholder stood for is put in parentheses where it is more
+than one token and not the whole TEMPLATE.  Answer y to replace, n to
+skip, ! to replace all that are left, q to stop.  One undo takes it all
+back."
+  (interactive
+   (let* ((pattern (slender-search--read))
+          (template (read-string (format "Replace %s with: " pattern) nil
+                                 'slender-search-history)))
+     (barf-if-buffer-read-only)
+     (list pattern template)))
+  (let* ((items (mapcar (lambda (h)
+                          (let ((r (slender-doc-range (plist-get h :range))))
+                            (list (copy-marker (car r)) (copy-marker (cdr r))
+                                  (plist-get h :replacement))))
+                        (slender-search--hits pattern template)))
+         (overlay (make-overlay (point) (point)))
+         (done 0) all)
+    (overlay-put overlay 'face 'query-replace)
+    (unwind-protect
+        (with-undo-amalgamate
+          (catch 'stop
+            (pcase-dolist (`(,beg ,end ,new) items)
+              (goto-char beg)
+              (move-overlay overlay beg end)
+              (let ((answer (if all ?y
+                              (read-char-choice
+                               (format "Replace with %s?  y, n, ! for all, q to stop: " new)
+                               '(?y ?\s ?n ?! ?q)))))
+                (when (eq answer ?!) (setq all t answer ?y))
+                (when (eq answer ?q) (throw 'stop nil))
+                (when (memq answer '(?y ?\s))
+                  (delete-region beg end)
+                  (goto-char beg)
+                  (insert new)
+                  (setq done (1+ done)))))))
+      (delete-overlay overlay)
+      (dolist (item items)
+        (set-marker (nth 0 item) nil)
+        (set-marker (nth 1 item) nil)))
+    (message "Replaced %d of %d" done (length items))))
 
 (provide 'slender-craft)
 ;;; slender-craft.el ends here

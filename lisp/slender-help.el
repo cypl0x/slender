@@ -177,6 +177,8 @@
     ("c" "Lake build" slender-lake-build)
     ("N" "Template with fields" slender-snippet)
     ("J" "Inspect a value" slender-inspect)
+    ("q" "Replace by syntax" slender-replace-structurally)
+    ("Q" "Search by syntax" slender-search-structurally)
     ("!" "Run main or a Lake target" slender-run)
     ("&" "Run the same again" slender-rerun)
     ("A" "Audit axioms" slender-audit)

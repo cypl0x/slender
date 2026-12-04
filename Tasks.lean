@@ -450,6 +450,18 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"*slender-describe*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["Demo.size  def  in this file"]]),
   -- What each import is there for, from what elaboration left; one without use removed.
+  -- Search and replace by syntax: sums with a literal zero, wherever and however they are laid out.
+  ("search", let buf := "(with-current-buffer \"search.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+    [settled, ctrl "c", ctrl "x", .type "Q", .wait 800, .type "$a + 0", .key "Return",
+    .until_ "(get-buffer \"*slender-search*\")", .wait 800, .shot "j9-search",
+    .expect "(with-current-buffer \"*slender-search*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["4 match(es) of $a + 0", "search.lean:1:23:x + 0", "search.lean:3:29:x * y + 0", "search.lean:3:43:y + 0",
+       "search.lean:9:3:x * 2 + 0"],
+    ctrl "x", .type "o", .wait 300,
+    ctrl "c", ctrl "x", .type "q", .wait 800, .type "$a + 0", .key "Return", .wait 500, .type "0 + $a", .key "Return", .wait 2000,
+    .type "n", .wait 300, .type "y", .wait 300, .type "!", .wait 1500,
+    .expect buf ["theorem a (x : Nat) : x + 0 = x", "(0 + (x * y)) + (0 + y)", "s ++ \\\"x + 0\\\"", "-- x + 0 in a comment",
+                 "Nat :=\\n  0 + (x * 2)\\n"]]),
   -- A value taken apart: a pair, a structure in it, a list in that, an element of the list.
   ("inspect", let buf := "(with-current-buffer \"*slender-inspect*\" (buffer-substring-no-properties (point-min) (point-max)))"
     [settled] ++ gotoLine 21 ++ [ctrl "c", ctrl "x", .type "j", .wait 800, .type "pair", .key "Return",
@@ -791,6 +803,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
     else if name == "imports" then "test/imports.lean"
+    else if name == "search" then "test/search.lean"
     else if name == "inspect" then "test/inspect.lean"
     else if name == "run" then "test/run.lean"
     else if name == "repair" then "test/tour.lean"
