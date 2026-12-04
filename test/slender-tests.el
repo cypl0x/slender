@@ -864,3 +864,20 @@
              (length (delete-dups (mapcar #'car slender-snippets)))))
   (dolist (s slender-snippets)
     (should (cl-find-if (lambda (p) (nth 3 p)) (cdr (slender-snippet--parse (nth 2 s)))))))
+
+(ert-deftest slender-rpc-holds-messages-until-the-handshake-is-done ()
+  "Lean's watchdog quits on anything but `initialize' and `initialized' before both."
+  (let ((conn (slender-conn--make :plist (list :handshake t))) sent)
+    (cl-letf (((symbol-function 'slender-rpc--write)
+               (lambda (_ m) (push (plist-get m :method) sent))))
+      (slender-rpc--send conn '(:method "initialize"))
+      (slender-rpc--send conn '(:method "textDocument/semanticTokens/full"))
+      (slender-rpc--send conn '(:method "$/lean/rpc/keepAlive"))
+      (should (equal sent '("initialize")))
+      (slender-rpc--send conn '(:method "initialized"))
+      (setf (slender-conn-plist conn) (plist-put (slender-conn-plist conn) :ready t))
+      (slender-rpc--send conn '(:method "textDocument/didOpen"))
+      (slender-rpc-release conn)
+      (should (equal (reverse sent)
+                     '("initialize" "initialized" "textDocument/didOpen"
+                       "textDocument/semanticTokens/full" "$/lean/rpc/keepAlive"))))))

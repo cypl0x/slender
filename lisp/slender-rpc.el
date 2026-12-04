@@ -60,6 +60,26 @@ disappear either: this is what test scenarios assert to be empty.")
     (display-buffer (current-buffer))))
 
 (defun slender-rpc--send (conn message)
+  "Write MESSAGE to CONN, or hold it while the handshake of CONN is open.
+Lean's watchdog takes nothing but `initialize' and `initialized' until
+both have passed, and quits on anything else: a request for tokens from
+a buffer that already knows its connection was enough.  A connection
+whose plist has `:handshake' holds every other message until `:ready'
+is set and `slender-rpc-release' sends them."
+  (let ((plist (slender-conn-plist conn)))
+    (if (and (plist-get plist :handshake) (not (plist-get plist :ready))
+             (not (member (plist-get message :method) '("initialize" "initialized"))))
+        (setf (slender-conn-plist conn)
+              (plist-put plist :held (cons message (plist-get plist :held))))
+      (slender-rpc--write conn message))))
+
+(defun slender-rpc-release (conn)
+  "Send what CONN held back during its handshake, in the order it came."
+  (let ((held (reverse (plist-get (slender-conn-plist conn) :held))))
+    (setf (slender-conn-plist conn) (plist-put (slender-conn-plist conn) :held nil))
+    (dolist (message held) (slender-rpc--write conn message))))
+
+(defun slender-rpc--write (conn message)
   "Serialize MESSAGE and write it to CONN."
   (let* ((body (json-serialize message :null-object :null :false-object :false))
          (proc (slender-conn-process conn)))

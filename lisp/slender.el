@@ -322,7 +322,9 @@ and Lean's watchdog quits on anything but `initialized' there."
   (slender-rpc-notify conn "initialized" (make-hash-table))
   (setf (slender-conn-plist conn) (plist-put (slender-conn-plist conn) :ready t))
   (dolist (b (slender--buffers conn))
-    (with-current-buffer b (slender--attach))))
+    (with-current-buffer b (slender--attach)))
+  ;; What buffers asked for too early goes out now, after their files are open.
+  (slender-rpc-release conn))
 
 (defun slender--connect (root)
   "Return the connection for ROOT, starting a server when needed."
@@ -335,6 +337,7 @@ and Lean's watchdog quits on anything but `initialized' there."
                    :on-request #'slender--on-request
                    :on-exit #'slender--on-exit)))
         (puthash root conn slender--connections)
+        (setf (slender-conn-plist conn) (list :handshake t))
         (slender-rpc-request
          conn "initialize"
          (list :processId (emacs-pid)
