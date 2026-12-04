@@ -120,22 +120,34 @@ Eglot (22-25 against 17) and longer (55-59 ms against 44 ms). lean4-mode was run
 =lsp-semantic-tokens-enable=, and showed no tokens until the first movement. One machine, one
 author's setup: [[file:docs/bench.org][docs/bench.org]] has the method and the caveats.
 
-On Mathlib, one run each on a 12-core machine, 4 December 2026: the file
-=Mathlib/Analysis/SpecialFunctions/Gamma/Basic.lean= (525 lines) of Mathlib =v4.35.0= with its
-prebuilt cache, Eglot and the stock server started with =lake serve=. The middle column is
+On Mathlib, three runs each on a 12-core machine, 4 December 2026: two files of Mathlib =v4.35.0=
+with its prebuilt cache, Eglot and the stock server started with =lake serve=. The middle column is
 slender's client on Lean's stock server.
 
-| Measure                                     | slender | stock server | Eglot |
-|---------------------------------------------+---------+--------------+-------|
-| First semantic token on screen, s           |    2.77 |         1.50 |  none |
-| Longest stall while the file opens, ms      |     403 |          366 |   472 |
-| Different semantic faces at the end of file |      16 |            3 |     0 |
-| Typing, stalls over 16 ms in 75 keys        |      25 |           13 |    27 |
-| Typing, longest stall, ms                   |      34 |           27 |    33 |
+=Mathlib/Analysis/SpecialFunctions/Gamma/Basic.lean=, 525 lines:
 
-slender's own server is slower to its first token than the stock server it hosts, and stalls about
-twice as often while typing; its highlighting is much richer. Eglot showed no semantic tokens
-until the typing began. One run is an indication, not a statistic.
+| Measure                                     |   slender | stock server |   Eglot |
+|---------------------------------------------+-----------+--------------+---------|
+| First semantic token on screen, s           | 2.57-2.79 |    1.46-1.86 |    none |
+| Longest stall while the file opens, ms      |   403-420 |      357-366 | 470-485 |
+| Different semantic faces at the end of file |        16 |            3 |       0 |
+| Typing, stalls over 16 ms in 75 keys        |     19-25 |        12-18 |   27-30 |
+| Typing, longest stall, ms                   |     34-41 |        27-37 |   33-66 |
+
+=Mathlib/Order/Filter/Basic.lean=, 1399 lines:
+
+| Measure                                     |   slender | stock server |     Eglot |
+|---------------------------------------------+-----------+--------------+-----------|
+| First semantic token on screen, s           | 2.56-2.82 |    1.35-1.54 | 4.77-5.29 |
+| Longest stall while the file opens, ms      |   384-394 |      330-358 |   461-505 |
+| Different semantic faces at the end of file |        15 |            2 |         3 |
+| Typing, stalls over 16 ms in 75 keys        |     21-22 |        14-16 |     20-21 |
+| Typing, longest stall, ms                   |     33-36 |        30-38 |     32-34 |
+
+slender's own server is about a second slower to its first token than the stock server it hosts,
+and stalls more often while typing: on these files it loses to the stock server, and on the second
+file ties with Eglot at best. Its highlighting is much richer. On the first file Eglot showed no
+semantic tokens until the typing began.
 
 * Install
 
@@ -224,8 +236,8 @@ The manual lists every key, command and option.
 - *New.* Written in the autumn of 2026. It has been used by one person, on Linux, with a development
   build of Emacs 32 and Lean 4.35. Emacs 30.2 passes the byte-compiler and the unit tests, but has
   not been used day to day. macOS and Windows are untested.
-- *Measured on one Mathlib file only*, once, see [[*Measurements]]. Larger Mathlib files and slower
-  machines are untried.
+- *Measured on two Mathlib files only*, three runs each, see [[*Measurements]]. Larger Mathlib
+  files and slower machines are untried.
 - *The Nix build cannot read Mathlib's prebuilt files.* Lean refuses =.olean= files written by
   another build of Lean, and the Lean of nixpkgs is such a build. Build the server with =lake build=
   and the official toolchain from elan, for Mathlib and any project that downloads =.olean= files.

@@ -44,7 +44,7 @@ response. 0 of 1083 lines differ, 3039 tokens on both sides, after incremental l
   tokens cost a few stalls.
 - Stalls near 20-30 ms include redisplay on a software renderer; 60% of the CPU samples while
   typing were =redisplay_internal=. A real GPU session would differ.
-- One file, one machine. On Mathlib, one file was measured once, see the README:
+- One file, one machine. On Mathlib, two files were measured three times each, see the README:
   =lake exe tasks bench --file /abs/path/File.lean= inside a Mathlib checkout, with the server
   built in =nix develop .#mathlib=, since the Lean of nixpkgs cannot read Mathlib's prebuilt files.
 - Editing latency of elaboration itself is Lean's, identical for all clients.
