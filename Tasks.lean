@@ -404,7 +404,7 @@ def scenarios : List (String × List Step) := [
       ["Demo.size_pos  theorem  in this file", "Demo.size_pos (t : Tree) : size t > 0", "sorryAx",
        "Used in this file by\\n  Demo.usesSorry", "Source  line 11", "  sorry"],
     ctrl "x", .type "o", .wait 300, ctrl "c", ctrl "x", .type ".", .wait 1500, .shot "i8-peek",
-    .expect "(with-current-buffer \"craft.lean\" (substring-no-properties (or (overlay-get slender--peek-overlay 'before-string) \"\")))"
+    .expect "(with-current-buffer \"craft.lean\" (substring-no-properties (or (overlay-get slender--peek-overlay 'display) \"\")))"
       ["Demo.size_pos  this file, line 11", "theorem size_pos (t : Tree) : size t > 0 := by"],
     ctrl "f", .wait 300,
     .expect "(with-current-buffer \"craft.lean\" (format \"%s\" slender--peek-overlay))" ["nil"]]),

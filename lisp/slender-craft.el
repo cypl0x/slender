@@ -604,28 +604,40 @@ made of it, in the order Lean took them, as macrostep shows for Lisp."
                  (list :position (slender-doc-position) :name (or name ""))))
 
 (defun slender--describe-source (data limit)
-  "Return the source of the constant in DATA as (TEXT . MORE), or nil.
-TEXT has at most LIMIT lines and MORE is how many were left out."
+  "Return the source of the constant in DATA as (TEXT MORE LINE), or nil.
+TEXT has at most LIMIT lines, MORE is how many were left out, and LINE
+is where TEXT starts, counted from 1.  A docstring before the declaration
+is left out: the documentation is shown on its own."
   (let ((uri (plist-get data :uri))
         (first (plist-get data :line)) (last (plist-get data :endLine)))
     (when (and (stringp uri) (not (string-empty-p uri)) (<= first last))
       (let* ((file (slender--file-of-uri uri))
-             (shown (min (1+ (- last first)) limit))
              (take (lambda ()
                      (save-excursion
                        (save-restriction
                          (widen)
                          (goto-char (point-min))
-                         (forward-line first)
-                         (buffer-substring-no-properties
-                          (point) (progn (forward-line shown) (point))))))))
-        (when-let* ((text (cond ((find-buffer-visiting file)
-                                 (with-current-buffer (find-buffer-visiting file) (funcall take)))
-                                ((file-readable-p file)
-                                 (with-temp-buffer
-                                   (insert-file-contents file)
-                                   (funcall take))))))
-          (cons (string-trim-right text) (- (1+ (- last first)) shown)))))))
+                         (forward-line (1+ last))
+                         (let ((end (point)))
+                           (goto-char (point-min))
+                           (forward-line first)
+                           (when (and (looking-at "[ \t]*/--")
+                                      (search-forward "-/" end t)
+                                      (< (line-end-position) end))
+                             (forward-line 1))
+                           (let* ((line (line-number-at-pos (point) t))
+                                  (all (count-lines (point) end))
+                                  (shown (min all limit)))
+                             (list (string-trim-right
+                                    (buffer-substring-no-properties
+                                     (point) (progn (forward-line shown) (point))))
+                                   (- all shown) line))))))))
+        (cond ((find-buffer-visiting file)
+               (with-current-buffer (find-buffer-visiting file) (funcall take)))
+              ((file-readable-p file)
+               (with-temp-buffer
+                 (insert-file-contents file)
+                 (funcall take))))))))
 
 (defun slender--describe-goto (data)
   "Go to the source of the constant in DATA."
@@ -679,10 +691,10 @@ TEXT has at most LIMIT lines and MORE is how many were left out."
       (insert-text-button "Source" 'face 'slender-describe-heading 'follow-link t
                           'help-echo "Go to the source"
                           'action (lambda (_) (slender--describe-goto data)))
-      (insert (format "  line %d\n" (1+ (plist-get data :line)))
+      (insert (format "  line %d\n" (nth 2 source))
               (slender--code (car source)) "\n")
-      (when (> (cdr source) 0)
-        (insert (propertize (format "… %d more line(s)\n" (cdr source)) 'face 'shadow))))
+      (when (> (nth 1 source) 0)
+        (insert (propertize (format "… %d more line(s)\n" (nth 1 source)) 'face 'shadow))))
     (goto-char (point-min))))
 
 (defun slender--describe-show (name &optional push)
@@ -768,8 +780,8 @@ there is no source to read, it shows the signature and documentation."
            (source (slender--describe-source data slender-peek-lines))
            (text (if source
                      (concat (slender--code (car source))
-                             (when (> (cdr source) 0)
-                               (propertize (format "\n… %d more line(s)" (cdr source))
+                             (when (> (nth 1 source) 0)
+                               (propertize (format "\n… %d more line(s)" (nth 1 source))
                                            'face 'shadow)))
                    (concat (slender--code (plist-get data :signature))
                            (unless (string-empty-p (plist-get data :doc))
@@ -777,14 +789,18 @@ there is no source to read, it shows the signature and documentation."
            (where (if (string-empty-p (plist-get data :module)) "this file"
                     (plist-get data :module)))
            (block (concat (propertize (format "%s  %s, line %d" (plist-get data :name) where
-                                              (1+ (plist-get data :line)))
+                                              (or (nth 2 source) (1+ (plist-get data :line))))
                                       'face 'shadow)
-                          "\n" text "\n"))
-           (at-end (= (line-end-position) (point-max)))
-           (ov (if at-end (make-overlay (point-max) (point-max))
-                 (make-overlay (line-beginning-position 2) (line-beginning-position 2)))))
+                          "\n" text))
+           (eol (line-end-position))
+           (last (= eol (point-max)))
+           (ov (make-overlay eol (if last eol (1+ eol)))))
+      (setq block (concat block "\n"))
       (add-face-text-property 0 (length block) 'slender-peek t block)
-      (overlay-put ov (if at-end 'after-string 'before-string) (if at-end (concat "\n" block) block))
+      ;; The peek stands in for the newline of this line, so its rows belong to the line:
+      ;; point at the end of the line is drawn there, and line numbers skip the peek.
+      (if last (overlay-put ov 'after-string (concat "\n" block))
+        (overlay-put ov 'display (concat "\n" block)))
       (overlay-put ov 'slender-data data)
       (setq slender--peek-overlay ov)
       (add-hook 'pre-command-hook #'slender--peek-hide nil t))))
