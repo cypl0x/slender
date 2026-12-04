@@ -70,7 +70,10 @@
 Flycheck hides what it shows only on the next command, so the popup of a
 fixed error would stay until point moved."
   (unless (flycheck-overlay-errors-at (point))
-    (flycheck-clear-displayed-errors)))
+    (flycheck-clear-displayed-errors)
+    ;; Popups clear the echo area only; each hides on its own, before the next command.
+    (dolist (hide '(flycheck-popup-tip-delete-popup flycheck-posframe-hide-posframe))
+      (when (fboundp hide) (funcall hide)))))
 
 (defun slender-flycheck-enable ()
   "Show diagnostics of this buffer through Flycheck."
