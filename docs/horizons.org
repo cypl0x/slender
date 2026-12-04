@@ -35,8 +35,8 @@ Status: *-* missing, *partly* some of it exists.
 | Next and previous hole (=sorry=, =?_=), list of open holes | agda2-mode          | V, =slender-next-hole=, =slender-holes= | yes        |
 | Give with check: the type of a term against the goal before it is inserted | agda2-mode | V, =slender-give= | yes |
 | Normalise with a chosen strength (=whnf=, =reduce=, =simp only=) | agda2-mode     | partly  | yes               |
-| Namespace browser: the constants of a namespace or module | agda2-mode, CIDER  | -       | yes               |
-| Why is this name in scope: which import or =open=  | agda2-mode                 | -       | yes               |
+| Namespace browser: the constants of a namespace or module | agda2-mode, CIDER  | V, =slender-browse= | yes               |
+| Why is this name in scope: which import or =open=  | agda2-mode                 | V, =slender-why-in-scope= | yes               |
 | Organise imports: remove unused, add missing      | CIDER refactor, IDEs       | -       | partly, needs research |
 | Runnables: run =main= or a Lake target from a lens | rust-analyzer             | -       | yes               |
 | Structural search and replace over a project      | rust-analyzer              | -       | partly, =Syntax= patterns |

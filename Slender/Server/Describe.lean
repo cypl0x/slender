@@ -130,7 +130,158 @@ def handle (p : Params) : RequestM (RequestTask (Option Result)) := do
         let n ← try realizeGlobalConstNoOverloadCore id catch _ => pure id
         describe doc.meta.uri n
 
+/-! ## Namespace browser: what a namespace holds, as agda2-mode shows a module's contents -/
+
+structure BrowseParams where
+  position : Lsp.Position
+  /-- The namespace; empty for the one the position is in. -/
+  name : String := ""
+  deriving FromJson, ToJson, RpcEncodable
+
+structure Member where
+  name : String
+  kind : String
+  type : String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+structure BrowseResult where
+  ns : String
+  namespaces : Array String
+  members : Array Member
+  /-- How many members there are; `members` holds the first few thousand. -/
+  total : Nat
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+/-- How many members are sent. `Nat` has thousands with Mathlib; each is printed. -/
+private def memberLimit := 3000
+
+private def contents (env : Environment) (ns : Name) : Array Name × Array Name :=
+  let (members, spaces) := env.constants.fold (init := (#[], ({} : NameSet))) fun (ms, ss) n _ =>
+    if n.isInternalDetail || isPrivateName n || n.hasMacroScopes then (ms, ss) else
+    let ms := if n.getPrefix == ns && !n.isAnonymous then ms.push n else ms
+    -- Every prefix under `ns` that has something below it is a namespace to go into.
+    let ss := Id.run do
+      let mut q := n.getPrefix
+      let mut ss := ss
+      while !q.isAnonymous do
+        if q.getPrefix == ns then ss := ss.insert q
+        q := q.getPrefix
+      return ss
+    (ms, ss)
+  (members.qsort (·.toString < ·.toString), spaces.toArray.qsort (·.toString < ·.toString))
+
+def handleBrowse (p : BrowseParams) : RequestM (RequestTask BrowseResult) := do
+  withWaitFindSnapAtPos p.position fun snap => do
+    RequestM.runCoreM snap <| MetaM.run' do
+      let env ← getEnv
+      let cur ← getCurrNamespace
+      let given := p.name.toName
+      -- As written, or under the namespace the position is in.
+      let candidates :=
+        if p.name.isEmpty then [cur]
+        else if p.name == "_root_" then [.anonymous]
+        else [given, cur ++ given]
+      let mut ns := candidates.head!
+      let mut found := contents env ns
+      for c in candidates do
+        let r := contents env c
+        if !r.1.isEmpty || !r.2.isEmpty then
+          ns := c
+          found := r
+          break
+      let (members, spaces) := found
+      let shown ← (members.extract 0 memberLimit).mapM fun n => do
+        let some c := env.find? n | return { name := n.toString, kind := "", type := "" : Member }
+        let type ← try pure ((← ppExpr c.type).pretty 100) catch _ => pure ""
+        return { name := n.toString, kind := kindOf env n c
+                 type := (type.splitOn "\n").head!.trimAscii.toString }
+      return { ns := ns.toString, namespaces := spaces.map toString, members := shown
+               total := members.size }
+
+/-! ## Why a name is in scope: what the written name stands for, and how it got here -/
+
+structure ScopeResult where
+  name : String
+  /-- The name as written; empty when the position holds no identifier. -/
+  written : String
+  /-- What lets the written name stand for the full one: `open Nat`, `namespace Nat`, or empty. -/
+  via : String
+  /-- The module of the constant; empty for this file. -/
+  module : String
+  /-- The imports from this file down to that module, the file's own import first. -/
+  chain : Array String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+/-- The shortest chain of imports from the file to `target`. -/
+private def importChain (env : Environment) (target : Name) : Array Name := Id.run do
+  let direct := env.header.imports.map (·.module)
+  let mut parent : Std.HashMap Name Name := {}
+  let mut queue := direct
+  let mut seen : NameSet := direct.foldl (·.insert ·) {}
+  let mut i := 0
+  let mut hit := false
+  while i < queue.size do
+    let m := queue[i]!
+    i := i + 1
+    if m == target then
+      hit := true
+      break
+    if let some idx := env.getModuleIdx? m then
+      for imp in env.header.moduleData[idx.toNat]!.imports do
+        unless seen.contains imp.module do
+          seen := seen.insert imp.module
+          parent := parent.insert imp.module m
+          queue := queue.push imp.module
+  if !hit then return #[]
+  let mut chain := #[target]
+  let mut m := target
+  while true do
+    match parent[m]? with
+    | some up =>
+      chain := chain.push up
+      m := up
+    | none => break
+  return chain.reverse
+
+private def viaOf (ci : ContextInfo) (written full : Name) : String := Id.run do
+  if written == full then return ""
+  -- The namespace the position is in, and each one around it.
+  let mut ns := ci.currNamespace
+  while !ns.isAnonymous do
+    if ns ++ written == full then return s!"namespace {ns}"
+    ns := ns.getPrefix
+  for d in ci.openDecls do
+    match d with
+    | .simple o except =>
+      if o ++ written == full && !except.contains written then return s!"open {o}"
+    | .explicit id decl =>
+      if id == written && decl == full then return s!"open {decl.getPrefix} ({id})"
+  return ""
+
+def handleScope (p : Params) : RequestM (RequestTask (Option ScopeResult)) := do
+  let doc ← readDoc
+  let pos := doc.meta.text.lspPosToUtf8Pos p.position
+  withWaitFindSnapAtPos p.position fun snap => do
+    let some found := snap.infoTree.hoverableInfoAtM? (m := Id) pos (includeStop := true)
+      | return none
+    let some n := constOf found.info | return none
+    let env := found.ctx.env
+    let written := match found.info with
+      | .ofTermInfo ti => if ti.stx.isIdent then ti.stx.getId.eraseMacroScopes else .anonymous
+      | _ => .anonymous
+    let module := (env.getModuleIdxFor? n).map fun idx => env.header.moduleNames[idx.toNat]!
+    return some {
+      name := n.toString
+      written := if written.isAnonymous then "" else written.toString
+      via := if written.isAnonymous then "" else viaOf found.ctx written n
+      module := (module.map toString).getD ""
+      chain := match module with
+        | some m => (importChain env m).map toString
+        | none => #[] }
+
 builtin_initialize
   registerBuiltinRpcProcedure `Slender.describe Params (Option Result) handle
+  registerBuiltinRpcProcedure `Slender.browse BrowseParams BrowseResult handleBrowse
+  registerBuiltinRpcProcedure `Slender.scope Params (Option ScopeResult) handleScope
 
 end Slender.Server.Describe

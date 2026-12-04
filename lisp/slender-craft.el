@@ -991,6 +991,97 @@ there is no source to read, it shows the signature and documentation."
       (setq slender--peek-overlay ov)
       (add-hook 'pre-command-hook #'slender--peek-hide nil t))))
 
+;;; Namespaces and scope
+
+(defun slender--browse-pick (ns)
+  "Read one of the things in the namespace NS.
+Return (namespace . NAME) to go into one, or (member . NAME)."
+  (let* ((r (slender--call "Slender.browse"
+                           (list :position (slender-doc-position) :name ns) 60))
+         (ns (plist-get r :ns))
+         (notes (make-hash-table :test #'equal))
+         (names nil))
+    (when (and (seq-empty-p (plist-get r :members)) (seq-empty-p (plist-get r :namespaces)))
+      (user-error "Lean knows nothing under %s here" (if (string-empty-p ns) "the root" ns)))
+    (unless (string-empty-p ns)
+      (push ".." names)
+      (puthash ".." "the namespace around this one" notes))
+    (seq-doseq (n (plist-get r :namespaces))
+      (push (concat n ".") names)
+      (puthash (concat n ".") "namespace" notes))
+    (seq-doseq (m (plist-get r :members))
+      (push (plist-get m :name) names)
+      (puthash (plist-get m :name)
+               (concat (propertize (plist-get m :kind) 'face 'font-lock-keyword-face) "  "
+                       (slender--code (plist-get m :type)))
+               notes))
+    (setq names (nreverse names))
+    (let* ((width (+ 2 (min 44 (apply #'max 0 (mapcar #'string-width names)))))
+           (completion-extra-properties
+            (list :annotation-function
+                  (lambda (c)
+                    (when-let* ((note (gethash c notes)))
+                      (concat (make-string (max 2 (- width (string-width c))) ?\s) note)))))
+           (shown (length (plist-get r :members)))
+           (choice (completing-read
+                    (format "%s, %d member(s)%s: " (if (string-empty-p ns) "Root" ns)
+                            (plist-get r :total)
+                            (if (< shown (plist-get r :total)) (format ", first %d" shown) ""))
+                    (lambda (string pred action)
+                      (if (eq action 'metadata)
+                          '(metadata (display-sort-function . identity)
+                                     (cycle-sort-function . identity))
+                        (complete-with-action action names string pred)))
+                    nil t)))
+      (cond ((equal choice "..")
+             (cons 'namespace (string-join (butlast (split-string ns "\\.")) ".")))
+            ((string-suffix-p "." choice) (cons 'namespace (string-remove-suffix "." choice)))
+            (t (cons 'member choice))))))
+
+(defun slender-browse (namespace)
+  "Browse the constants of NAMESPACE and describe the one chosen.
+Namespaces under it end in a dot and are gone into; `..' goes out.  The
+empty name stands for the namespace point is in.  The default is the
+namespace of the constant at point."
+  (interactive
+   (progn
+     (slender-require-server)
+     (let* ((here (ignore-errors (plist-get (slender--describe-fetch) :name)))
+            (default (and here (string-join (butlast (split-string here "\\.")) "."))))
+       (list (read-string "Namespace (empty for the current one): " default)))))
+  (slender-require-server)
+  (let ((pick (cons 'namespace namespace)) (root nil))
+    (while (eq (car pick) 'namespace)
+      ;; Going out of a top namespace leads to the root, which the empty name does not name.
+      (setq pick (slender--browse-pick (if (and root (string-empty-p (cdr pick))) "_root_"
+                                         (cdr pick)))
+            root t))
+    (slender-describe (cdr pick))))
+
+(defun slender-why-in-scope ()
+  "Say what the name at point stands for and how it comes to be in scope.
+That is the full name, the `open' or `namespace' that lets the short
+name stand for it, the module that defines it, and the chain of imports
+from this file to that module."
+  (interactive)
+  (slender-require-server)
+  (let* ((r (or (slender--call "Slender.scope" (list :position (slender-doc-position) :name ""))
+                (user-error "No constant here")))
+         (name (plist-get r :name)) (written (plist-get r :written))
+         (via (plist-get r :via)) (module (plist-get r :module))
+         (chain (plist-get r :chain)))
+    (message "%s%s\n%s"
+             (propertize name 'face 'bold)
+             (cond ((string-empty-p written) "")
+                   ((equal written name) ", written in full")
+                   ((string-empty-p via) (format ", written %s" written))
+                   (t (format ", written %s: %s" written via)))
+             (cond ((string-empty-p module) "Defined in this file.")
+                   ((seq-empty-p chain) (format "From %s, which no import of this file leads to." module))
+                   ((= (length chain) 1) (format "From %s, imported here." module))
+                   (t (format "From %s, through the imports %s." module
+                              (mapconcat #'identity chain " → ")))))))
+
 ;;; Minimize
 
 (defun slender-minimize ()

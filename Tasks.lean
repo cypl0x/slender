@@ -433,6 +433,20 @@ def scenarios : List (String × List Step) := [
     -- The list that is still shown has followed.
     .wait 1500,
     .expect "(with-current-buffer \"*slender-holes: holes.lean*\" (buffer-substring-no-properties (point-min) (min (point-max) 40)))" ["0 hole(s) in holes.lean"]]),
+  -- What a name stands for and how it got here; then a namespace browsed down to one constant.
+  ("scope", [settled] ++ gotoLine 19 ++ [ctrl "e", ctrl "b", ctrl "b", ctrl "b", ctrl "c", ctrl "x", .type "y", .wait 1500,
+    .shot "j2-why-in-scope",
+    .expect "(current-message)" ["Demo.size_pos, written size_pos: namespace Demo", "Defined in this file."]]
+    ++ gotoLine 25 ++ [ctrl "a", .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "f", .chord ["alt"] "f",
+    ctrl "c", ctrl "x", .type "y", .wait 1500,
+    .expect "(current-message)" ["Nat, written in full", "From Init.Prelude, through the imports Init"],
+    ctrl "c", ctrl "x", .type "b", .wait 800, .type "Demo", .key "Return", .wait 2500,
+    .type "Demo.", .key "Tab", .key "Tab", .wait 800, .shot "j3-browse",
+    .expect "(with-current-buffer \"*Completions*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["Demo.Tree.", "namespace", "def  Tree → Nat", "theorem  ∀ (t : Tree), size t > 0"],
+    .type "size", .key "Return", .until_ "(get-buffer \"*slender-describe*\")", .wait 500,
+    .expect "(with-current-buffer \"*slender-describe*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["Demo.size  def  in this file"]]),
   -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
   -- fit is refused, one that does leaves its goals written down, checked.
   ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",
@@ -712,7 +726,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then "test/pinned/Main.lean"
-    else if name == "craft" || name == "describe" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
+    else if name == "craft" || name == "scope" || name == "describe" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
   let desktop ← desktopEnv
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]

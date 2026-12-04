@@ -153,6 +153,8 @@
     ("[" "Previous hole" slender-previous-hole)
     ("L" "Holes of the file" slender-holes)
     ("I" "Give for the hole" slender-give)
+    ("B" "Browse a namespace" slender-browse)
+    ("y" "Why is this in scope" slender-why-in-scope)
     ("l" "Lemma from goal" slender-extract-lemma)
     ("m" "Minimize" slender-minimize)
     ("v" "Lens" slender-lens-mode)

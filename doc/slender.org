@@ -224,6 +224,8 @@ does not render Verso.
 | C-c C-x [ | [o          | =slender-previous-hole=               |
 | C-c C-x l | SPC m p h   | =slender-holes=                       |
 | C-c C-x i | SPC m p i   | =slender-give=                        |
+| C-c C-x b | SPC m N     | =slender-browse=                      |
+| C-c C-x y | SPC m y     | =slender-why-in-scope=                |
 | C-c C-x r | SPC m c T   | =slender-tests=                       |
 | C-c C-l   | SPC m p l   | =slender-extract-lemma=               |
 | C-c C-n   | ]g          | =slender-step-forward=                |
@@ -298,6 +300,12 @@ goal to goal. =slender-holes= lists the holes of the file, each with its goal; =
 =slender-give= asks for a term or a tactic and writes it in place of the hole once Lean has
 checked that it fits; what does not fit is refused with Lean's error and nothing is written.
 A term given for an argument or an operand goes in parentheses.
+
+=slender-browse= reads a namespace and offers what it holds, each constant with its kind and
+type; the one chosen is described. Namespaces under it end in a dot and are gone into, =..=
+goes out, and the empty name stands for the namespace point is in. =slender-why-in-scope=
+says what the name at point stands for: its full name, the =open= or =namespace= that lets
+the short name stand for it, the module that defines it, and the imports that lead there.
 
 =slender-tests= lists the tests of the file, =#guard_msgs= and =#guard=, and whether each
 holds. =RET= (=slender-tests-goto=) goes to a test, =a= (=slender-tests-accept=) writes the
