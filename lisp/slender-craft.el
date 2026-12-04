@@ -2020,5 +2020,53 @@ back."
         (set-marker (nth 1 item) nil)))
     (message "Replaced %d of %d" done (length items))))
 
+;;; Normal forms
+
+(defun slender-normalize (text)
+  "Show the expression TEXT normalised, at every strength side by side.
+The forms are: as written, with its head unfolded once, the head
+normal form with reducible definitions only and with all, what `simp'
+makes of it, and the full normal form.  In a proof TEXT is read in the
+goal at point, so it may name the hypotheses; with TEXT empty the goal
+itself is normalised.  The default is the region.  A form that cannot
+be had says why."
+  (interactive
+   (let ((default (and (use-region-p)
+                       (buffer-substring-no-properties (region-beginning) (region-end)))))
+     (list (read-string (if default (format-prompt "Normalise" default)
+                          "Normalise (empty for the goal): ")
+                        nil nil default))))
+  (let* ((text (string-trim (or text "")))
+         (line (line-number-at-pos))
+         (r (slender--call "Slender.normalize"
+                           (list :position (slender-doc-position) :text text)
+                           60))
+         (buffer (if (eq (plist-get r :ok) t)
+                     (get-buffer-create "*slender-normal*")
+                   (user-error "%s" (string-trim (plist-get r :message))))))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (special-mode)
+        (insert (propertize (if (string-empty-p text) (format "The goal at line %d" line) text)
+                            'face 'slender-describe-heading)
+                "\n"
+                (propertize (concat ": " (plist-get r :type)) 'face 'shadow)
+                "\n"
+                (if (eq (plist-get r :inGoal) t)
+                    (format "Read in the goal at line %d, with its hypotheses.\n" line)
+                  ""))
+        (dolist (f (append (plist-get r :forms) nil))
+          (insert "\n" (propertize (plist-get f :name) 'face 'slender-describe-heading) "\n  "
+                  (replace-regexp-in-string
+                   "\n" "\n  "
+                   (if (eq (plist-get f :ok) t)
+                       (slender--code (plist-get f :text))
+                     (propertize (concat "none: " (string-trim (plist-get f :text)))
+                                 'face 'shadow)))
+                  "\n"))
+        (goto-char (point-min))))
+    (display-buffer buffer)))
+
 (provide 'slender-craft)
 ;;; slender-craft.el ends here

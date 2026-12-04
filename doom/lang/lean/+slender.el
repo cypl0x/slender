@@ -165,7 +165,8 @@
          :desc "Lens"             "v" #'slender-lens-mode
          :desc "Goals of the file" "g" #'slender-document-goals
          :desc "Holes of the file" "h" #'slender-holes
-         :desc "Give for the hole" "i" #'slender-give)
+         :desc "Give for the hole" "i" #'slender-give
+         :desc "Normal forms"     "n" #'slender-normalize)
         (:prefix ("c" . "check")
          :desc "Audit axioms"     "a" #'slender-audit
          :desc "Trust diff"       "d" #'slender-trust-diff

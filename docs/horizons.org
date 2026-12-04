@@ -34,7 +34,7 @@ Status: *-* missing, *partly* some of it exists.
 | Peek: definition or docs inline, without leaving the buffer | company-coq, lsp-ui | V, =slender-peek= | yes               |
 | Next and previous hole (=sorry=, =?_=), list of open holes | agda2-mode          | V, =slender-next-hole=, =slender-holes= | yes        |
 | Give with check: the type of a term against the goal before it is inserted | agda2-mode | V, =slender-give= | yes |
-| Normalise with a chosen strength (=whnf=, =reduce=, =simp only=) | agda2-mode     | partly  | yes               |
+| Normalise with a chosen strength (=whnf=, =reduce=, =simp only=) | agda2-mode     | V, =slender-normalize=: all strengths at once | yes               |
 | Namespace browser: the constants of a namespace or module | agda2-mode, CIDER  | V, =slender-browse= | yes               |
 | Why is this name in scope: which import or =open=  | agda2-mode                 | V, =slender-why-in-scope= | yes               |
 | Organise imports: remove unused, add missing      | CIDER refactor, IDEs       | V for use and removal, =slender-imports=; adding a missing import is a code action already | yes, info trees and constants |

@@ -30,6 +30,7 @@ import Slender.Server.Imports
 import Slender.Server.Move
 import Slender.Server.Inspect
 import Slender.Server.Search
+import Slender.Server.Normal
 import Lean.Util.LakePath
 
 namespace Slender.Server

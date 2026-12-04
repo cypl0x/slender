@@ -462,6 +462,16 @@ def scenarios : List (String × List Step) := [
     .type "n", .wait 300, .type "y", .wait 300, .type "!", .wait 1500,
     .expect buf ["theorem a (x : Nat) : x + 0 = x", "(0 + (x * y)) + (0 + y)", "s ++ \\\"x + 0\\\"", "-- x + 0 in a comment",
                  "Nat :=\\n  0 + (x * 2)\\n"]]),
+  -- Normal forms side by side: a call at top level, then an expression over a hypothesis in a goal.
+  ("normal", let buf := "(with-current-buffer \"*slender-normal*\" (buffer-substring-no-properties (point-min) (point-max)))"
+    [settled, ctrl "c", ctrl "x", .type "N", .wait 800, .type "double 3", .key "Return",
+    .until_ "(get-buffer \"*slender-normal*\")", .wait 800,
+    .expect buf ["double 3\\n: Nat", "as written\\n  double 3", "unfolded once\\n  3 + 3", "head\\n  6", "full\\n  6"]]
+    ++ gotoLine 4 ++ [.chord ["alt"] "m", ctrl "c", ctrl "x", .type "N", .wait 800, .type "xs ++ []", .key "Return", .wait 2500,
+    .shot "j10-normal",
+    .expect buf ["xs ++ []\\n: List Nat", "Read in the goal at line 4, with its hypotheses.", "simp\\n  xs\\n"],
+    ctrl "c", ctrl "x", .type "N", .wait 800, .key "Return", .wait 2500,
+    .expect buf ["The goal at line 4", "as written\\n  (xs ++ []).length = double 1", "simp\\n"]]),
   -- A value taken apart: a pair, a structure in it, a list in that, an element of the list.
   ("inspect", let buf := "(with-current-buffer \"*slender-inspect*\" (buffer-substring-no-properties (point-min) (point-max)))"
     [settled] ++ gotoLine 21 ++ [ctrl "c", ctrl "x", .type "j", .wait 800, .type "pair", .key "Return",
@@ -803,6 +813,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
     else if name == "imports" then "test/imports.lean"
+    else if name == "normal" then "test/normal.lean"
     else if name == "search" then "test/search.lean"
     else if name == "inspect" then "test/inspect.lean"
     else if name == "run" then "test/run.lean"

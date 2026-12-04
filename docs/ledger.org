@@ -71,6 +71,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Templates with fields for tactics, terms and declarations | drive:snippet                                  |
 | A value taken apart, part by part            | drive:inspect                                             |
 | Search and replace by syntax, with placeholders | drive:search                                          |
+| Normal forms of an expression, every strength side by side | drive:normal                               |
 | Run the main of a file or a Lake target      | drive:run                                                 |
 | What each import is there for, with removal  | drive:imports                                             |
 | Move a piece of syntax among its neighbours, raise a term | drive:move                                                |
