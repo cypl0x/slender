@@ -109,6 +109,8 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Stock Lean server as a fallback            | V      |
 | Doctor, error explanations, menu           | V      |
 | Type of each step of a growing selection    | V, =slender-expand-selection= |
+| Describe a constant in one buffer           | V, =slender-describe= |
+| Peek at a definition under the line        | V, =slender-peek= |
 | Macro and notation expansion, step by step | V, =slender-macro-expand= |
 | Tests of a file, with output accepted       | V, =slender-tests= |
 

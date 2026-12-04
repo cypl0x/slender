@@ -564,6 +564,231 @@ made of it, in the order Lean took them, as macrostep shows for Lisp."
         (message "No macro or notation expands here")
       (slender--expand-show steps name))))
 
+;;; Describe and peek
+
+(defvar slender--font-lock)
+(defvar slender-mode-syntax-table)
+
+(defcustom slender-peek-lines 14
+  "How many lines of a definition `slender-peek' shows at most."
+  :type 'integer :group 'slender)
+
+(defcustom slender-describe-source-lines 40
+  "How many lines of source `slender-describe' shows at most."
+  :type 'integer :group 'slender)
+
+(defface slender-describe-heading '((t :inherit (bold font-lock-keyword-face)))
+  "Face of the section headings in a description." :group 'slender)
+
+(defface slender-peek '((t :inherit secondary-selection :extend t))
+  "Face behind the definition `slender-peek' shows under the line." :group 'slender)
+
+(defvar-local slender-describe--origin nil
+  "Marker in the source buffer a description was asked from.")
+(defvar-local slender-describe--data nil "What this buffer describes.")
+(defvar-local slender-describe--history nil "Names described before this one here.")
+(defvar-local slender--peek-overlay nil "Overlay of the peek shown in this buffer.")
+
+(defun slender--code (string)
+  "Return STRING fontified as Lean code, by keywords alone."
+  (with-temp-buffer
+    (insert string)
+    (set-syntax-table slender-mode-syntax-table)
+    (setq-local font-lock-defaults '(slender--font-lock))
+    (font-lock-ensure)
+    (buffer-string)))
+
+(defun slender--describe-fetch (&optional name)
+  "Return the description of NAME, or of the constant at point, or nil."
+  (slender--call "Slender.describe"
+                 (list :position (slender-doc-position) :name (or name ""))))
+
+(defun slender--describe-source (data limit)
+  "Return the source of the constant in DATA as (TEXT . MORE), or nil.
+TEXT has at most LIMIT lines and MORE is how many were left out."
+  (let ((uri (plist-get data :uri))
+        (first (plist-get data :line)) (last (plist-get data :endLine)))
+    (when (and (stringp uri) (not (string-empty-p uri)) (<= first last))
+      (let* ((file (slender--file-of-uri uri))
+             (shown (min (1+ (- last first)) limit))
+             (take (lambda ()
+                     (save-excursion
+                       (save-restriction
+                         (widen)
+                         (goto-char (point-min))
+                         (forward-line first)
+                         (buffer-substring-no-properties
+                          (point) (progn (forward-line shown) (point))))))))
+        (when-let* ((text (cond ((find-buffer-visiting file)
+                                 (with-current-buffer (find-buffer-visiting file) (funcall take)))
+                                ((file-readable-p file)
+                                 (with-temp-buffer
+                                   (insert-file-contents file)
+                                   (funcall take))))))
+          (cons (string-trim-right text) (- (1+ (- last first)) shown)))))))
+
+(defun slender--describe-goto (data)
+  "Go to the source of the constant in DATA."
+  (let ((uri (plist-get data :uri)))
+    (if (or (not (stringp uri)) (string-empty-p uri))
+        (user-error "No source for %s" (plist-get data :name))
+      (xref-push-marker-stack)
+      (pop-to-buffer (find-file-noselect (slender--file-of-uri uri)))
+      (goto-char (point-min))
+      (forward-line (plist-get data :line)))))
+
+(defun slender--describe-name-button (name)
+  "Insert NAME as a button that describes it."
+  (insert-text-button name 'follow-link t 'help-echo "Describe this"
+                      'action (lambda (_) (slender--describe-show name t))))
+
+(defun slender--describe-section (title names &optional note)
+  "Insert the section TITLE listing NAMES as buttons, with NOTE after the title."
+  (unless (seq-empty-p names)
+    (insert "\n" (propertize title 'face 'slender-describe-heading) (or note "") "\n")
+    (seq-doseq (n names)
+      (insert "  ")
+      (slender--describe-name-button n)
+      (insert "\n"))))
+
+(defun slender--describe-render (data)
+  "Draw the description DATA in the current buffer."
+  (let ((inhibit-read-only t)
+        (module (plist-get data :module)))
+    (erase-buffer)
+    (insert (propertize (plist-get data :name) 'face 'bold) "  "
+            (propertize (plist-get data :kind) 'face 'slender-describe-heading)
+            (if (string-empty-p module) "  in this file" (concat "  in " module)) "\n\n"
+            (slender--code (plist-get data :signature)) "\n")
+    (unless (string-empty-p (plist-get data :doc))
+      (insert "\n" (propertize "Documentation" 'face 'slender-describe-heading) "\n"
+              (replace-regexp-in-string "^" "  " (string-trim (plist-get data :doc))) "\n"))
+    (dolist (part '((:ctors . "Constructors") (:fields . "Fields")))
+      (unless (seq-empty-p (plist-get data (car part)))
+        (insert "\n" (propertize (cdr part) 'face 'slender-describe-heading) "\n")
+        (seq-doseq (line (plist-get data (car part)))
+          (insert "  " (slender--code line) "\n"))))
+    (let ((shown (length (plist-get data :instances))) (all (plist-get data :instanceCount)))
+      (slender--describe-section "Instances" (plist-get data :instances)
+                                 (if (< shown all) (format " (%d of %d)" shown all)
+                                   (format " (%d)" all))))
+    (slender--describe-section "Axioms" (plist-get data :axioms))
+    (slender--describe-section "Used in this file by" (plist-get data :usedBy))
+    (when-let* ((source (slender--describe-source data slender-describe-source-lines)))
+      (insert "\n")
+      (insert-text-button "Source" 'face 'slender-describe-heading 'follow-link t
+                          'help-echo "Go to the source"
+                          'action (lambda (_) (slender--describe-goto data)))
+      (insert (format "  line %d\n" (1+ (plist-get data :line)))
+              (slender--code (car source)) "\n")
+      (when (> (cdr source) 0)
+        (insert (propertize (format "… %d more line(s)\n" (cdr source)) 'face 'shadow))))
+    (goto-char (point-min))))
+
+(defun slender--describe-show (name &optional push)
+  "Describe NAME in the description buffer, asked from where the first one was.
+With PUSH, remember what was shown, for `slender-describe-back'."
+  (let ((origin slender-describe--origin)
+        (before (plist-get slender-describe--data :name)))
+    (unless (and origin (buffer-live-p (marker-buffer origin)))
+      (user-error "The buffer this was asked from is gone"))
+    (let ((data (with-current-buffer (marker-buffer origin)
+                  (save-excursion (goto-char origin) (slender--describe-fetch name)))))
+      (unless data (user-error "Lean knows no constant %s here" name))
+      (when (and push before) (push before slender-describe--history))
+      (setq slender-describe--data data)
+      (slender--describe-render data))))
+
+(defun slender-describe-source ()
+  "Go to the source of what this buffer describes."
+  (interactive)
+  (slender--describe-goto slender-describe--data))
+
+(defun slender-describe-back ()
+  "Describe what this buffer described before."
+  (interactive)
+  (if-let* ((name (pop slender-describe--history)))
+      (slender--describe-show name)
+    (user-error "Nothing described before this")))
+
+(defvar-keymap slender-describe-mode-map
+  :doc "Keymap of a description."
+  "TAB" #'forward-button
+  "<backtab>" #'backward-button
+  "s" #'slender-describe-source
+  "l" #'slender-describe-back)
+
+(define-derived-mode slender-describe-mode special-mode "Slender-Describe"
+  "Mode of the buffer `slender-describe' shows.")
+
+(defun slender-describe (&optional name)
+  "Describe the constant at point in a buffer of its own.
+It shows what the constant is, its signature and documentation, its
+constructors or fields, the instances of a class, the axioms it rests
+on, who uses it in this file, and its source, as helpful shows a
+Lisp function.  Names are buttons that describe them in turn.
+With a prefix argument, or where no constant stands, ask for NAME."
+  (interactive
+   (list (when current-prefix-arg
+           (read-string "Describe: " (thing-at-point 'symbol t)))))
+  (slender-require-server)
+  (let* ((origin (point-marker))
+         (data (or (slender--describe-fetch name)
+                   (and (not name)
+                        (slender--describe-fetch
+                         (read-string "Describe: " (thing-at-point 'symbol t)))))))
+    (unless data (user-error "Lean knows no such constant here"))
+    (with-current-buffer (get-buffer-create "*slender-describe*")
+      (slender-describe-mode)
+      (setq slender-describe--origin origin slender-describe--data data
+            slender-describe--history nil)
+      (slender--describe-render data)
+      (pop-to-buffer (current-buffer)))))
+
+(defun slender--peek-hide ()
+  "Remove the peek of this buffer, unless the command asks for one again."
+  (unless (eq this-command 'slender-peek)
+    (when slender--peek-overlay
+      (delete-overlay slender--peek-overlay)
+      (setq slender--peek-overlay nil))
+    (remove-hook 'pre-command-hook #'slender--peek-hide t)))
+
+(defun slender-peek ()
+  "Show the definition of the constant at point under this line.
+The text stays where it is; the next command takes the peek away, and
+calling this again while it shows goes to the source instead.  Where
+there is no source to read, it shows the signature and documentation."
+  (interactive)
+  (slender-require-server)
+  (if (overlayp slender--peek-overlay)
+      (let ((data (overlay-get slender--peek-overlay 'slender-data)))
+        (let ((this-command 'ignore)) (slender--peek-hide))
+        (slender--describe-goto data))
+    (let* ((data (or (slender--describe-fetch) (user-error "No constant here")))
+           (source (slender--describe-source data slender-peek-lines))
+           (text (if source
+                     (concat (slender--code (car source))
+                             (when (> (cdr source) 0)
+                               (propertize (format "\n… %d more line(s)" (cdr source))
+                                           'face 'shadow)))
+                   (concat (slender--code (plist-get data :signature))
+                           (unless (string-empty-p (plist-get data :doc))
+                             (concat "\n" (string-trim (plist-get data :doc)))))))
+           (where (if (string-empty-p (plist-get data :module)) "this file"
+                    (plist-get data :module)))
+           (block (concat (propertize (format "%s  %s, line %d" (plist-get data :name) where
+                                              (1+ (plist-get data :line)))
+                                      'face 'shadow)
+                          "\n" text "\n"))
+           (at-end (= (line-end-position) (point-max)))
+           (ov (if at-end (make-overlay (point-max) (point-max))
+                 (make-overlay (line-beginning-position 2) (line-beginning-position 2)))))
+      (add-face-text-property 0 (length block) 'slender-peek t block)
+      (overlay-put ov (if at-end 'after-string 'before-string) (if at-end (concat "\n" block) block))
+      (overlay-put ov 'slender-data data)
+      (setq slender--peek-overlay ov)
+      (add-hook 'pre-command-hook #'slender--peek-hide nil t))))
+
 ;;; Minimize
 
 (defun slender-minimize ()

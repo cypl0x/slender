@@ -355,6 +355,8 @@ C-c C-g     SPC m n     ‘slender-next-step’
 C-c C-z     SPC m p s   ‘slender-case-split’
 C-c C-x u   SPC m p u   ‘slender-lemma-steps’
 C-c C-x e   SPC m X     ‘slender-macro-expand’
+C-c C-x ?   SPC m K     ‘slender-describe’
+C-c C-x .   SPC m P     ‘slender-peek’
 C-c C-x r   SPC m c T   ‘slender-tests’
 C-c C-l     SPC m p l   ‘slender-extract-lemma’
 C-c C-n     ]g          ‘slender-step-forward’
@@ -443,6 +445,16 @@ above the declaration.
    ‘slender-macro-expand’ shows how the macros and notations at point
 expand, one step at a time: for each, the syntax it saw and what it
 made, in the order Lean took them.
+
+   ‘slender-describe’ shows everything about the constant at point in
+one buffer, as helpful does for Emacs Lisp: what it is, its signature
+and documentation, its constructors or fields, the instances of a class,
+the axioms it rests on, who uses it in this file, and its source.  Names
+are buttons that describe them in turn; ‘l’ (‘slender-describe-back’)
+goes back and ‘s’ (‘slender-describe-source’) to the source.  With a
+prefix argument it asks for a name.  ‘slender-peek’ shows the definition
+under the current line without leaving the buffer; the next command
+takes it away, and a second ‘slender-peek’ goes to the source.
 
    ‘slender-tests’ lists the tests of the file, ‘#guard_msgs’ and
 ‘#guard’, and whether each holds.  ‘RET’ (‘slender-tests-goto’) goes to
@@ -841,6 +853,8 @@ Option                            Default               Meaning
 ‘slender-diagnostics-ui’          flymake               ‘flymake’, ‘flycheck’, or nil
 ‘slender-progress-symbols’        ⏳ ◴ …                Checking mark; first one with a font is shown
 ‘slender-selection-show-type’     t                     Growing the selection shows the type of the selected term
+‘slender-peek-lines’              14                    Lines of a definition a peek shows at most
+‘slender-describe-source-lines’   40                    Lines of source a description shows at most
 ‘slender-symbol-fonts’            DejaVu Sans Mono, …   Text fonts for ✝, so it is not drawn as an emoji
 ‘slender-live-imports’            t                     Imports see unsaved text
 ‘slender-live-delay’              1.0                   Rest before compiling for that
@@ -941,35 +955,35 @@ Node: Tiers9004
 Node: Unsaved edits across files9440
 Node: Reading and navigating9911
 Node: Proving11623
-Node: Semantic tokens in the echo area and the panel12527
-Node: The goal panel13748
-Node: Writing proofs15426
-Node: Fixing errors17074
-Node: Is the statement any good?17945
-Node: Testing statements18412
-Node: Hardening proofs19754
-Node: Minimizing proofs20292
-Node: Running code20664
-Node: Evaluating21285
-Node: Watches21664
-Node: Recording a run22296
-Node: Logpoints23616
-Node: Reviewing changes23909
-Node: Semantic diff24362
-Node: Trust25220
-Node: Performance25935
-Node: Projects and files27054
-Node: Working with other packages27630
-Node: Completion and search27914
-Node: Diagnostics28253
-Node: Org28550
-Node: Doom Emacs (1)28834
-Node: AI agents29468
-Node: Customization30005
-Node: Troubleshooting32569
-Node: Developing slender33700
-Node: Limits34337
-Node: Index35046
+Node: Semantic tokens in the echo area and the panel12617
+Node: The goal panel13838
+Node: Writing proofs15516
+Node: Fixing errors17822
+Node: Is the statement any good?18693
+Node: Testing statements19160
+Node: Hardening proofs20502
+Node: Minimizing proofs21040
+Node: Running code21412
+Node: Evaluating22033
+Node: Watches22412
+Node: Recording a run23044
+Node: Logpoints24364
+Node: Reviewing changes24657
+Node: Semantic diff25110
+Node: Trust25968
+Node: Performance26683
+Node: Projects and files27802
+Node: Working with other packages28378
+Node: Completion and search28662
+Node: Diagnostics29001
+Node: Org29298
+Node: Doom Emacs (1)29582
+Node: AI agents30216
+Node: Customization30753
+Node: Troubleshooting33524
+Node: Developing slender34655
+Node: Limits35292
+Node: Index36001
 
 End Tag Table
 

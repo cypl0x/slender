@@ -145,6 +145,8 @@
         :desc "Document preview"  "o" #'slender-preview
         :desc "How to type this"  "k" #'slender-input-show
         :desc "Expand macro"      "X" #'slender-macro-expand
+        :desc "Describe constant" "K" #'slender-describe
+        :desc "Peek at definition" "P" #'slender-peek
         (:prefix ("p" . "proof")
          :desc "Tree"             "t" #'slender-proof-tree
          :desc "Split on"         "s" #'slender-case-split
@@ -178,6 +180,13 @@
         :n "a"   #'slender-tests-accept
         :n "A"   #'slender-tests-accept-all
         :n "gr"  #'slender-tests-refresh
+        :n "q"   #'quit-window)
+
+  (map! :map slender-describe-mode-map
+        :n "TAB" #'forward-button
+        :n "<backtab>" #'backward-button
+        :n "s"   #'slender-describe-source
+        :n "l"   #'slender-describe-back
         :n "q"   #'quit-window)
 
   (map! :map slender-panel-mode-map

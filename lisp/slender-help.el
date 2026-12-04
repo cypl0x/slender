@@ -147,6 +147,8 @@
     ("u" "Steps from a lemma" slender-lemma-steps)
     ("X" "Expand macro" slender-macro-expand)
     ("j" "Tests of the file" slender-tests)
+    ("K" "Describe constant" slender-describe)
+    ("P" "Peek at definition" slender-peek)
     ("l" "Lemma from goal" slender-extract-lemma)
     ("m" "Minimize" slender-minimize)
     ("v" "Lens" slender-lens-mode)

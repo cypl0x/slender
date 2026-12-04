@@ -25,6 +25,7 @@ import Slender.Server.Hover
 import Slender.Server.Structure
 import Slender.Server.Refactor
 import Slender.Server.Expand
+import Slender.Server.Describe
 import Lean.Util.LakePath
 
 namespace Slender.Server

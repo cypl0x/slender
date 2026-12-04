@@ -397,6 +397,17 @@ def scenarios : List (String × List Step) := [
     ctrl "c", ctrl "@", .wait 1200, .shot "i6-selection-type",
     .expect "(list (with-current-buffer \"expand.lean\" (buffer-substring-no-properties (region-beginning) (region-end))) (current-message))"
       ["twice 2", ": Nat"]]),
+  -- One buffer about a constant, as helpful has it, and its definition under the line as a peek.
+  ("describe", [settled] ++ gotoLine 19 ++ [ctrl "e", ctrl "b", ctrl "b", ctrl "b", ctrl "c", ctrl "x", .type "?",
+    .until_ "(get-buffer \"*slender-describe*\")", .wait 500, .shot "i7-describe",
+    .expect "(with-current-buffer \"*slender-describe*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["Demo.size_pos  theorem  in this file", "Demo.size_pos (t : Tree) : size t > 0", "sorryAx",
+       "Used in this file by\\n  Demo.usesSorry", "Source  line 11", "  sorry"],
+    ctrl "x", .type "o", .wait 300, ctrl "c", ctrl "x", .type ".", .wait 1500, .shot "i8-peek",
+    .expect "(with-current-buffer \"craft.lean\" (substring-no-properties (or (overlay-get slender--peek-overlay 'before-string) \"\")))"
+      ["Demo.size_pos  this file, line 11", "theorem size_pos (t : Tree) : size t > 0 := by"],
+    ctrl "f", .wait 300,
+    .expect "(with-current-buffer \"craft.lean\" (format \"%s\" slender--peek-overlay))" ["nil"]]),
   -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
   -- fit is refused, one that does leaves its goals written down, checked.
   ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",
@@ -675,7 +686,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then "test/pinned/Main.lean"
-    else if name == "craft" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
+    else if name == "craft" || name == "describe" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
   let desktop ← desktopEnv
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]

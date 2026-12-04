@@ -218,6 +218,8 @@ does not render Verso.
 | C-c C-z   | SPC m p s   | =slender-case-split=                  |
 | C-c C-x u | SPC m p u   | =slender-lemma-steps=                 |
 | C-c C-x e | SPC m X     | =slender-macro-expand=                |
+| C-c C-x ? | SPC m K     | =slender-describe=                    |
+| C-c C-x . | SPC m P     | =slender-peek=                        |
 | C-c C-x r | SPC m c T   | =slender-tests=                       |
 | C-c C-l   | SPC m p l   | =slender-extract-lemma=               |
 | C-c C-n   | ]g          | =slender-step-forward=                |
@@ -276,6 +278,14 @@ goal at point into a lemma above the declaration.
 
 =slender-macro-expand= shows how the macros and notations at point expand, one step at a time:
 for each, the syntax it saw and what it made, in the order Lean took them.
+
+=slender-describe= shows everything about the constant at point in one buffer, as helpful does
+for Emacs Lisp: what it is, its signature and documentation, its constructors or fields, the
+instances of a class, the axioms it rests on, who uses it in this file, and its source. Names
+are buttons that describe them in turn; =l= (=slender-describe-back=) goes back and =s=
+(=slender-describe-source=) to the source. With a prefix argument it asks for a name.
+=slender-peek= shows the definition under the current line without leaving the buffer; the
+next command takes it away, and a second =slender-peek= goes to the source.
 
 =slender-tests= lists the tests of the file, =#guard_msgs= and =#guard=, and whether each
 holds. =RET= (=slender-tests-goto=) goes to a test, =a= (=slender-tests-accept=) writes the
@@ -555,6 +565,8 @@ All options are in the customize group =slender=.
 | =slender-diagnostics-ui=          | flymake     | =flymake=, =flycheck=, or nil                     |
 | =slender-progress-symbols=        | ⏳ ◴ …      | Checking mark; first one with a font is shown |
 | =slender-selection-show-type=   | t                   | Growing the selection shows the type of the selected term |
+| =slender-peek-lines=            | 14                  | Lines of a definition a peek shows at most |
+| =slender-describe-source-lines= | 40                 | Lines of source a description shows at most |
 | =slender-symbol-fonts=           | DejaVu Sans Mono, … | Text fonts for ✝, so it is not drawn as an emoji |
 | =slender-live-imports=            | t           | Imports see unsaved text                      |
 | =slender-live-delay=              | 1.0         | Rest before compiling for that                |
