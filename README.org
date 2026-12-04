@@ -285,7 +285,7 @@ Inside =nix develop=:
 | =lake exe tasks doom=       | drive the Doom module in that Doom                            |
 | =lake exe tasks shots=      | make the screenshots again                                    |
 | =lake exe tasks tour=       | make the tour again                                           |
-| =lake exe tasks mcp-agent=  | a live Claude Code session with only the MCP server's tools     |
+| =lake exe tasks mcp-agent=  | a live Claude Code session with only the MCP server's tools   |
 
 The scenarios start Emacs in a headless Wayland compositor, type with real key events, and take
 screenshots. [[file:docs/ledger.org][docs/ledger.org]] names the test behind each claim of the feature matrix.
