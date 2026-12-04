@@ -77,7 +77,7 @@ Only vscode-lean4 has user widgets, by running JavaScript. Emacs cannot, short o
 | Per-line verification gutter        | Dafny               | V, fringe marks per proof       |
 | Counterexamples                     | Dafny               | V, arithmetic goals via =omega= |
 | Binding-aware fontification         | Elisp (Emacs 31)    | V, stronger: from the elaborator |
-| Unification-derived steps           | Yamma, mmj2         | -                               |
+| Unification-derived steps           | Yamma, mmj2         | V, =slender-lemma-steps=: the goals a named lemma leaves, as checked steps |
 | Whole-document goals, memory in hover | rocq-lsp          | V, =slender-document-goals=; time and heartbeats of each tactic in hover after =slender-profile=, not always |
 
 * Beyond the systems above

@@ -147,6 +147,7 @@
         (:prefix ("p" . "proof")
          :desc "Tree"             "t" #'slender-proof-tree
          :desc "Split on"         "s" #'slender-case-split
+         :desc "Steps from lemma" "u" #'slender-lemma-steps
          :desc "Minimize"         "m" #'slender-minimize
          :desc "Lemma from goal"  "l" #'slender-extract-lemma
          :desc "Fix all"          "f" #'slender-fix-all

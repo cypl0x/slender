@@ -351,6 +351,7 @@ Key         Doom        Command
 C-c C-i     SPC m i     ‘slender-panel-toggle’
 C-c C-g     SPC m n     ‘slender-next-step’
 C-c C-z     SPC m p s   ‘slender-case-split’
+C-c C-x u   SPC m p u   ‘slender-lemma-steps’
 C-c C-l     SPC m p l   ‘slender-extract-lemma’
 C-c C-n     ]g          ‘slender-step-forward’
 C-c C-u     [g          ‘slender-step-backward’
@@ -430,8 +431,10 @@ File: slender.info,  Node: Writing proofs,  Prev: The goal panel,  Up: Proving
 ‘slender-next-step’ shows the next tactics that work, each with the goal
 it would leave, and inserts the one you choose.  ‘slender-case-split’
 splits on a variable with one alternative per constructor.
-‘slender-extract-lemma’ turns the goal at point into a lemma above the
-declaration.
+‘slender-lemma-steps’ applies a lemma you name and writes down each goal
+it leaves as a step, with ‘show’ and ‘sorry’, checked before it is
+inserted.  ‘slender-extract-lemma’ turns the goal at point into a lemma
+above the declaration.
 
    ‘slender-step-forward’ and ‘slender-step-backward’ walk a finished
 proof one tactic at a time, with the panel following.
@@ -921,35 +924,35 @@ Node: Tiers9004
 Node: Unsaved edits across files9440
 Node: Reading and navigating9911
 Node: Proving11512
-Node: Semantic tokens in the echo area and the panel12271
-Node: The goal panel13492
-Node: Writing proofs15170
-Node: Fixing errors16066
-Node: Is the statement any good?16937
-Node: Testing statements17404
-Node: Hardening proofs18746
-Node: Minimizing proofs19284
-Node: Running code19656
-Node: Evaluating20277
-Node: Watches20656
-Node: Recording a run21288
-Node: Logpoints22608
-Node: Reviewing changes22901
-Node: Semantic diff23354
-Node: Trust24212
-Node: Performance24927
-Node: Projects and files26046
-Node: Working with other packages26622
-Node: Completion and search26906
-Node: Diagnostics27245
-Node: Org27542
-Node: Doom Emacs (1)27826
-Node: AI agents28460
-Node: Customization28997
-Node: Troubleshooting31078
-Node: Developing slender32209
-Node: Limits32846
-Node: Index33555
+Node: Semantic tokens in the echo area and the panel12321
+Node: The goal panel13542
+Node: Writing proofs15220
+Node: Fixing errors16279
+Node: Is the statement any good?17150
+Node: Testing statements17617
+Node: Hardening proofs18959
+Node: Minimizing proofs19497
+Node: Running code19869
+Node: Evaluating20490
+Node: Watches20869
+Node: Recording a run21501
+Node: Logpoints22821
+Node: Reviewing changes23114
+Node: Semantic diff23567
+Node: Trust24425
+Node: Performance25140
+Node: Projects and files26259
+Node: Working with other packages26835
+Node: Completion and search27119
+Node: Diagnostics27458
+Node: Org27755
+Node: Doom Emacs (1)28039
+Node: AI agents28673
+Node: Customization29210
+Node: Troubleshooting31291
+Node: Developing slender32422
+Node: Limits33059
+Node: Index33768
 
 End Tag Table
 

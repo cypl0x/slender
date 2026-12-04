@@ -214,6 +214,7 @@ does not render Verso.
 | C-c C-i   | SPC m i     | =slender-panel-toggle=                |
 | C-c C-g   | SPC m n     | =slender-next-step=                   |
 | C-c C-z   | SPC m p s   | =slender-case-split=                  |
+| C-c C-x u | SPC m p u   | =slender-lemma-steps=                 |
 | C-c C-l   | SPC m p l   | =slender-extract-lemma=               |
 | C-c C-n   | ]g          | =slender-step-forward=                |
 | C-c C-u   | [g          | =slender-step-backward=               |
@@ -265,7 +266,9 @@ arithmetic goals it can also show a counterexample.
 
 =slender-next-step= shows the next tactics that work, each with the goal it would leave, and
 inserts the one you choose. =slender-case-split= splits on a variable with one alternative per
-constructor. =slender-extract-lemma= turns the goal at point into a lemma above the declaration.
+constructor. =slender-lemma-steps= applies a lemma you name and writes down each goal it leaves as
+a step, with =show= and =sorry=, checked before it is inserted. =slender-extract-lemma= turns the
+goal at point into a lemma above the declaration.
 
 =slender-step-forward= and =slender-step-backward= walk a finished proof one tactic at a time, with
 the panel following. =slender-proof-tree= shows the tactics of a declaration and their effect on

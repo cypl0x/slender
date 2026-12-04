@@ -103,6 +103,54 @@ def handleCaseSplit (p : CaseParams) : RequestM (RequestTask CaseResult) := do
       if v.errors == 0 then return { ok := true, newText, message := "" }
       else return { ok := false, newText := "", message := "\n".intercalate v.errorTexts.toList }
 
+/-! ## Steps from a lemma
+
+What Metamath's mmj2 and Yamma call unification: name the lemma, and the goals it leaves are
+derived and written down, each as a step of its own, checked before they are shown.
+-/
+
+/-- The goals left when the goal at `pos` is unified with the conclusion of the lemma `name`. -/
+private def lemmaGoals (tree : InfoTree) (text : FileMap) (pos : String.Pos.Raw) (name : String) :
+    IO (Except String (Array String)) := do
+  let some gi := (tree.goalsAt? text pos).head? | return .error "no goal here"
+  let goals := if gi.useAfter then gi.tacticInfo.goalsAfter else gi.tacticInfo.goalsBefore
+  let mctx := if gi.useAfter then gi.tacticInfo.mctxAfter else gi.tacticInfo.mctxBefore
+  let some g := goals.head? | return .error "no goal here"
+  gi.ctxInfo.runMetaM {} <| Meta.withMCtx mctx <| g.withContext do
+    let c ← try resolveGlobalConstNoOverload (mkIdent name.toName)
+      catch _ => return .error s!"no lemma {name}"
+    let e ← Meta.mkConstWithFreshMVarLevels c
+    let left ← try g.apply e
+      catch ex => return .error s!"{name} does not fit the goal: {← ex.toMessageData.toString}"
+    return .ok (← left.toArray.mapM fun g' => do
+      return (← Meta.ppExpr (← instantiateMVars (← g'.getType))).pretty 100000)
+
+def handleLemmaSteps (p : CaseParams) : RequestM (RequestTask CaseResult) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  withWaitFindSnapAtPos p.position fun snap => do
+    let pos := text.lspPosToUtf8Pos p.position
+    let some (before, containing) := snapsAround doc pos
+      | return { ok := false, newText := "", message := "not ready" }
+    match ← lemmaGoals snap.infoTree text pos p.name with
+    | .error e => return { ok := false, newText := "", message := e }
+    | .ok left =>
+      let pad := String.ofList (List.replicate p.range.start.character ' ')
+      let s := text.lspPosToUtf8Pos p.range.start
+      let e := text.lspPosToUtf8Pos p.range.end
+      -- Each goal stated with `show`; where a printed goal does not read back, without it.
+      let write (stated : Bool) := "\n".intercalate (s!"apply {p.name}" :: left.toList.map fun g =>
+        if stated then s!"{pad}· show {g}\n{pad}  sorry" else s!"{pad}· sorry")
+      let mut last := #[]
+      for stated in [true, false] do
+        let newText := write stated
+        let src := splice text.source s e newText
+        let stop := shift containing.endPos (e.byteIdx - s.byteIdx) newText.utf8ByteSize
+        let v ← Verify.check before src doc.meta.mod.toString stop
+        if v.errors == 0 then return { ok := true, newText, message := "" }
+        last := v.errorTexts
+      return { ok := false, newText := "", message := "\n".intercalate last.toList }
+
 /-! ## Minimize -/
 
 structure MinParams where
@@ -350,6 +398,7 @@ builtin_initialize
   registerBuiltinRpcProcedure `Slender.harden MinParams MinResult handleHarden
   registerBuiltinRpcProcedure `Slender.profile MinParams (Array ProfileItem) handleProfile
   registerBuiltinRpcProcedure `Slender.caseSplit CaseParams CaseResult handleCaseSplit
+  registerBuiltinRpcProcedure `Slender.lemmaSteps CaseParams CaseResult handleLemmaSteps
   registerBuiltinRpcProcedure `Slender.minimize MinParams MinResult handleMinimize
 
 end Slender.Server.Refactor

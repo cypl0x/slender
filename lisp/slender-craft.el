@@ -354,6 +354,19 @@ Replaces a `sorry' at point.  Recursive types get `induction'."
     (unless (plist-get r :ok) (user-error "%s" (plist-get r :message)))
     (slender--apply-text-edits (vector (list :range range :newText (plist-get r :newText))))))
 
+(defun slender-lemma-steps (name)
+  "Apply the lemma NAME here and write down the goals it leaves, one step each.
+Replaces a `sorry' at point.  Each goal is stated with `show', and the
+whole is checked by Lean before it is inserted, as Metamath's mmj2
+derives steps by unification."
+  (interactive (list (read-string "Lemma: ")))
+  (let* ((range (slender--edit-range))
+         (r (slender--call "Slender.lemmaSteps"
+                           (list :position (slender-doc-position) :name name :range range))))
+    (unless (plist-get r :ok) (user-error "%s" (plist-get r :message)))
+    (slender--apply-text-edits (vector (list :range range :newText (plist-get r :newText))))))
+
+
 ;;; Minimize
 
 (defun slender-minimize ()

@@ -358,6 +358,18 @@ def scenarios : List (String × List Step) := [
     ctrl "x", .type "o", .chord ["alt"] "<", .key "Tab", .key "Return", .wait 500,
     .expect "(with-current-buffer (window-buffer (selected-window)) (list (buffer-name) (line-number-at-pos)))"
       ["(\"proof.lean\" 3)"]]),
+  -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
+  -- fit is refused, one that does leaves its goals written down, checked.
+  ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",
+    ctrl "c", ctrl "x", .type "u", .wait 300, .type "Nat.mul_le_mul_left", .key "Return", .wait 2500,
+    .expect "(current-message)" ["does not fit the goal"],
+    ctrl "c", ctrl "x", .type "u", .wait 300, .type "Nat.add_le_add", .key "Return", .wait 2500,
+    .until_ "(with-current-buffer \"steps.lean\" (and (null slender-progress) (search-forward \"apply\" nil t 0) t))",
+    .wait 1500, .shot "i4-lemma-steps",
+    .expect "(with-current-buffer \"steps.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["  apply Nat.add_le_add\\n  · show x ≤ u\\n    sorry\\n  · show y ≤ v\\n    sorry"],
+    .expect "(with-current-buffer \"steps.lean\" (slender-doc-flush) (mapcar (lambda (d) (plist-get d :severity)) slender-diag--items))"
+      ["(2)"]]),
   -- Indentation as it is typed: RET indents the next line, TAB corrects one typed too deep.
   ("indent", [settled, .chord ["alt"] ">", .key "Return",
     .type "theorem t : 1 = 1 := by", .key "Return", .type "rfl", .key "Return",
@@ -604,6 +616,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "echo" || name == "latency" then "test/hover.lean"
     else if name == "spec" then "test/spec.lean"
     else if name == "indent" then "test/indent.lean"
+    else if name == "lemmasteps" then "test/steps.lean"
     else if name == "prose" then "test/prose.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
