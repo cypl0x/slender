@@ -73,7 +73,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Goal lens beside each tactic                 | drive:craft                                               |
 | Logpoints on a private copy                  | drive:log                                                 |
 | Unsaved text through imports for Lean        | task:multi                                                |
-| MCP server exposing verified tools to agents | task:mcp                                                  |
+| MCP server exposing verified tools to agents | task:mcp, task:mcp-agent                                  |
 | Statements tested, each finding proved       | drive:spec                                                |
 | Proofs pinned against library changes        | drive:harden                                              |
 | Watches that follow every edit, with history | drive:watch, ert:slender-watch-history-records-changes-only |

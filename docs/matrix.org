@@ -95,7 +95,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Goal lens beside each tactic               | V      |
 | Logpoints on a private copy                | V      |
 | Unsaved text through imports for Lean      | V      |
-| MCP server exposing verified tools to agents | T, over stdio, no live agent session |
+| MCP server exposing verified tools to agents | V, in a live Claude Code session: =lake exe tasks mcp-agent= |
 | Statements tested, each finding proved     | V, vacuous, unused or needless hypotheses, stronger conclusions, known results |
 | Proofs pinned against library changes       | V, =simp=, =dsimp=, =simp_all=, =grind=, each pin verified |
 | Watches that follow every edit, with history | V, =slender-watch-add= |

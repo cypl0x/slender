@@ -676,7 +676,7 @@ def benchSteps (client : String) (settleMs lastLine : Nat) : List Step :=
         .observe "(bench-profile-report)"]
 
 /-- Tasks that test something on their own, for the ledger. -/
-def ledgerTasks : List String := ["bench", "multi", "visible", "mcp"]
+def ledgerTasks : List String := ["bench", "multi", "visible", "mcp", "mcp-agent"]
 
 /-- The cells of each row of the Org tables in `text`, without rules and blank first cells. -/
 def tableRows (text : String) : List (List String) :=
@@ -777,6 +777,35 @@ def mcpCheck (r : Report) : IO Unit := do
     IO.println (String.ofList (l.toList.take 300))
   for want in ["lean_next_step", "Unknown", "size t > 0", "Nat.add_comm", "42", "sorryAx", "simp"] do
     unless (out.find? want).isSome do r.fail s!"mcp output lacks {want}"
+
+/--
+A live agent session against the MCP server: the latest Claude Code, with no tool but those of
+`slender mcp`, checks a file, reads a goal and asks for a fix. Not part of `check`, since it
+costs model calls; the session is kept in `build/mcp-agent/session.jsonl`.
+-/
+def mcpAgent (r : Report) : IO Unit := do
+  let dir : System.FilePath := "build/mcp-agent"
+  IO.FS.createDirAll dir
+  let cwd ← IO.currentDir
+  let config := dir / "mcp.json"
+  IO.FS.writeFile config <| "{\"mcpServers\":{\"slender\":{\"command\":\"" ++
+    (cwd / ".lake/build/bin/slender").toString ++ "\",\"args\":[\"mcp\"]}}}\n"
+  let file := (cwd / "test/craft.lean").toString
+  let prompt := s!"Use only the tools of the slender MCP server, and do not edit any file. " ++
+    s!"The file is {file}. 1) Call lean_check on it and list the errors. " ++
+    "2) Call lean_goal at line 12, column 2 and give the goal. " ++
+    "3) Call lean_fixes at line 25, column 44 and give the fix it offers. Answer in three short lines."
+  let out ← IO.Process.output {
+    cmd := "nix", cwd := dir,
+    args := #["run", "github:sadjow/claude-code-nix", "--", "--dangerously-skip-permissions",
+      "--strict-mcp-config", "--mcp-config", (cwd / config).toString,
+      "--disallowedTools", "Edit Write Bash NotebookEdit",
+      "--output-format", "stream-json", "--verbose", "-p", prompt] }
+  IO.FS.writeFile (dir / "session.jsonl") out.stdout
+  if out.exitCode != 0 then r.fail s!"mcp-agent: exit {out.exitCode}: {out.stderr.take 400}"
+  for want in ["\"status\":\"connected\"", "mcp__slender__lean_check", "mcp__slender__lean_goal",
+      "mcp__slender__lean_fixes", "Unknown identifier", "size t > 0", "Nat.add_comm"] do
+    unless (out.stdout.find? want).isSome do r.fail s!"mcp-agent: the session lacks {want}"
 
 /-- Saving a file rechecks what imports it, in a real two-file Lake project. -/
 def multiFile (r : Report) : IO Unit := do
@@ -1136,6 +1165,8 @@ def root : Command where
       run := fun p => do let r ← Report.new; doomFlags r ((p.arg? "label").getD "x"); r.finish },
     { name := "mcp", help := "talk to the MCP server as an agent would",
       run := fun _ => do let r ← Report.new; mcpCheck r; r.finish },
+    { name := "mcp-agent", help := "a live Claude Code session using only the MCP server's tools",
+      run := fun _ => do let r ← Report.new; mcpAgent r; r.finish },
     { name := "multi", help := "check cross-file rechecking in a Lake project",
       run := fun _ => do let r ← Report.new; multiFile r; r.finish },
     { name := "visible", help := "check visibility-driven checking on a long file",
