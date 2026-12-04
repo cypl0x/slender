@@ -336,9 +336,18 @@ Every line comes from elaborating that tactic on a private copy."
 
 ;;; Case split
 
+(defun slender--sorry-bounds ()
+  "Return the bounds of a `sorry' at point, or nil."
+  (let ((bounds (bounds-of-thing-at-point 'symbol)))
+    (and bounds (equal (buffer-substring-no-properties (car bounds) (cdr bounds)) "sorry")
+         bounds)))
+
 (defun slender--edit-range ()
   "Return the LSP range a generated tactic replaces at point."
-  (let ((bounds (bounds-of-thing-at-point 'symbol)))
+  (let ((bounds (or (slender--sorry-bounds)
+                    ;; Point in the indentation, as evil's `G' leaves it: the `sorry' of the line.
+                    (and (<= (current-column) (current-indentation))
+                         (save-excursion (back-to-indentation) (slender--sorry-bounds))))))
     (if (and bounds (equal (buffer-substring-no-properties (car bounds) (cdr bounds)) "sorry"))
         (list :start (slender-doc-position (car bounds)) :end (slender-doc-position (cdr bounds)))
       (let ((pos (save-excursion (back-to-indentation) (point))))

@@ -401,6 +401,17 @@
   ;; No baseline: an untracked file counts as all new.
   (should (assoc 0 (slender-trust-diff-rows nil '(("ax" "axiom" "ax"))))))
 
+(ert-deftest slender-edit-range-from-indentation ()
+  "Point in the indentation still replaces the `sorry' of the line."
+  (with-temp-buffer
+    (insert "theorem t : True := by\n  sorry\n")
+    (cl-letf (((symbol-function 'slender-doc-position)
+               (lambda (&optional p) (1- (or p (point))))))
+      (goto-char (point-min)) (forward-line 1)
+      (should (equal (slender--edit-range) '(:start 25 :end 30)))
+      (end-of-line)
+      (should (equal (slender--edit-range) '(:start 25 :end 30))))))
+
 (ert-deftest slender-code-action-prefers-verified ()
   "A checked fix is the default over an import Lean lists first."
   (let (default applied)
