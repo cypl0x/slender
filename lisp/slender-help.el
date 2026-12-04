@@ -175,6 +175,8 @@
     ("/" "Find theorem" slender-query)]
    ["Project"
     ("c" "Lake build" slender-lake-build)
+    ("!" "Run main or a Lake target" slender-run)
+    ("&" "Run the same again" slender-rerun)
     ("A" "Audit axioms" slender-audit)
     ("D" "Trust diff" slender-trust-diff)
     ("g" "Dependency graph" slender-graph)

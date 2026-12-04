@@ -450,6 +450,16 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"*slender-describe*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["Demo.size  def  in this file"]]),
   -- What each import is there for, from what elaboration left; one without use removed.
+  -- A program of the project run from its file: the main of the file, then a Lake executable.
+  ("run", let out := "(with-current-buffer \"*compilation*\" (buffer-substring-no-properties (point-min) (point-max)))"
+    [settled, ctrl "c", ctrl "x", .type "x", .wait 800, .key "Return",
+    .until_ "(with-current-buffer \"*compilation*\" (save-excursion (goto-char (point-min)) (search-forward \"finished\" nil t)))",
+    .expect out ["--run test/run.lean", "ran from the file"],
+    ctrl "u", ctrl "c", ctrl "x", .type "x", .wait 800, .type "exe slender", .key "Return", .wait 800,
+    .type "lean-version", .key "Return", .wait 1500,
+    .until_ "(with-current-buffer \"*compilation*\" (save-excursion (goto-char (point-min)) (search-forward \"finished\" nil t)))",
+    .shot "j6-run",
+    .expect out ["exe slender lean-version", "\\n4."]]),
   ("imports", [.wait 9000, settled, ctrl "c", ctrl "x", .type "o", .until_ "(get-buffer \"*slender-imports: imports.lean*\")", .wait 500,
     .shot "j4-imports",
     .expect "(with-current-buffer \"*slender-imports: imports.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
@@ -755,6 +765,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
     else if name == "imports" then "test/imports.lean"
+    else if name == "run" then "test/run.lean"
     else if name == "repair" then "test/tour.lean"
     else if name == "prose" then "test/prose.lean"
     else if name == "tracing" then "test/trace.lean"

@@ -810,3 +810,23 @@
       (slender--forget-session)
       (should-not slender-rpc--session)
       (should-not (memq timer timer-list)))))
+
+(ert-deftest slender-run-reads-the-targets-of-a-lakefile ()
+  (should (equal (slender-run--targets
+                  "package p\nlean_lib Lib\n@[default_target]\nlean_exe «my-tool» where\n  root := `Main\nscript greet (args) do\n  return 0\n@[test_driver]\nlean_exe tests\n"
+                  nil)
+                 '((lib . "Lib") (exe . "my-tool") (script . "greet") (exe . "tests")
+                   (test . "test"))))
+  (should (equal (slender-run--targets
+                  "name = \"p\"\ntestDriver = \"t\"\n\n[[lean_lib]]\nname = \"Lib\"\n\n[[lean_exe]]\nroot = \"Main\"\nname = \"tool\"\n"
+                  t)
+                 '((lib . "Lib") (exe . "tool") (test . "test")))))
+
+(ert-deftest slender-rerun-repeats-the-last-run-of-the-project ()
+  (let ((slender-run--last (make-hash-table :test #'equal)) ran)
+    (cl-letf (((symbol-function 'slender--root) (lambda () "/p/"))
+              ((symbol-function 'compile) (lambda (c &optional i) (push (list c i) ran))))
+      (should-error (slender-rerun) :type 'user-error)
+      (slender-run--start "/p/" "lake exe tool a" t)
+      (slender-rerun)
+      (should (equal ran '(("lake exe tool a" t) ("lake exe tool a" t)))))))

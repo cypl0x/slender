@@ -152,6 +152,8 @@
         :desc "Browse a namespace" "N" #'slender-browse
         :desc "Why in scope"      "y" #'slender-why-in-scope
         :desc "Raise term"        "^" #'slender-raise
+        :desc "Run main or target" "x" #'slender-run
+        :desc "Run again"         "R" #'slender-rerun
         (:prefix ("p" . "proof")
          :desc "Tree"             "t" #'slender-proof-tree
          :desc "Split on"         "s" #'slender-case-split

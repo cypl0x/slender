@@ -801,14 +801,21 @@ File: slender.info,  Node: Projects and files,  Next: Working with other package
 12 Projects and files
 *********************
 
-Key       Doom      Command
--------------------------------------------
-C-c C-c   SPC m b   ‘slender-lake-build’
+Key         Doom      Command
+---------------------------------------------
+C-c C-c     SPC m b   ‘slender-lake-build’
+C-c C-x x   SPC m x   ‘slender-run’
+C-c C-x X   SPC m R   ‘slender-rerun’
 
    ‘slender-lake-build’ runs ‘lake build’ with errors as ‘next-error’
-targets.  ‘slender-restart-file’ rechecks a file against the current
-state of its imports, and ‘slender-restart-server’ starts the server of
-the project anew.  ‘slender-start’ connects a buffer by hand.
+targets.  ‘slender-run’ runs a program of the project: the ‘main’ of
+this file, an executable or script of the lakefile, a library to build,
+the test driver.  A prefix argument asks for arguments, and
+‘slender-rerun’ runs the same again.  A program that reads its input can
+be typed to in the output buffer.  ‘slender-restart-file’ rechecks a
+file against the current state of its imports, and
+‘slender-restart-server’ starts the server of the project anew.
+‘slender-start’ connects a buffer by hand.
 
 
 File: slender.info,  Node: Working with other packages,  Next: Customization,  Prev: Projects and files,  Up: Top
@@ -1022,17 +1029,17 @@ Node: Semantic diff28001
 Node: Trust28859
 Node: Performance29574
 Node: Projects and files30693
-Node: Working with other packages31269
-Node: Completion and search31553
-Node: Diagnostics31892
-Node: Org32189
-Node: Doom Emacs (1)32473
-Node: AI agents33107
-Node: Customization33644
-Node: Troubleshooting36415
-Node: Developing slender37546
-Node: Limits38183
-Node: Index38892
+Node: Working with other packages31667
+Node: Completion and search31951
+Node: Diagnostics32290
+Node: Org32587
+Node: Doom Emacs (1)32871
+Node: AI agents33505
+Node: Customization34042
+Node: Troubleshooting36813
+Node: Developing slender37944
+Node: Limits38581
+Node: Index39290
 
 End Tag Table
 

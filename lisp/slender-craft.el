@@ -87,6 +87,106 @@
     (compile (mapconcat #'shell-quote-argument
                         (append (slender-lake-command) '("build")) " "))))
 
+;;; Runnables
+
+(defvar slender-run--last (make-hash-table :test #'equal)
+  "The last command run in each project, as (COMMAND . INTERACTIVE), by root.")
+
+(defun slender-run--targets (text toml)
+  "Return what the lakefile TEXT declares, as a list of (KIND . NAME).
+KIND is `exe', `lib', `script' or `test'.  TOML says that TEXT is a
+lakefile.toml and not a lakefile.lean."
+  (let (out)
+    (with-temp-buffer
+      (insert text)
+      (goto-char (point-min))
+      (if toml
+          (while (re-search-forward "^\\[\\[lean_\\(exe\\|lib\\)\\]\\]" nil t)
+            (let ((kind (intern (match-string 1)))
+                  (end (save-excursion (if (re-search-forward "^\\[" nil t) (point) (point-max)))))
+              (when (re-search-forward "^name\\s-*=\\s-*\"\\([^\"]+\\)\"" end t)
+                (push (cons kind (match-string 1)) out))))
+        (while (re-search-forward
+                "^\\(lean_exe\\|lean_lib\\|script\\)\\s-+«?\\([^ \t\n»]+\\)" nil t)
+          (push (cons (pcase (match-string 1)
+                        ("lean_exe" 'exe) ("lean_lib" 'lib) (_ 'script))
+                      (match-string 2))
+                out)))
+      (goto-char (point-min))
+      (when (re-search-forward "^\\(?:@\\[test_driver\\]\\|testDriver\\s-*=\\)" nil t)
+        (push (cons 'test "test") out)))
+    (nreverse out)))
+
+(defun slender-run--candidates ()
+  "Return the runnables here, as a list of (LABEL COMMAND INTERACTIVE).
+The program of this file comes first, then what the lakefile declares."
+  (let* ((root (slender--root))
+         (lake (slender-lake-command))
+         (lean (if (executable-find slender-program) (list slender-program "lean") '("lean")))
+         (file (seq-find #'file-exists-p
+                         (list (expand-file-name "lakefile.lean" root)
+                               (expand-file-name "lakefile.toml" root))))
+         (targets (and file (slender-run--targets
+                             (with-temp-buffer (insert-file-contents file) (buffer-string))
+                             (string-suffix-p ".toml" file)))))
+    (append
+     (and buffer-file-name
+          (save-excursion
+            (goto-char (point-min))
+            (re-search-forward "^\\(?:unsafe \\|partial \\)*def main\\_>" nil t))
+          (list (list (format "main of %s" (file-name-nondirectory buffer-file-name))
+                      (append lake '("env") lean
+                              (list "--run" (file-relative-name buffer-file-name root)))
+                      t)))
+     (mapcar (pcase-lambda (`(,kind . ,name))
+               (pcase kind
+                 ('exe (list (format "exe %s" name) (append lake (list "exe" name)) t))
+                 ('script (list (format "script %s" name) (append lake (list "run" name)) t))
+                 ('lib (list (format "build %s" name) (append lake (list "build" name)) nil))
+                 (_ (list "test" (append lake '("test")) nil))))
+             targets)
+     (list (list "build" (append lake '("build")) nil)))))
+
+(defun slender-run--start (root command interactive)
+  "Run COMMAND, a string, in ROOT; INTERACTIVE gives the program a terminal."
+  (puthash root (cons command interactive) slender-run--last)
+  (let ((default-directory root))
+    (compile command interactive)))
+
+(defun slender-run (&optional ask)
+  "Run a program of this project: the `main' of this file, or a Lake target.
+The choices are the `main' of the file, when it has one, each
+executable, script and library of the lakefile, the test driver, and
+the whole build.  With a prefix argument ASK for arguments to pass.
+Output goes to a compilation buffer: errors are `next-error' targets,
+and a program that reads its input can be typed to.
+`slender-rerun' runs the same again."
+  (interactive "P")
+  (let* ((root (slender--root))
+         (all (slender-run--candidates))
+         (labels (mapcar #'car all))
+         (choice (completing-read
+                  (format "Run (default %s): " (car labels))
+                  (lambda (string pred action)
+                    (if (eq action 'metadata)
+                        '(metadata (display-sort-function . identity)
+                                   (cycle-sort-function . identity))
+                      (complete-with-action action labels string pred)))
+                  nil t nil nil (car labels)))
+         (entry (assoc choice all))
+         (args (if ask (read-string (format "Arguments for %s: " choice)) ""))
+         (command (concat (mapconcat #'shell-quote-argument (nth 1 entry) " ")
+                          (if (string-empty-p args) "" (concat " " args)))))
+    (slender-run--start root command (nth 2 entry))))
+
+(defun slender-rerun ()
+  "Run again what `slender-run' ran last in this project."
+  (interactive)
+  (let* ((root (slender--root))
+         (last (or (gethash root slender-run--last)
+                   (user-error "Nothing was run here yet: M-x slender-run"))))
+    (slender-run--start root (car last) (cdr last))))
+
 ;;; Selection by syntax
 
 (defvar-local slender--selection nil "Ranges (BEG . END) of the current walk, innermost first.")
