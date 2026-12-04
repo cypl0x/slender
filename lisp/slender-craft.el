@@ -511,7 +511,10 @@ failing `#guard_msgs', through Lean's own update; `A' does it for all."
       (setq slender-tests--source source)
       (slender-tests--render)
       ;; Selected, as ERT selects its results: what is done next is done in the list.
-      (pop-to-buffer (current-buffer)))))
+      (pop-to-buffer (current-buffer))
+      ;; A window that showed the list before keeps its own point: on the first test.
+      (goto-char (point-min))
+      (forward-line 2))))
 
 ;;; Macro expansion
 
