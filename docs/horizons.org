@@ -1,0 +1,60 @@
+#+title: Horizons: what the best Emacs integrations have that slender does not
+#+date: 2026-12-04
+
+Compared with the strongest Emacs integrations of other languages, from their manuals. What
+slender already has is in [[file:matrix.org][matrix.org]] and left out here, except where the other tool goes
+further. Each row is a candidate, not a promise; claims about another tool are checked
+against its manual before a row is built.
+
+Status: *-* missing, *partly* some of it exists.
+
+* The integrations compared
+
+| Integration      | Language       | Known for                                                    |
+|------------------+----------------+--------------------------------------------------------------|
+| agda2-mode       | Agda           | holes as the unit of work; the prover drives the editing      |
+| Emacs Lisp       | Elisp          | everything live: eval, edebug, macrostep, describe, ERT        |
+| SLIME, SLY       | Common Lisp    | inspector, debugger with restarts, macroexpand, stickers      |
+| CIDER            | Clojure        | inline results, debugger, test reports, enlighten, inspector  |
+| Proof General, company-coq | Rocq | script stepping, snippets, peeks of definitions            |
+| haskell-mode, HLS | Haskell       | hole fits, eval in comments, hoogle, hlint                    |
+| rust-analyzer    | Rust           | runnables, macro expansion, structural search and replace     |
+| merlin           | OCaml          | type of the enclosing expression, grown step by step          |
+| idris2-mode      | Idris 2        | add clause, make with, proof search                           |
+
+* Candidates
+
+| Candidate                                         | Best at                    | slender | Lean has the data |
+|---------------------------------------------------+----------------------------+---------+-------------------|
+| Expand the macro or notation at point, step by step | macrostep, SLIME, rust-analyzer | -  | yes, macro expansion nodes of the info tree |
+| Tests: run =#guard_msgs= and =#guard= of a file or project, report, rerun failed, jump | ERT, CIDER | - | yes |
+| Accept actual output into =#guard_msgs=, as a snapshot update | HLS eval, ERT | -  | yes               |
+| Inspector: drill into an =#eval= value, field by field | SLIME, CIDER             | -       | partly, =Repr=, =ToExpr= |
+| Type of the enclosing term, grown with each key   | merlin                     | partly: selection grows, no type shown | yes |
+| Peek: definition or docs inline, without leaving the buffer | company-coq, lsp-ui | -   | yes               |
+| Next and previous hole (=sorry=, =?_=), list of open holes | agda2-mode          | partly: document goals | yes        |
+| Give with check: the type of a term against the goal before it is inserted | agda2-mode | partly: =slender-eval= | yes |
+| Normalise with a chosen strength (=whnf=, =reduce=, =simp only=) | agda2-mode     | partly  | yes               |
+| Namespace browser: the constants of a namespace or module | agda2-mode, CIDER  | -       | yes               |
+| Why is this name in scope: which import or =open=  | agda2-mode                 | -       | yes               |
+| Organise imports: remove unused, add missing      | CIDER refactor, IDEs       | -       | partly, needs research |
+| Runnables: run =main= or a Lake target from a lens | rust-analyzer             | -       | yes               |
+| Structural search and replace over a project      | rust-analyzer              | -       | partly, =Syntax= patterns |
+| Structural editing: move, raise, swap tactic blocks | lispy, combobulate       | -       | yes, syntax tree  |
+| Add clause: match arms from a signature           | idris2-mode                | partly: case split | yes      |
+| Tactic snippets with fields                       | company-coq                | -       | n/a, client only  |
+| Describe buffer: docs, source, uses, instances in one | helpful.el              | partly: hover, panel | yes      |
+| Enlighten: locals of a running function shown inline | CIDER                   | partly: logpoints, trace | IO only |
+| Debugger with restarts                            | SLIME, SLY                 | -       | no                |
+| Literate documents rendered (Verso)               | Agda literate, Org         | partly: docstrings | yes, Verso |
+| Linters of the environment (=#lint=)              | checkdoc, package-lint     | partly  | Batteries only    |
+
+* Suggested order
+
+1. Macro and notation expansion: the data is there, nobody in Lean's editors shows it step by step.
+2. =#guard_msgs= test runner with snapshot update: tests are where Lean users write examples.
+3. Type of the growing selection: small, built on what exists.
+4. Peek and describe buffer.
+5. Hole navigation and give with check: agda2's core loop, mostly there already.
+6. Namespace browser, why in scope, organise imports.
+7. Structural editing, then structural search and replace.
