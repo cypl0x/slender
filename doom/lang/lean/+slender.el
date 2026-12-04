@@ -144,6 +144,7 @@
         :desc "Rename"            "r" #'slender-rename
         :desc "Document preview"  "o" #'slender-preview
         :desc "How to type this"  "k" #'slender-input-show
+        :desc "Expand macro"      "X" #'slender-macro-expand
         (:prefix ("p" . "proof")
          :desc "Tree"             "t" #'slender-proof-tree
          :desc "Split on"         "s" #'slender-case-split

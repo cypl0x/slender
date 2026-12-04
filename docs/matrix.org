@@ -108,6 +108,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Projects pinned to another Lean            | V, slender builds itself for that Lean in the background; stock server until then |
 | Stock Lean server as a fallback            | V      |
 | Doctor, error explanations, menu           | V      |
+| Macro and notation expansion, step by step | V, =slender-macro-expand= |
 
 * What was not achieved
 

@@ -145,6 +145,7 @@
     ("n" "Next step" slender-next-step)
     ("s" "Case split" slender-case-split)
     ("u" "Steps from a lemma" slender-lemma-steps)
+    ("X" "Expand macro" slender-macro-expand)
     ("l" "Lemma from goal" slender-extract-lemma)
     ("m" "Minimize" slender-minimize)
     ("v" "Lens" slender-lens-mode)

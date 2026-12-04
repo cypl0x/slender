@@ -26,7 +26,7 @@ Status: *-* missing, *partly* some of it exists.
 
 | Candidate                                         | Best at                    | slender | Lean has the data |
 |---------------------------------------------------+----------------------------+---------+-------------------|
-| Expand the macro or notation at point, step by step | macrostep, SLIME, rust-analyzer | -  | yes, macro expansion nodes of the info tree |
+| Expand the macro or notation at point, step by step | macrostep, SLIME, rust-analyzer | V, =slender-macro-expand= | yes, macro expansion nodes of the info tree |
 | Tests: run =#guard_msgs= and =#guard= of a file or project, report, rerun failed, jump | ERT, CIDER | - | yes |
 | Accept actual output into =#guard_msgs=, as a snapshot update | HLS eval, ERT | -  | yes               |
 | Inspector: drill into an =#eval= value, field by field | SLIME, CIDER             | -       | partly, =Repr=, =ToExpr= |

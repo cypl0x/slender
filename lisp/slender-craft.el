@@ -367,6 +367,37 @@ derives steps by unification."
     (slender--apply-text-edits (vector (list :range range :newText (plist-get r :newText))))))
 
 
+;;; Macro expansion
+
+(defface slender-expand-kind '((t :inherit font-lock-comment-face))
+  "The macro that fired, in the expansion buffer." :group 'slender-faces)
+
+(defun slender--expand-show (steps name)
+  "Show the expansion STEPS at point of the buffer NAME."
+  (with-current-buffer (get-buffer-create "*slender-expand*")
+    (let ((inhibit-read-only t))
+      (erase-buffer)
+      (insert (format "Expansion at %s, %d step(s)\n" name (length steps)))
+      (cl-loop for s across steps for i from 1 do
+               (insert (format "\n%d. " i)
+                       (propertize (plist-get s :kind) 'face 'slender-expand-kind) "\n"
+                       (plist-get s :before) "\n  ⟶\n" (plist-get s :after) "\n"))
+      (goto-char (point-min)))
+    (special-mode)
+    (display-buffer (current-buffer))))
+
+(defun slender-macro-expand ()
+  "Show how the macros and notations at point expand, one step at a time.
+Each step is what Lean recorded: the syntax a macro saw and what it
+made of it, in the order Lean took them, as macrostep shows for Lisp."
+  (interactive)
+  (slender-require-server)
+  (let ((name (buffer-name))
+        (steps (slender--call "Slender.expand" (list :position (slender-doc-position)))))
+    (if (seq-empty-p steps)
+        (message "No macro or notation expands here")
+      (slender--expand-show steps name))))
+
 ;;; Minimize
 
 (defun slender-minimize ()

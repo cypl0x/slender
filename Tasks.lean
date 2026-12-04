@@ -358,6 +358,12 @@ def scenarios : List (String × List Step) := [
     ctrl "x", .type "o", .chord ["alt"] "<", .key "Tab", .key "Return", .wait 500,
     .expect "(with-current-buffer (window-buffer (selected-window)) (list (buffer-name) (line-number-at-pos)))"
       ["(\"proof.lean\" 3)"]]),
+  -- Macro expansion step by step, as macrostep shows Lisp: a user macro, then the notation it
+  -- makes.
+  ("expand", [settled] ++ gotoLine 3 ++ [ctrl "e", ctrl "b", ctrl "c", ctrl "x", .type "e",
+    .until_ "(get-buffer \"*slender-expand*\")", .wait 300, .shot "i5-macro-expand",
+    .expect "(with-current-buffer \"*slender-expand*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["twice 2", "2 + 2", "binop%"]]),
   -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
   -- fit is refused, one that does leaves its goals written down, checked.
   ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",
@@ -629,6 +635,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "spec" then "test/spec.lean"
     else if name == "indent" then "test/indent.lean"
     else if name == "lemmasteps" then "test/steps.lean"
+    else if name == "expand" then "test/expand.lean"
     else if name == "prose" then "test/prose.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.

@@ -215,6 +215,7 @@ does not render Verso.
 | C-c C-g   | SPC m n     | =slender-next-step=                   |
 | C-c C-z   | SPC m p s   | =slender-case-split=                  |
 | C-c C-x u | SPC m p u   | =slender-lemma-steps=                 |
+| C-c C-x e | SPC m X     | =slender-macro-expand=                |
 | C-c C-l   | SPC m p l   | =slender-extract-lemma=               |
 | C-c C-n   | ]g          | =slender-step-forward=                |
 | C-c C-u   | [g          | =slender-step-backward=               |
@@ -269,6 +270,9 @@ inserts the one you choose. =slender-case-split= splits on a variable with one a
 constructor. =slender-lemma-steps= applies a lemma you name and writes down each goal it leaves as
 a step, with =show= and =sorry=, checked before it is inserted. =slender-extract-lemma= turns the
 goal at point into a lemma above the declaration.
+
+=slender-macro-expand= shows how the macros and notations at point expand, one step at a time:
+for each, the syntax it saw and what it made, in the order Lean took them.
 
 =slender-step-forward= and =slender-step-backward= walk a finished proof one tactic at a time, with
 the panel following. =slender-proof-tree= shows the tactics of a declaration and their effect on
