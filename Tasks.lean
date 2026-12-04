@@ -450,6 +450,22 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"*slender-describe*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["Demo.size  def  in this file"]]),
   -- What each import is there for, from what elaboration left; one without use removed.
+  -- A value taken apart: a pair, a structure in it, a list in that, an element of the list.
+  ("inspect", let buf := "(with-current-buffer \"*slender-inspect*\" (buffer-substring-no-properties (point-min) (point-max)))"
+    [settled] ++ gotoLine 21 ++ [ctrl "c", ctrl "x", .type "j", .wait 800, .type "pair", .key "Return",
+    .until_ "(get-buffer \"*slender-inspect*\")", .wait 800,
+    .expect buf ["pair\\n", "Type   Shape × Tree", "Is     Prod.mk", "  fst  ", "  snd  "],
+    .key "Return", .wait 1500,
+    .expect buf ["pair › fst", "Type   Shape", "Is     Shape.mk", "name     \\\"square\\\"", "closed   true"],
+    ctrl "n", .key "Return", .wait 1500, .shot "j8-inspect",
+    .expect buf ["pair › fst › corners", "Type   List Point", "Is     list of 4", "  3  "],
+    ctrl "n", ctrl "n", .key "Return", .wait 1500,
+    .expect buf ["pair › fst › corners › 2", "Is     Point.mk", "  x  2", "  y  2"],
+    .type "l", .wait 1200, .type "l", .wait 1200,
+    .expect buf ["pair › fst\\n"],
+    .expect "(with-current-buffer \"*slender-inspect*\" (car (get-text-property (point) (quote slender-inspect-part))))" ["1"],
+    .type "l", .wait 1200, ctrl "n", .key "Return", .wait 1500,
+    .expect buf ["pair › snd", "Is     Tree.node", "  left   ", "  value  1", "  right  Tree.leaf"]]),
   -- Templates with fields, expanded without yasnippet: a field typed over, and its copy following.
   ("snippet", let buf := "(with-current-buffer \"craft.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
     [settled] ++ gotoLine 32 ++ [ctrl "c", ctrl "x", .type "n", .wait 800, .type "namespace", .key "Return", .wait 800,
@@ -775,6 +791,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
     else if name == "imports" then "test/imports.lean"
+    else if name == "inspect" then "test/inspect.lean"
     else if name == "run" then "test/run.lean"
     else if name == "repair" then "test/tour.lean"
     else if name == "prose" then "test/prose.lean"

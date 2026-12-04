@@ -69,6 +69,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Browse the constants of a namespace          | drive:scope                                               |
 | Why a name is in scope                      | drive:scope                                               |
 | Templates with fields for tactics, terms and declarations | drive:snippet                                  |
+| A value taken apart, part by part            | drive:inspect                                             |
 | Run the main of a file or a Lake target      | drive:run                                                 |
 | What each import is there for, with removal  | drive:imports                                             |
 | Move a piece of syntax among its neighbours, raise a term | drive:move                                                |

@@ -29,7 +29,7 @@ Status: *-* missing, *partly* some of it exists.
 | Expand the macro or notation at point, step by step | macrostep, SLIME, rust-analyzer | V, =slender-macro-expand= | yes, macro expansion nodes of the info tree |
 | Tests: run =#guard_msgs= and =#guard= of a file or project, report, rerun failed, jump | ERT, CIDER | V for a file, =slender-tests=; a project is open | yes |
 | Accept actual output into =#guard_msgs=, as a snapshot update | HLS eval, ERT | V, =a= and =A= in =slender-tests= | yes               |
-| Inspector: drill into an =#eval= value, field by field | SLIME, CIDER             | -       | partly, =Repr=, =ToExpr= |
+| Inspector: drill into an =#eval= value, field by field | SLIME, CIDER             | V, =slender-inspect=: by reduction, not by running | partly, =Repr=, =ToExpr= |
 | Type of the enclosing term, grown with each key   | merlin                     | V, echo area while =slender-expand-selection= grows | yes |
 | Peek: definition or docs inline, without leaving the buffer | company-coq, lsp-ui | V, =slender-peek= | yes               |
 | Next and previous hole (=sorry=, =?_=), list of open holes | agda2-mode          | V, =slender-next-hole=, =slender-holes= | yes        |

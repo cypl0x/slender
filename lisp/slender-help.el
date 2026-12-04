@@ -176,6 +176,7 @@
    ["Project"
     ("c" "Lake build" slender-lake-build)
     ("N" "Template with fields" slender-snippet)
+    ("J" "Inspect a value" slender-inspect)
     ("!" "Run main or a Lake target" slender-run)
     ("&" "Run the same again" slender-rerun)
     ("A" "Audit axioms" slender-audit)

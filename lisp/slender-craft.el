@@ -1797,5 +1797,134 @@ A theorem marked ✗ rests on `sorry', maybe through another declaration."
       (tabulated-list-print)
       (pop-to-buffer (current-buffer)))))
 
+;;; Inspector
+
+(defvar-local slender-inspect--source nil "Marker of the place the inspected text is read at.")
+(defvar-local slender-inspect--text nil "The expression under inspection.")
+(defvar-local slender-inspect--path nil
+  "The parts gone into, innermost first, each as (INDEX . NAME).")
+
+(defun slender-inspect--render ()
+  "Fetch the part `slender-inspect--path' leads to and draw it."
+  (let* ((marker slender-inspect--source)
+         (text slender-inspect--text)
+         (path (reverse slender-inspect--path))
+         (r (with-current-buffer (or (marker-buffer marker)
+                                     (user-error "The file of this value is gone"))
+              (save-excursion
+                ;; The end of the line: on the first line of a declaration, the
+                ;; declaration itself is then in scope.
+                (goto-char marker)
+                (end-of-line)
+                (slender--call "Slender.inspect"
+                               (list :position (slender-doc-position) :text text
+                                     :path (vconcat (mapcar #'car path)))))))
+         (inhibit-read-only t))
+    (unless (eq (plist-get r :ok) t)
+      (user-error "%s" (string-trim (plist-get r :message))))
+    (erase-buffer)
+    (insert (propertize (mapconcat #'identity (cons text (mapcar #'cdr path)) " › ")
+                        'face 'slender-describe-heading)
+            "\n\n"
+            "Type   " (slender--code (plist-get r :type)) "\n")
+    (unless (string-empty-p (plist-get r :kind))
+      (insert "Is     " (plist-get r :kind) "\n"))
+    (insert "Value  "
+            (replace-regexp-in-string "\n" "\n       " (slender--code (plist-get r :value)))
+            "\n")
+    (let ((parts (append (plist-get r :parts) nil)) (i 0))
+      (when parts
+        (insert "\n" (propertize (format "Parts%s" (if (eq (plist-get r :more) t)
+                                                       ", the first of more" ""))
+                                 'face 'slender-describe-heading)
+                "\n")
+        (let ((width (apply #'max (mapcar (lambda (p) (string-width (plist-get p :name))) parts))))
+          (dolist (p parts)
+            (let ((beg (point)))
+              (insert (format (format "  %%-%ds  " width) (plist-get p :name))
+                      (slender--code (plist-get p :value))
+                      (propertize (concat "  : " (plist-get p :type)) 'face 'shadow)
+                      "\n")
+              (put-text-property beg (point) 'slender-inspect-part
+                                 (cons i (plist-get p :name)))
+              (setq i (1+ i)))))))
+    ;; Point on the first part, ready to go into.
+    (goto-char (point-min))
+    (while (and (not (eobp)) (not (get-text-property (point) 'slender-inspect-part)))
+      (forward-line 1))
+    (when (eobp) (goto-char (point-min)))
+    (setq header-line-format
+          (substitute-command-keys
+           "\\<slender-inspect-mode-map>\\[slender-inspect-into] goes into a part, \\[slender-inspect-up] back out, \\[slender-inspect-refresh] again"))))
+
+(defun slender-inspect-into ()
+  "Show the part on this line."
+  (interactive)
+  (let ((part (or (get-text-property (line-beginning-position) 'slender-inspect-part)
+                  (user-error "No part on this line"))))
+    (push part slender-inspect--path)
+    (condition-case err
+        (slender-inspect--render)
+      (error (pop slender-inspect--path)
+             (signal (car err) (cdr err))))))
+
+(defun slender-inspect-up ()
+  "Go back to what the shown part is a part of."
+  (interactive)
+  (unless slender-inspect--path (user-error "This is the whole value"))
+  (let ((from (car (pop slender-inspect--path))))
+    (slender-inspect--render)
+    ;; Back on the line that was gone into.
+    (goto-char (point-min))
+    (while (and (not (eobp))
+                (not (eql (car (get-text-property (point) 'slender-inspect-part)) from)))
+      (forward-line 1))))
+
+(defun slender-inspect-refresh ()
+  "Work the value out again, as after an edit of the file."
+  (interactive)
+  (slender-inspect--render))
+
+(defvar slender-inspect-mode-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "RET") #'slender-inspect-into)
+    (define-key map (kbd "TAB") #'slender-inspect-into)
+    (define-key map (kbd "l") #'slender-inspect-up)
+    (define-key map (kbd "u") #'slender-inspect-up)
+    (define-key map (kbd "^") #'slender-inspect-up)
+    (define-key map (kbd "g") #'slender-inspect-refresh)
+    map)
+  "Keys of the inspector.")
+
+(define-derived-mode slender-inspect-mode special-mode "Slender-Inspect"
+  "Mode of the buffer `slender-inspect' shows."
+  ;; One part a line, so that moving by lines moves by parts.
+  (setq truncate-lines t))
+
+(defun slender-inspect (text)
+  "Take the value of the expression TEXT apart: its type, what it is, its parts.
+The parts of a structure are its fields, those of another constructor
+its arguments, those of a list or an array its elements.  RET on a part
+shows that part the same way, and \\`l' goes back.
+
+The expression is read at point, with what is in scope there; the
+default is the region or the name at point.  Nothing is run: Lean
+reduces the expression, so a value needs no `Repr', and what Lean
+cannot reduce, as an opaque or partial definition, shows as written."
+  (interactive
+   (let ((default (if (use-region-p)
+                      (buffer-substring-no-properties (region-beginning) (region-end))
+                    (thing-at-point 'symbol t))))
+     (list (read-string (format-prompt "Inspect" default) nil nil default))))
+  (slender-require-server)
+  (when (string-empty-p (string-trim (or text ""))) (user-error "Nothing to inspect"))
+  (let ((marker (point-marker))
+        (buffer (get-buffer-create "*slender-inspect*")))
+    (with-current-buffer buffer
+      (slender-inspect-mode)
+      (setq slender-inspect--source marker slender-inspect--text text slender-inspect--path nil)
+      (slender-inspect--render))
+    (pop-to-buffer buffer)))
+
 (provide 'slender-craft)
 ;;; slender-craft.el ends here

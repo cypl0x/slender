@@ -537,6 +537,7 @@ machine. Press it again to go on. Editing above that point still rechecks, up to
 | Key     | Doom      | Command                  |
 |---------+-----------+--------------------------|
 | C-c C-c | SPC m b   | =slender-lake-build=       |
+| C-c C-x j | SPC m j   | =slender-inspect=          |
 | C-c C-x n | SPC m &   | =slender-snippet=          |
 | C-c C-x x | SPC m x   | =slender-run=              |
 | C-c C-x X | SPC m R   | =slender-rerun=            |
@@ -545,6 +546,15 @@ machine. Press it again to go on. Editing above that point still rechecks, up to
 a program of the project: the =main= of this file, an executable or script of the lakefile, a
 library to build, the test driver. A prefix argument asks for arguments, and =slender-rerun=
 runs the same again. A program that reads its input can be typed to in the output buffer.
+
+=slender-inspect= takes the value of an expression apart: its type, what it is, and its parts,
+which are the fields of a structure, the arguments of another constructor, or the elements of
+a list or an array. =RET= on a part is =slender-inspect-into= and shows that part the same way,
+=slender-inspect-up= goes back, and =slender-inspect-refresh= works the value out again after an
+edit. Nothing is run: Lean reduces the expression, so a value needs no =Repr=, and a part is
+only worked out when it is looked at. What Lean cannot reduce, as an opaque or partial
+definition, shows as written. The expression is read at the line of point, so names local to
+a proof are not known to it.
 
 =slender-snippet= inserts a template for a tactic, a term or a declaration, such as =have=,
 =induction= with its arms, =calc= or =namespace=, and puts point in its first field. =TAB= goes

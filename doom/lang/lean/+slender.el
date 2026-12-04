@@ -153,6 +153,7 @@
         :desc "Raise term"        "^" #'slender-raise
         :desc "Run main or target" "x" #'slender-run
         :desc "Run again"         "R" #'slender-rerun
+        :desc "Inspect a value"   "j" #'slender-inspect
         :desc "Template"          "&" #'slender-snippet
         (:prefix ("p" . "proof")
          :desc "Tree"             "t" #'slender-proof-tree
@@ -190,6 +191,14 @@
         :n "a"   #'slender-tests-accept
         :n "A"   #'slender-tests-accept-all
         :n "gr"  #'slender-tests-refresh
+        :n "q"   #'quit-window)
+
+  (map! :map slender-inspect-mode-map
+        :n "RET" #'slender-inspect-into
+        :n "TAB" #'slender-inspect-into
+        :n "u"   #'slender-inspect-up
+        :n "^"   #'slender-inspect-up
+        :n "gr"  #'slender-inspect-refresh
         :n "q"   #'quit-window)
 
   (map! :map slender-imports-mode-map

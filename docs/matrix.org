@@ -116,6 +116,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Browse the constants of a namespace         | V, =slender-browse= |
 | Why a name is in scope                     | V, =slender-why-in-scope= |
 | Templates with fields for tactics, terms and declarations | V, =slender-snippet=, with or without yasnippet |
+| A value taken apart, part by part | V, =slender-inspect=, by reduction, no =Repr= needed |
 | Run the main of a file or a Lake target | V, =slender-run=, =slender-rerun= |
 | What each import is there for, with removal | V, =slender-imports= |
 | Move a piece of syntax among its neighbours, raise a term | V, =slender-move-up=, =slender-move-down=, =slender-raise= |
