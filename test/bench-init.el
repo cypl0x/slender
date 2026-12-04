@@ -40,7 +40,10 @@
    (setq slender-server-command
          (if (equal bench-client "slender")
              (list (expand-file-name ".lake/build/bin/slender" bench-root) "serve")
-           (list "lean" "--server")))
+           ;; The stock server the way a Lake project starts it.
+           (if (locate-dominating-file default-directory "lakefile.lean")
+               (list "lake" "serve")
+             (list "lean" "--server"))))
    (require 'slender)
    (setq slender-check-visible (getenv "SLENDER_VISIBLE"))
    ;; Controlled experiments: BENCH_OFF names features to switch off.
@@ -57,7 +60,13 @@
   ("eglot"
    (require 'eglot)
    (add-to-list 'auto-mode-alist '("\\.lean\\'" . bench-lean-mode))
-   (add-to-list 'eglot-server-programs '(bench-lean-mode "lean" "--server"))
+   ;; As an Eglot user would set it up: `lake serve' in a Lake project, `lean --server' elsewhere.
+   (add-to-list 'eglot-server-programs
+                (cons 'bench-lean-mode
+                      (lambda (&rest _)
+                        (if (locate-dominating-file default-directory "lakefile.lean")
+                            '("lake" "serve")
+                          '("lean" "--server")))))
    (add-hook 'bench-lean-mode-hook #'eglot-ensure))
   ("lean4-mode"
    (bench-straight "dash" "f" "s" "ht" "spinner" "lv" "markdown-mode" "lsp-mode" "compat"
