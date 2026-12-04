@@ -503,6 +503,15 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"*slender-search*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["2 match(es) of $a + 0 in 2 of 2 file(s)", "one.lean:1:28:x + 0", "sub/two.lean:2:27:(y * z) + 0"],
     .expect "(list (get-file-buffer \"test/project/one.lean\") (get-file-buffer \"test/project/sub/two.lean\"))" ["(nil nil)"]]),
+  -- Replace by syntax over the files of a directory: asked for each file, nothing saved.
+  ("replaceproject", [settled, ctrl "c", ctrl "x", .type "R", .wait 800, .type "$a + 0", .key "Return", .wait 500,
+    .type "$a", .key "Return", .wait 500, .type "test/project", .key "Return", .wait 6000,
+    .type "y", .wait 6000, .type "n", .wait 3000, .shot "j14-replaceproject",
+    .expect "(with-current-buffer (get-file-buffer \"test/project/sub/two.lean\") (list (buffer-modified-p) (buffer-substring-no-properties (point-min) (point-max))))"
+      ["(t \"-- y + 0 in a comment is no sum\\ntheorem two (y z : Nat) : (y * z) = y * z := by simp\\n\")"],
+    .expect "(get-file-buffer \"test/project/one.lean\")" ["nil"],
+    .expect "(with-temp-buffer (insert-file-contents \"test/project/sub/two.lean\") (buffer-string))" ["(y * z) + 0 = y * z"],
+    .expect "(current-message)" ["Replaced 1 match(es) in 1 file(s) in 2 of 2 file(s).  Not saved: sub/two.lean"]]),
   -- A value taken apart: a pair, a structure in it, a list in that, an element of the list.
   ("inspect", let buf := "(with-current-buffer \"*slender-inspect*\" (buffer-substring-no-properties (point-min) (point-max)))"
     [settled] ++ gotoLine 21 ++ [ctrl "c", ctrl "x", .type "j", .wait 800, .type "pair", .key "Return",
@@ -847,7 +856,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "lint" then "test/lint.lean"
     else if name == "clause" then "test/clause.lean"
     else if name == "normal" then "test/normal.lean"
-    else if name == "search" || name == "searchproject" then "test/search.lean"
+    else if name == "search" || name == "searchproject" || name == "replaceproject" then "test/search.lean"
     else if name == "inspect" then "test/inspect.lean"
     else if name == "run" then "test/run.lean"
     else if name == "repair" then "test/tour.lean"

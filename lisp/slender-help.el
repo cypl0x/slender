@@ -183,6 +183,7 @@
     ("q" "Replace by syntax" slender-replace-structurally)
     ("Q" "Search by syntax" slender-search-structurally)
     ("p" "Search the project by syntax" slender-search-project)
+    ("@" "Replace in the project by syntax" slender-replace-project)
     ("!" "Run main or a Lake target" slender-run)
     ("&" "Run the same again" slender-rerun)
     ("A" "Audit axioms" slender-audit)

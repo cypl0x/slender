@@ -39,7 +39,7 @@ Status: *-* missing, *partly* some of it exists.
 | Why is this name in scope: which import or =open=  | agda2-mode                 | V, =slender-why-in-scope= | yes               |
 | Organise imports: remove unused, add missing      | CIDER refactor, IDEs       | V for use and removal, =slender-imports=; adding a missing import is a code action already | yes, info trees and constants |
 | Runnables: run =main= or a Lake target from a lens | rust-analyzer             | V, =slender-run=: a command with a list, not a lens | yes               |
-| Structural search and replace over a project      | rust-analyzer              | partly: search over the project with =slender-search-project=, replace one file at a time | partly, =Syntax= patterns |
+| Structural search and replace over a project      | rust-analyzer              | V, =slender-search-project=, =slender-replace-project= | partly, =Syntax= patterns |
 | Structural editing: move, raise, swap tactic blocks | lispy, combobulate       | V, =slender-move-up=, =slender-move-down=, =slender-raise= | yes, syntax tree  |
 | Add clause: match arms from a signature           | idris2-mode                | V, =slender-add-clause=, then =slender-case-split= | yes      |
 | Tactic snippets with fields                       | company-coq                | V, =slender-snippet= | n/a, client only  |

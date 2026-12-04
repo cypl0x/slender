@@ -70,6 +70,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Why a name is in scope                      | drive:scope                                               |
 | Templates with fields for tactics, terms and declarations | drive:snippet                                  |
 | A value taken apart, part by part            | drive:inspect                                             |
+| Replace by syntax over the files of a project | drive:replaceproject                                     |
 | Search by syntax over the files of a project | drive:searchproject                                       |
 | Search and replace by syntax, with placeholders | drive:search                                          |
 | Normal forms of an expression, every strength side by side | drive:normal                               |

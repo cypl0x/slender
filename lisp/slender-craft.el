@@ -2050,6 +2050,63 @@ matches are `next-error' targets."
 A file that takes longer is left out and named in the result."
   :type 'natnum :group 'slender)
 
+(defun slender-search--over (pattern template directory visit)
+  "Search PATTERN in each Lean file under DIRECTORY and call VISIT on its matches.
+TEMPLATE is filled in for each match.  VISIT runs in the buffer of the
+file with the file and its matches; when it returns non-nil a buffer
+opened here stays open.  A key stops the walk.  Return a plist with
+:searched, :total, :failed and :stopped."
+  (let* (;; Not what Lake fetched, nor lock files of Emacs, nor the build description.
+         (files (cl-remove-if (lambda (f)
+                                (or (string-match-p "/\\.lake/\\|/\\.git/" f)
+                                    (string-prefix-p ".#" (file-name-nondirectory f))
+                                    (equal (file-name-nondirectory f) "lakefile.lean")))
+                              (directory-files-recursively directory "\\.lean\\'")))
+         (total (length files)) (count 0) (searched 0) failed stopped)
+    (unless files (user-error "No Lean files under %s" directory))
+    (catch 'stopped
+      (dolist (file files)
+        (setq count (1+ count))
+        (message "Searching %d of %d: %s" count total (file-relative-name file directory))
+        (let* ((was (get-file-buffer file))
+               (buffer (or was (let ((inhibit-message t)) (find-file-noselect file t))))
+               keep)
+          (unwind-protect
+              (with-current-buffer buffer
+                (condition-case err
+                    (let ((r (slender--call "Slender.search"
+                                            (list :position (slender-doc-position)
+                                                  :pattern pattern :template template)
+                                            slender-search-file-seconds)))
+                      (unless (eq (plist-get r :ok) t)
+                        (user-error "%s" (string-trim (plist-get r :message))))
+                      (setq searched (1+ searched))
+                      (when-let* ((hits (append (plist-get r :hits) nil)))
+                        (setq keep (funcall visit file hits))))
+                  (user-error
+                   (if (string-match-p "cancelled by input" (error-message-string err))
+                       (progn (setq stopped t) (throw 'stopped nil))
+                     ;; A pattern that does not parse fails everywhere: say so once.
+                     (when (and (= count 1) (string-match-p "pattern\\|\\$" (error-message-string err)))
+                       (signal (car err) (cdr err)))
+                     (push (file-relative-name file directory) failed)))))
+            (unless (or was keep) (kill-buffer buffer))))))
+    (when stopped (discard-input))
+    (list :searched searched :total total :failed (nreverse failed) :stopped stopped)))
+
+(defun slender-search--summary (state)
+  "Return the lines saying how far the walk STATE got."
+  (concat (format " in %d of %d file(s)%s\n" (plist-get state :searched) (plist-get state :total)
+                  (if (plist-get state :stopped) ", stopped by a key" ""))
+          (if (plist-get state :failed)
+              (format "Not searched, no server, an error or over %d s: %s\n"
+                      slender-search-file-seconds (string-join (plist-get state :failed) ", "))
+            "")))
+
+(defun slender-search--directory ()
+  "Read the directory a project search covers."
+  (read-directory-name "The Lean files under: " (slender--root) nil t))
+
 (defun slender-search-project (pattern directory)
   "List what matches PATTERN, by syntax, in the Lean files under DIRECTORY.
 PATTERN is as for `slender-search-structurally'; DIRECTORY defaults to
@@ -2057,71 +2114,75 @@ the project.  Each file is checked by its server first, since a pattern
 is matched against syntax as Lean parses it with the notations in
 force, so a large project takes its time: any key stops the search and
 shows what was found so far.  Files this opens are closed again.  The
-matches are `next-error' targets; `slender-replace-structurally'
-replaces in one file at a time."
-  (interactive
-   (list (slender-search--read)
-         (read-directory-name "Search the Lean files under: " (slender--root) nil t)))
+matches are `next-error' targets."
+  (interactive (list (slender-search--read) (slender-search--directory)))
   (let* ((directory (file-name-as-directory (expand-file-name directory)))
-         ;; Not what Lake fetched, nor lock files of Emacs, nor the build description.
-         (files (cl-remove-if (lambda (f)
-                                (or (string-match-p "/\\.lake/\\|/\\.git/" f)
-                                    (string-prefix-p ".#" (file-name-nondirectory f))
-                                    (equal (file-name-nondirectory f) "lakefile.lean")))
-                              (directory-files-recursively directory "\\.lean\\'")))
-         (total (length files)) (count 0) (searched 0) lines failed stopped)
-    (unless files (user-error "No Lean files under %s" directory))
-    (catch 'stopped
-      (dolist (file files)
-        (setq count (1+ count))
-        (message "Searching %d of %d: %s" count total (file-relative-name file directory))
-        (let* ((was (get-file-buffer file))
-               (buffer (or was (let ((inhibit-message t)) (find-file-noselect file t)))))
-          (unwind-protect
-              (with-current-buffer buffer
-                (condition-case err
-                    (let ((r (slender--call "Slender.search"
-                                            (list :position (slender-doc-position)
-                                                  :pattern pattern :template "")
-                                            slender-search-file-seconds)))
-                      (unless (eq (plist-get r :ok) t)
-                        (user-error "%s" (string-trim (plist-get r :message))))
-                      (setq searched (1+ searched))
-                      (dolist (h (append (plist-get r :hits) nil))
-                        (save-excursion
-                          (goto-char (car (slender-doc-range (plist-get h :range))))
-                          (push (format "%s:%d:%d:%s\n" (file-relative-name file directory)
-                                        (line-number-at-pos) (1+ (current-column))
-                                        (replace-regexp-in-string
-                                         "[ \t]*\n[ \t]*" " " (plist-get h :text)))
-                                lines))))
-                  (user-error
-                   (if (string-match-p "cancelled by input" (error-message-string err))
-                       (progn (setq stopped t) (throw 'stopped nil))
-                     ;; A pattern that does not parse fails everywhere: say so once.
-                     (when (and (= count 1) (string-match-p "pattern" (error-message-string err)))
-                       (signal (car err) (cdr err)))
-                     (push (file-relative-name file directory) failed)))))
-            (unless was (kill-buffer buffer))))))
-    (when stopped (discard-input))
-    (let ((buffer (get-buffer-create "*slender-search*")))
-      (with-current-buffer buffer
-        (let ((inhibit-read-only t))
-          (erase-buffer)
-          (setq default-directory directory)
-          (insert (format "%d match(es) of %s in %d of %d file(s)%s\n"
-                          (length lines) pattern searched total
-                          (if stopped ", stopped by a key" ""))
-                  (if failed
-                      (format "Not searched, no server, an error or over %d s: %s\n"
-                              slender-search-file-seconds
-                              (string-join (nreverse failed) ", "))
-                    "")
-                  "\n")
-          (mapc #'insert (nreverse lines)))
-        (grep-mode)
-        (goto-char (point-min)))
-      (pop-to-buffer buffer))))
+         lines
+         (state (slender-search--over
+                 pattern "" directory
+                 (lambda (file hits)
+                   (dolist (h hits)
+                     (save-excursion
+                       (goto-char (car (slender-doc-range (plist-get h :range))))
+                       (push (format "%s:%d:%d:%s\n" (file-relative-name file directory)
+                                     (line-number-at-pos) (1+ (current-column))
+                                     (replace-regexp-in-string
+                                      "[ \t]*\n[ \t]*" " " (plist-get h :text)))
+                             lines)))
+                   nil)))
+         (buffer (get-buffer-create "*slender-search*")))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (setq default-directory directory)
+        (insert (format "%d match(es) of %s" (length lines) pattern)
+                (slender-search--summary state) "\n")
+        (mapc #'insert (nreverse lines)))
+      (grep-mode)
+      (goto-char (point-min)))
+    (pop-to-buffer buffer)))
+
+(defun slender-replace-project (pattern template directory)
+  "Replace what matches PATTERN with TEMPLATE in the Lean files under DIRECTORY.
+PATTERN and TEMPLATE are as for `slender-replace-structurally'.  For
+each file with matches the question is whether to replace them there:
+y for this file, n to skip it, ! for all files that follow, q to stop.
+Nothing is saved: the changed files stay open and modified, to look
+at, to undo, and to save with `save-some-buffers'."
+  (interactive
+   (let* ((pattern (slender-search--read))
+          (template (read-string (format "Replace %s with: " pattern) nil
+                                 'slender-search-history)))
+     (list pattern template (slender-search--directory))))
+  (let* ((directory (file-name-as-directory (expand-file-name directory)))
+         (replaced 0) changed all quit
+         (state (slender-search--over
+                 pattern template directory
+                 (lambda (file hits)
+                   (let* ((name (file-relative-name file directory))
+                          (answer (cond (quit ?n) (all ?y)
+                                        (t (read-char-choice
+                                            (format "Replace %d match(es) in %s?  y, n, ! for all files, q to stop: "
+                                                    (length hits) name)
+                                            '(?y ?\s ?n ?! ?q))))))
+                     (when (eq answer ?!) (setq all t answer ?y))
+                     (when (eq answer ?q) (setq quit t))
+                     (when (memq answer '(?y ?\s))
+                       ;; From the end, so that earlier places stay where they are.
+                       (with-undo-amalgamate
+                         (dolist (h (reverse hits))
+                           (let ((r (slender-doc-range (plist-get h :range))))
+                             (save-excursion
+                               (goto-char (car r))
+                               (delete-region (car r) (cdr r))
+                               (insert (plist-get h :replacement))))))
+                       (setq replaced (+ replaced (length hits)))
+                       (push name changed)
+                       t))))))
+    (message "Replaced %d match(es) in %d file(s)%s%s"
+             replaced (length changed)
+             (string-trim-right (slender-search--summary state))
+             (if changed (format ".  Not saved: %s" (string-join (nreverse changed) ", ")) ""))))
 
 (defun slender-replace-structurally (pattern template)
   "Replace what matches PATTERN in this file with TEMPLATE, asking for each.

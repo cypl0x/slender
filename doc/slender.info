@@ -805,6 +805,7 @@ Key         Doom        Command
 ---------------------------------------------------------
 C-c C-c     SPC m b     ‘slender-lake-build’
 C-c C-x q   SPC m c q   ‘slender-replace-structurally’
+C-c C-x R   SPC m c R   ‘slender-replace-project’
 C-c C-x P   SPC m c P   ‘slender-search-project’
 C-c C-x Q   SPC m c Q   ‘slender-search-structurally’
 C-c C-x N   SPC m p n   ‘slender-normalize’
@@ -838,9 +839,11 @@ argument, not to two.
 under a directory, by default the project.  Each file is checked by its
 server first, so a large project takes its time; any key stops the
 search and shows what was found so far, and files it opened are closed
-again.  Replacing stays one file at a time.  A file whose check takes
-longer than ‘slender-search-file-seconds’ is left out and named in the
-result.
+again.  A file whose check takes longer than
+‘slender-search-file-seconds’ is left out and named in the result.
+‘slender-replace-project’ takes a template too and asks for each file
+with matches whether to replace them there.  Nothing is saved: the
+changed files stay open and modified, to look at, to undo, and to save.
 
    ‘slender-normalize’ shows an expression normalised at every strength
 side by side: as written, with its head unfolded once, the head normal
@@ -1106,17 +1109,17 @@ Node: Semantic diff28001
 Node: Trust28859
 Node: Performance29574
 Node: Projects and files30693
-Node: Working with other packages36344
-Node: Completion and search36628
-Node: Diagnostics36967
-Node: Org37264
-Node: Doom Emacs (1)37548
-Node: AI agents38182
-Node: Customization38719
-Node: Troubleshooting41594
-Node: Developing slender42725
-Node: Limits43362
-Node: Index44071
+Node: Working with other packages36574
+Node: Completion and search36858
+Node: Diagnostics37197
+Node: Org37494
+Node: Doom Emacs (1)37778
+Node: AI agents38412
+Node: Customization38949
+Node: Troubleshooting41824
+Node: Developing slender42955
+Node: Limits43592
+Node: Index44301
 
 End Tag Table
 
