@@ -548,11 +548,11 @@ def scenarios : List (String × List Step) := [
     ([settled] : List Step) ++ gotoLine 4 ++ ([ctrl "e", ctrl "b", ctrl "c", ctrl "i",
       .until_ "(and (get-buffer \"*slender-goal*\") (with-current-buffer \"*slender-goal*\" (string-search \"double n\" (buffer-string))))", .shot "h0-tour-panel",
       .expect "(with-current-buffer \"*slender-goal*\" (buffer-string))" ["double n = 2 * n"],
-      ctrl "c", ctrl "g", .wait 3500, .shot "h1-tour-next", .key "Return", .wait 2500, .shot "h2-tour-done",
+      ctrl "c", ctrl "g", .until_ "(and (active-minibuffer-window) t)", .wait 300, .shot "h1-tour-next", .key "Return", .wait 2500, .shot "h2-tour-done",
       .expect buffer ["grind [double]"], .expect errors ["0"]] : List Step)
     ++ gotoLine 3 ++ ([ctrl "a", ctrl "s", .type "double n", .key "Return", .chord ["alt"] "b", .chord ["alt"] "b",
       .chord ["alt"] "d", .type "doubel", .wait 2500, .shot "h3-tour-typo", .expect buffer ["doubel n"],
-      ctrl "c", ctrl "a", .wait 3000, .shot "h4-tour-fix", .key "Return", .wait 2500,
+      ctrl "c", ctrl "a", .until_ "(and (active-minibuffer-window) t)", .wait 300, .shot "h4-tour-fix", .key "Return", .wait 2500,
       .expect buffer ["theorem double_eq (n : Nat) : double n = 2 * n"], .expect errors ["0"],
       .chord ["alt"] ">", .key "Return", .type "theorem silly (n : Nat) (h : n < 0) : n = 5 := by omega", .key "Return", .wait 2500,
       ctrl "c", ctrl "x", .type "s", .wait 4000, .shot "h5-tour-spec",
@@ -1019,10 +1019,13 @@ def pictures : List (String × String × String) := [
 def shots (r : Report) : IO Unit := do
   IO.FS.createDirAll "doc/img"
   for name in (pictures.map (·.1)).eraseDups do
-    let child ← IO.Process.spawn {
+    let out ← IO.Process.output {
       cmd := (← IO.appPath).toString, args := #["drive", name]
-      env := #[("SLENDER_SHOTS", some "1")], stdin := .null, stdout := .null, stderr := .null }
-    if (← child.wait) != 0 then r.fail s!"shots: {name} failed"
+      env := #[("SLENDER_SHOTS", some "1")], stdin := .null }
+    -- Kept, so that a scenario that fails only here can be read afterwards.
+    IO.FS.createDirAll "build/logs"
+    IO.FS.writeFile s!"build/logs/shots-{name}.log" (out.stdout ++ out.stderr)
+    if out.exitCode != 0 then r.fail s!"shots: {name} failed, see build/logs/shots-{name}.log"
     for (scenario, shot, target) in pictures do
       if scenario == name then
         try

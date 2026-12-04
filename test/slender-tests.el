@@ -401,6 +401,20 @@
   ;; No baseline: an untracked file counts as all new.
   (should (assoc 0 (slender-trust-diff-rows nil '(("ax" "axiom" "ax"))))))
 
+(ert-deftest slender-code-action-prefers-verified ()
+  "A checked fix is the default over an import Lean lists first."
+  (let (default applied)
+    (cl-letf (((symbol-function 'slender--code-actions)
+               (lambda (_b _e) (list '(:title "Import Far.doubleL from Far")
+                                     '(:title "✓ double"))))
+              ((symbol-function 'completing-read)
+               (lambda (_p _c &rest r) (setq default (nth 4 r)) default))
+              ((symbol-function 'slender--perform-action)
+               (lambda (a) (setq applied (plist-get a :title)))))
+      (with-temp-buffer (slender-code-action (point) (point))))
+    (should (equal default "✓ double"))
+    (should (equal applied "✓ double"))))
+
 (ert-deftest slender-readme-keys-are-bound ()
   "Every key the README lists must do what it says exists."
   (with-temp-buffer

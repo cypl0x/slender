@@ -247,6 +247,10 @@
                   (slender-rpc-request-sync slender--conn "codeAction/resolve" action 10))))
     (slender--apply-workspace-edit (plist-get action :edit))))
 
+(defun slender--verified-action-p (action)
+  "Return non-nil when ACTION is a fix slender elaborated before offering it."
+  (string-prefix-p "✓" (plist-get action :title)))
+
 (defun slender-code-action (beg end)
   "Pick and apply a code action over BEG..END."
   (interactive (if (use-region-p) (list (region-beginning) (region-end))
@@ -258,6 +262,10 @@
                                                     (car (slender-doc-range (plist-get d :range))))
                                                   (slender--line-diagnostics (pos-bol) (pos-eol)))
                                append (slender--code-actions pos pos))))
+         ;; Verified fixes first, so the default is one Lean has checked: stock Lean lists
+         ;; its imports first, and an import from far away is a poor default for a typo.
+         (actions (append (cl-remove-if-not #'slender--verified-action-p actions)
+                          (cl-remove-if #'slender--verified-action-p actions)))
          (titles (mapcar (lambda (a) (cons (plist-get a :title) a)) actions)))
     (unless titles (user-error "No code actions here"))
     (slender--perform-action
@@ -269,8 +277,7 @@
 
 (defun slender--verified-actions ()
   "Return the verified fixes for the current line."
-  (cl-remove-if-not (lambda (a) (string-prefix-p "✓" (plist-get a :title)))
-                    (slender--code-actions (pos-bol) (pos-eol))))
+  (cl-remove-if-not #'slender--verified-action-p (slender--code-actions (pos-bol) (pos-eol))))
 
 (defun slender-error-on-line-p ()
   "Return non-nil when this line has an error."
