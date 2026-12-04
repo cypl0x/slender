@@ -198,6 +198,7 @@ of TEXT: the place of field N when FIELD is non-nil, else of a copy."
       (slender-snippet--done))))
 
 (declare-function yas-expand-snippet "ext:yasnippet")
+(declare-function evil-insert-state "ext:evil-states")
 
 ;;;###autoload
 (defun slender-snippet ()
@@ -218,6 +219,9 @@ and each template also expands from its key."
                       (complete-with-action action names string pred)))
                   nil t))
          (template (nth 2 (nth (cl-position choice names :test #'equal) slender-snippets))))
+    ;; A field is typed into: with evil that needs insert state.
+    (when (and (bound-and-true-p evil-local-mode) (fboundp 'evil-insert-state))
+      (evil-insert-state))
     (if (bound-and-true-p yas-minor-mode)
         (yas-expand-snippet template)
       (slender-snippet--expand template))))
