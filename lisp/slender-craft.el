@@ -398,6 +398,177 @@ derives steps by unification."
     (slender--apply-text-edits (vector (list :range range :newText (plist-get r :newText))))))
 
 
+;;; Holes
+
+(defconst slender--hole-regexp "\\_<\\(?:sorry\\|admit\\)\\_>\\|\\?_\\_>"
+  "What stands where a proof or term is still missing.")
+
+(defun slender--holes ()
+  "Return the holes of this buffer as (BEG . END), in order.
+A `sorry' in a comment or a string is none."
+  (save-excursion
+    (save-match-data
+      (goto-char (point-min))
+      (let (out)
+        (while (re-search-forward slender--hole-regexp nil t)
+          (let ((beg (match-beginning 0)) (end (match-end 0)))
+            (unless (save-excursion (save-match-data (nth 8 (syntax-ppss beg))))
+              (push (cons beg end) out))))
+        (nreverse out)))))
+
+(defun slender--hole-here ()
+  "Return the hole at point, or else the first one of this line, or nil."
+  (let ((holes (slender--holes)) (p (point)) (bol (pos-bol)) (eol (pos-eol)))
+    (or (seq-find (lambda (h) (<= (car h) p (cdr h))) holes)
+        (seq-find (lambda (h) (<= bol (car h) eol)) holes))))
+
+(defun slender--hole-goal (pos)
+  "Return the goal of the hole at POS as text, or nil.  Waits for Lean."
+  (let* ((params (slender-doc-position-params pos))
+         (ask (lambda (method)
+                (ignore-errors (slender-rpc-request-sync slender--conn method params 3))))
+         (goals (plist-get (funcall ask "$/lean/plainGoal") :goals)))
+    (if (and goals (> (length goals) 0))
+        (aref goals 0)
+      (plist-get (funcall ask "$/lean/plainTermGoal") :goal))))
+
+(defun slender--hole-announce (pos note)
+  "Show the goal of the hole at POS in the echo area once Lean has it, after NOTE."
+  (when (and slender--conn (slender-server-p))
+    (slender-doc-flush)
+    (let* ((buffer (current-buffer))
+           (conn slender--conn)
+           (params (slender-doc-position-params pos))
+           ;; Answers arrive in whatever buffer is current then.
+           (show (lambda (goal)
+                   (when (and goal (buffer-live-p buffer) (eq buffer (window-buffer))
+                              (= (with-current-buffer buffer (point)) pos))
+                     (message "%s%s" note (slender--code goal))))))
+      (slender-rpc-request
+       conn "$/lean/plainGoal" params
+       (lambda (r)
+         (let ((goals (plist-get r :goals)))
+           (if (and goals (> (length goals) 0))
+               (funcall show (aref goals 0))
+             (slender-rpc-request
+              conn "$/lean/plainTermGoal" params
+              (lambda (r) (funcall show (plist-get r :goal)))))))))))
+
+(defun slender--hole-move (forward)
+  "Go to the next hole, or the previous one unless FORWARD, around the ends."
+  (let* ((holes (or (slender--holes) (user-error "No holes in this file")))
+         (p (point))
+         (found (if forward (seq-find (lambda (h) (> (car h) p)) holes)
+                  (seq-find (lambda (h) (< (car h) p)) (reverse holes))))
+         (hole (or found (if forward (car holes) (car (last holes)))))
+         (note (format "Hole %d of %d%s\n" (1+ (seq-position holes hole)) (length holes)
+                       (if found "" ", wrapped around"))))
+    (push-mark nil t)
+    (goto-char (car hole))
+    (message "%s" (string-trim note))
+    (slender--hole-announce (car hole) note)))
+
+(defun slender-next-hole ()
+  "Go to the next `sorry', `admit' or `?_', and show its goal.
+As agda2-mode goes from goal to goal: the holes are what is left to do."
+  (interactive)
+  (slender--hole-move t))
+
+(defun slender-previous-hole ()
+  "Go to the previous `sorry', `admit' or `?_', and show its goal."
+  (interactive)
+  (slender--hole-move nil))
+
+(defun slender-give (text)
+  "Fill the hole at point with TEXT, once Lean has checked that it fits.
+The hole is a `sorry', `admit' or `?_' at point, or the first of the
+line.  Lean elaborates the declaration with TEXT in its place; when
+that fails nothing is written and the error is shown, as agda2-mode
+refuses a term that does not fit its goal.  A term given
+for an argument or an operand goes in parentheses, so that it stays
+one term.  TEXT may hold holes of its own."
+  (interactive
+   (progn
+     (slender-require-server)
+     (unless (slender--hole-here) (user-error "No hole on this line"))
+     (list (read-string "Give: "))))
+  (slender-require-server)
+  (let* ((hole (or (slender--hole-here) (user-error "No hole on this line")))
+         (range (list :start (slender-doc-position (car hole))
+                      :end (slender-doc-position (cdr hole))))
+         (r (slender--call "Slender.give"
+                           (list :position (slender-doc-position (car hole))
+                                 :name text :range range))))
+    (unless (eq (plist-get r :ok) t)
+      (user-error "Lean refuses it: %s" (plist-get r :message)))
+    (slender--apply-text-edits (vector (list :range range :newText (plist-get r :newText))))
+    (message (if (eq (plist-get r :complete) t) "Given; nothing is left open in this declaration"
+               "Given; the declaration still has a hole"))))
+
+(defvar-local slender-holes--source nil "Buffer whose holes this list shows.")
+
+(defun slender-holes--render ()
+  "Draw the holes of the source buffer, each with its goal."
+  (let* ((source slender-holes--source)
+         (rows (with-current-buffer source
+                 (slender-doc-flush)
+                 (mapcar (lambda (h)
+                           (list (copy-marker (car h))
+                                 (line-number-at-pos (car h) t)
+                                 (buffer-substring-no-properties (car h) (cdr h))
+                                 (slender--hole-goal (car h))))
+                         (slender--holes))))
+         (inhibit-read-only t))
+    (erase-buffer)
+    (insert (format "%d hole(s) in %s.  " (length rows) (buffer-name source))
+            (substitute-command-keys
+             "\\<slender-holes-mode-map>\\[slender-holes-goto] goes there, \\[slender-holes-refresh] again.\n"))
+    (dolist (row rows)
+      (pcase-let ((`(,marker ,line ,text ,goal) row))
+        (let ((beg (point)))
+          (insert "\n" (format "%5d  " line) (propertize text 'face 'font-lock-warning-face) "\n")
+          (when goal
+            (insert (replace-regexp-in-string "^" "       " (slender--code goal)) "\n"))
+          (put-text-property beg (point) 'slender-hole marker))))
+    (goto-char (point-min))
+    (forward-line 2)))
+
+(defun slender-holes-goto ()
+  "Go to the hole on this line."
+  (interactive)
+  (let ((marker (or (get-text-property (point) 'slender-hole) (user-error "No hole here"))))
+    (pop-to-buffer (marker-buffer marker))
+    (goto-char marker)))
+
+(defun slender-holes-refresh ()
+  "List the holes again."
+  (interactive)
+  (unless (buffer-live-p slender-holes--source) (user-error "The buffer is gone"))
+  (slender-holes--render))
+
+(defvar-keymap slender-holes-mode-map
+  :doc "Keymap of the list of holes."
+  "RET" #'slender-holes-goto
+  "g" #'slender-holes-refresh)
+
+(define-derived-mode slender-holes-mode special-mode "Slender-Holes"
+  "Mode of the list `slender-holes' shows.")
+
+(defun slender-holes ()
+  "List the holes of this file, each with its goal.
+Holes are `sorry', `admit' and `?_': what is left to do, as the goals
+of an Agda file are."
+  (interactive)
+  (slender-require-server)
+  (let ((source (current-buffer)))
+    (with-current-buffer (get-buffer-create (format "*slender-holes: %s*" (buffer-name source)))
+      (slender-holes-mode)
+      (setq slender-holes--source source)
+      (slender-holes--render)
+      (pop-to-buffer (current-buffer))
+      (goto-char (point-min))
+      (forward-line 2))))
+
 ;;; Tests
 
 (defconst slender-tests--regexp "^[ \t]*\\(#guard_msgs\\|#guard_expr\\|#guard\\|#check_failure\\)\\_>"

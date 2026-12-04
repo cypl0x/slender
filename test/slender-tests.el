@@ -782,3 +782,11 @@
         (should (equal calls '("new" "old")))
         (should (equal slender-rpc--session "new")))
       (slender-rpc--stop-session))))
+
+(ert-deftest slender-holes-are-found-outside-comments ()
+  (with-temp-buffer
+    (set-syntax-table slender-mode-syntax-table)
+    (insert "theorem t : p := by\n  refine ⟨?_, sorry⟩\n-- sorry here is no hole\n"
+            "/- nor admit here -/\ndef x := sorry_not\n  admit\n")
+    (should (equal (mapcar (lambda (h) (buffer-substring (car h) (cdr h))) (slender--holes))
+                   '("?_" "sorry" "admit")))))

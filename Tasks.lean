@@ -408,6 +408,28 @@ def scenarios : List (String × List Step) := [
       ["Demo.size_pos  this file, line 11", "theorem size_pos (t : Tree) : size t > 0 := by"],
     ctrl "f", .wait 300,
     .expect "(with-current-buffer \"craft.lean\" (format \"%s\" slender--peek-overlay))" ["nil"]]),
+  -- Holes as the unit of work, as agda2-mode has them: listed with their goals, walked, and filled
+  -- with what Lean has checked; what does not fit is refused and nothing written.
+  ("holes", let buf := "(with-current-buffer \"holes.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+    [settled, ctrl "c", ctrl "x", .type "l", .until_ "(get-buffer \"*slender-holes: holes.lean*\")", .wait 500,
+    .shot "j0-holes",
+    .expect "(with-current-buffer \"*slender-holes: holes.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["3 hole(s) in holes.lean", "    3  sorry", "⊢ p", "⊢ q", "    6  sorry", "⊢ Nat"],
+    .key "Return", .wait 500,
+    .expect "(with-current-buffer (window-buffer) (list (buffer-name) (line-number-at-pos)))" ["(\"holes.lean\" 3)"],
+    ctrl "c", ctrl "x", .type "i", .wait 400, .type "exact hq", .key "Return", .wait 2500,
+    .expect "(current-message)" ["Lean refuses it"],
+    .expect buf ["  · sorry\\n  · sorry"],
+    ctrl "c", ctrl "x", .type "i", .wait 400, .type "exact hp", .key "Return", .wait 2500,
+    .expect "(current-message)" ["still has a hole"],
+    ctrl "c", ctrl "x", .type "]", .wait 1500, .shot "j1-next-hole",
+    .expect "(current-message)" ["Hole 1 of 2", "⊢ q"],
+    ctrl "c", ctrl "x", .type "i", .wait 400, .type "exact hq", .key "Return", .wait 2500,
+    .expect "(current-message)" ["nothing is left open"],
+    ctrl "c", ctrl "x", .type "]", .wait 1000,
+    ctrl "c", ctrl "x", .type "i", .wait 400, .type "n + 1", .key "Return", .wait 2500,
+    .expect buf ["  · exact hp\\n  · exact hq", ":= id (n + 1)"],
+    .expect "(with-current-buffer \"holes.lean\" (length (slender--holes)))" ["0"]]),
   -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
   -- fit is refused, one that does leaves its goals written down, checked.
   ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",
@@ -681,6 +703,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "lemmasteps" then "test/steps.lean"
     else if name == "expand" || name == "seltype" then "test/expand.lean"
     else if name == "guards" then "test/guards.lean"
+    else if name == "holes" then "test/holes.lean"
     else if name == "repair" then "test/tour.lean"
     else if name == "prose" then "test/prose.lean"
     else if name == "tracing" then "test/trace.lean"

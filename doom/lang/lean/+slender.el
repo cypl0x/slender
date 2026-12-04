@@ -129,6 +129,8 @@
         :n "zo" #'slender-fold-toggle
         :n "]g" #'slender-step-forward
         :n "[g" #'slender-step-backward
+        :n "]o" #'slender-next-hole
+        :n "[o" #'slender-previous-hole
         :localleader
         :desc "Menu"              "m" #'slender-menu
         :desc "Explain error"     "?" #'slender-explain
@@ -155,7 +157,9 @@
          :desc "Lemma from goal"  "l" #'slender-extract-lemma
          :desc "Fix all"          "f" #'slender-fix-all
          :desc "Lens"             "v" #'slender-lens-mode
-         :desc "Goals of the file" "g" #'slender-document-goals)
+         :desc "Goals of the file" "g" #'slender-document-goals
+         :desc "Holes of the file" "h" #'slender-holes
+         :desc "Give for the hole" "i" #'slender-give)
         (:prefix ("c" . "check")
          :desc "Audit axioms"     "a" #'slender-audit
          :desc "Trust diff"       "d" #'slender-trust-diff
@@ -180,6 +184,11 @@
         :n "a"   #'slender-tests-accept
         :n "A"   #'slender-tests-accept-all
         :n "gr"  #'slender-tests-refresh
+        :n "q"   #'quit-window)
+
+  (map! :map slender-holes-mode-map
+        :n "RET" #'slender-holes-goto
+        :n "gr"  #'slender-holes-refresh
         :n "q"   #'quit-window)
 
   (map! :map slender-describe-mode-map

@@ -151,6 +151,75 @@ def handleLemmaSteps (p : CaseParams) : RequestM (RequestTask CaseResult) := do
         last := v.errorTexts
       return { ok := false, newText := "", message := "\n".intercalate last.toList }
 
+/-! ## Give: a term or tactic for a hole, checked before it is written, as agda2-mode gives -/
+
+structure GiveResult where
+  ok : Bool
+  /-- The text to write: what was given, in parentheses where only that reads. -/
+  newText : String
+  /-- Whether the declaration has no `sorry` left with it. -/
+  complete : Bool
+  message : String
+  deriving FromJson, ToJson, RpcEncodable, Inhabited
+
+/-- Whether `s` reads as one term wherever it stands: one word, or wrapped as a whole. -/
+private def atomic (s : String) : Bool := Id.run do
+  let cs := s.trimAscii.toString.toList
+  if !cs.any Char.isWhitespace then return true
+  let closer? := match cs.head? with
+    | some '(' => some ')'
+    | some '⟨' => some '⟩'
+    | some '[' => some ']'
+    | _ => none
+  let some closer := closer? | return false
+  let opener := cs.head!
+  -- Wrapped as a whole when the first bracket closes at the last character and not before.
+  let mut depth := 0
+  let mut i := 0
+  for c in cs do
+    if c == opener then depth := depth + 1
+    else if c == closer then
+      depth := depth - 1
+      if depth == 0 && i + 1 < cs.length then return false
+    i := i + 1
+  return depth == 0
+
+/--
+Where a hole stands: `some true` for a tactic, `some false` for a term that needs parentheses
+around anything but an atom, `none` for a term that is a whole body and takes text as it is.
+-/
+private def holeNeedsParens (stx : Syntax) (pos : String.Pos.Raw) : Option Bool := do
+  let stack ← stx.findStack? (·.getRange?.any (·.contains pos))
+  let kinds := stack.map (·.1.getKind)
+  let tactics := [``Lean.Parser.Tactic.tacticSorry, ``Lean.Parser.Tactic.tacticAdmit]
+  let terms := [``Lean.Parser.Term.sorry, ``Lean.Parser.Term.syntheticHole]
+  if kinds.any tactics.contains then return true
+  let i ← kinds.findIdx? terms.contains
+  let whole := [``Lean.Parser.Command.declValSimple, ``Lean.Parser.Tactic.exact,
+                ``Lean.Parser.Term.paren]
+  if (kinds[i + 1]?).any whole.contains then none else some false
+
+def handleGive (p : CaseParams) : RequestM (RequestTask GiveResult) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  withWaitFindSnapAtPos p.position fun snap => do
+    let pos := text.lspPosToUtf8Pos p.position
+    let some (before, containing) := snapsAround doc pos
+      | return { ok := false, newText := "", complete := false, message := "not ready" }
+    let s := text.lspPosToUtf8Pos p.range.start
+    let e := text.lspPosToUtf8Pos p.range.end
+    -- What is given is one term: as an argument or an operand it goes in parentheses, or it
+    -- would read as something else and might even check.
+    let newText :=
+      if holeNeedsParens snap.stx s == some false && !atomic p.name then s!"({p.name})" else p.name
+    let src := splice text.source s e newText
+    let stop := shift containing.endPos (e.byteIdx - s.byteIdx) newText.utf8ByteSize
+    let v ← Verify.check before src doc.meta.mod.toString stop
+    if v.errors == 0 then
+      return { ok := true, newText, complete := v.sorries == 0, message := "" }
+    return { ok := false, newText := "", complete := false
+             message := "\n".intercalate v.errorTexts.toList }
+
 /-! ## Minimize -/
 
 structure MinParams where
@@ -399,6 +468,7 @@ builtin_initialize
   registerBuiltinRpcProcedure `Slender.profile MinParams (Array ProfileItem) handleProfile
   registerBuiltinRpcProcedure `Slender.caseSplit CaseParams CaseResult handleCaseSplit
   registerBuiltinRpcProcedure `Slender.lemmaSteps CaseParams CaseResult handleLemmaSteps
+  registerBuiltinRpcProcedure `Slender.give CaseParams GiveResult handleGive
   registerBuiltinRpcProcedure `Slender.minimize MinParams MinResult handleMinimize
 
 end Slender.Server.Refactor

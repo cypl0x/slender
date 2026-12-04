@@ -357,6 +357,10 @@ C-c C-x u   SPC m p u   ‘slender-lemma-steps’
 C-c C-x e   SPC m X     ‘slender-macro-expand’
 C-c C-x ?   SPC m K     ‘slender-describe’
 C-c C-x .   SPC m P     ‘slender-peek’
+C-c C-x ]   ]o          ‘slender-next-hole’
+C-c C-x [   [o          ‘slender-previous-hole’
+C-c C-x l   SPC m p h   ‘slender-holes’
+C-c C-x i   SPC m p i   ‘slender-give’
 C-c C-x r   SPC m c T   ‘slender-tests’
 C-c C-l     SPC m p l   ‘slender-extract-lemma’
 C-c C-n     ]g          ‘slender-step-forward’
@@ -455,6 +459,16 @@ goes back and ‘s’ (‘slender-describe-source’) to the source.  With a
 prefix argument it asks for a name.  ‘slender-peek’ shows the definition
 under the current line without leaving the buffer; the next command
 takes it away, and a second ‘slender-peek’ goes to the source.
+
+   Holes are what is left to do: ‘sorry’, ‘admit’ and ‘?_’.
+‘slender-next-hole’ and ‘slender-previous-hole’ go from one to the next
+and show its goal, as agda2-mode goes from goal to goal.
+‘slender-holes’ lists the holes of the file, each with its goal; ‘RET’
+(‘slender-holes-goto’) goes to one and ‘g’ (‘slender-holes-refresh’)
+lists them again.  ‘slender-give’ asks for a term or a tactic and writes
+it in place of the hole once Lean has checked that it fits; what does
+not fit is refused with Lean's error and nothing is written.  A term
+given for an argument or an operand goes in parentheses.
 
    ‘slender-tests’ lists the tests of the file, ‘#guard_msgs’ and
 ‘#guard’, and whether each holds.  ‘RET’ (‘slender-tests-goto’) goes to
@@ -955,35 +969,35 @@ Node: Tiers9004
 Node: Unsaved edits across files9440
 Node: Reading and navigating9911
 Node: Proving11623
-Node: Semantic tokens in the echo area and the panel12617
-Node: The goal panel13838
-Node: Writing proofs15516
-Node: Fixing errors17822
-Node: Is the statement any good?18693
-Node: Testing statements19160
-Node: Hardening proofs20502
-Node: Minimizing proofs21040
-Node: Running code21412
-Node: Evaluating22033
-Node: Watches22412
-Node: Recording a run23044
-Node: Logpoints24364
-Node: Reviewing changes24657
-Node: Semantic diff25110
-Node: Trust25968
-Node: Performance26683
-Node: Projects and files27802
-Node: Working with other packages28378
-Node: Completion and search28662
-Node: Diagnostics29001
-Node: Org29298
-Node: Doom Emacs (1)29582
-Node: AI agents30216
-Node: Customization30753
-Node: Troubleshooting33524
-Node: Developing slender34655
-Node: Limits35292
-Node: Index36001
+Node: Semantic tokens in the echo area and the panel12804
+Node: The goal panel14025
+Node: Writing proofs15703
+Node: Fixing errors18652
+Node: Is the statement any good?19523
+Node: Testing statements19990
+Node: Hardening proofs21332
+Node: Minimizing proofs21870
+Node: Running code22242
+Node: Evaluating22863
+Node: Watches23242
+Node: Recording a run23874
+Node: Logpoints25194
+Node: Reviewing changes25487
+Node: Semantic diff25940
+Node: Trust26798
+Node: Performance27513
+Node: Projects and files28632
+Node: Working with other packages29208
+Node: Completion and search29492
+Node: Diagnostics29831
+Node: Org30128
+Node: Doom Emacs (1)30412
+Node: AI agents31046
+Node: Customization31583
+Node: Troubleshooting34354
+Node: Developing slender35485
+Node: Limits36122
+Node: Index36831
 
 End Tag Table
 

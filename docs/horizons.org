@@ -32,8 +32,8 @@ Status: *-* missing, *partly* some of it exists.
 | Inspector: drill into an =#eval= value, field by field | SLIME, CIDER             | -       | partly, =Repr=, =ToExpr= |
 | Type of the enclosing term, grown with each key   | merlin                     | V, echo area while =slender-expand-selection= grows | yes |
 | Peek: definition or docs inline, without leaving the buffer | company-coq, lsp-ui | V, =slender-peek= | yes               |
-| Next and previous hole (=sorry=, =?_=), list of open holes | agda2-mode          | partly: document goals | yes        |
-| Give with check: the type of a term against the goal before it is inserted | agda2-mode | partly: =slender-eval= | yes |
+| Next and previous hole (=sorry=, =?_=), list of open holes | agda2-mode          | V, =slender-next-hole=, =slender-holes= | yes        |
+| Give with check: the type of a term against the goal before it is inserted | agda2-mode | V, =slender-give= | yes |
 | Normalise with a chosen strength (=whnf=, =reduce=, =simp only=) | agda2-mode     | partly  | yes               |
 | Namespace browser: the constants of a namespace or module | agda2-mode, CIDER  | -       | yes               |
 | Why is this name in scope: which import or =open=  | agda2-mode                 | -       | yes               |
