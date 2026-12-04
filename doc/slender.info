@@ -838,7 +838,9 @@ argument, not to two.
 under a directory, by default the project.  Each file is checked by its
 server first, so a large project takes its time; any key stops the
 search and shows what was found so far, and files it opened are closed
-again.  Replacing stays one file at a time.
+again.  Replacing stays one file at a time.  A file whose check takes
+longer than ‘slender-search-file-seconds’ is left out and named in the
+result.
 
    ‘slender-normalize’ shows an expression normalised at every strength
 side by side: as written, with its head unfolded once, the head normal
@@ -983,6 +985,7 @@ Option                            Default               Meaning
 ‘slender-diagnostics-ui’          flymake               ‘flymake’, ‘flycheck’, or nil
 ‘slender-progress-symbols’        ⏳ ◴ …                Checking mark; first one with a font is shown
 ‘slender-selection-show-type’     t                     Growing the selection shows the type of the selected term
+‘slender-search-file-seconds’     60                    Seconds a project search waits for one file
 ‘slender-peek-lines’              14                    Lines of a definition a peek shows at most
 ‘slender-describe-source-lines’   40                    Lines of source a description shows at most
 ‘slender-symbol-fonts’            DejaVu Sans Mono, …   Text fonts for ✝, so it is not drawn as an emoji
@@ -1103,17 +1106,17 @@ Node: Semantic diff28001
 Node: Trust28859
 Node: Performance29574
 Node: Projects and files30693
-Node: Working with other packages36235
-Node: Completion and search36519
-Node: Diagnostics36858
-Node: Org37155
-Node: Doom Emacs (1)37439
-Node: AI agents38073
-Node: Customization38610
-Node: Troubleshooting41381
-Node: Developing slender42512
-Node: Limits43149
-Node: Index43858
+Node: Working with other packages36344
+Node: Completion and search36628
+Node: Diagnostics36967
+Node: Org37264
+Node: Doom Emacs (1)37548
+Node: AI agents38182
+Node: Customization38719
+Node: Troubleshooting41594
+Node: Developing slender42725
+Node: Limits43362
+Node: Index44071
 
 End Tag Table
 

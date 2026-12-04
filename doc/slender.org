@@ -565,7 +565,8 @@ the syntax tree as Lean built it: =f $a= is =f= applied to one argument, not to 
 =slender-search-project= runs the same search over the Lean files under a directory, by
 default the project. Each file is checked by its server first, so a large project takes its
 time; any key stops the search and shows what was found so far, and files it opened are
-closed again. Replacing stays one file at a time.
+closed again. Replacing stays one file at a time. A file whose check takes longer than
+=slender-search-file-seconds= is left out and named in the result.
 
 =slender-normalize= shows an expression normalised at every strength side by side: as written,
 with its head unfolded once, the head normal form with reducible definitions only and with
@@ -673,6 +674,7 @@ All options are in the customize group =slender=.
 | =slender-diagnostics-ui=          | flymake     | =flymake=, =flycheck=, or nil                     |
 | =slender-progress-symbols=        | ⏳ ◴ …      | Checking mark; first one with a font is shown |
 | =slender-selection-show-type=   | t                   | Growing the selection shows the type of the selected term |
+| =slender-search-file-seconds=   | 60                  | Seconds a project search waits for one file |
 | =slender-peek-lines=            | 14                  | Lines of a definition a peek shows at most |
 | =slender-describe-source-lines= | 40                 | Lines of source a description shows at most |
 | =slender-symbol-fonts=           | DejaVu Sans Mono, … | Text fonts for ✝, so it is not drawn as an emoji |

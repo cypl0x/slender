@@ -2045,6 +2045,11 @@ matches are `next-error' targets."
       (goto-char (point-min)))
     (pop-to-buffer buffer)))
 
+(defcustom slender-search-file-seconds 60
+  "How long `slender-search-project' waits for one file to be checked.
+A file that takes longer is left out and named in the result."
+  :type 'natnum :group 'slender)
+
 (defun slender-search-project (pattern directory)
   "List what matches PATTERN, by syntax, in the Lean files under DIRECTORY.
 PATTERN is as for `slender-search-structurally'; DIRECTORY defaults to
@@ -2058,7 +2063,11 @@ replaces in one file at a time."
    (list (slender-search--read)
          (read-directory-name "Search the Lean files under: " (slender--root) nil t)))
   (let* ((directory (file-name-as-directory (expand-file-name directory)))
-         (files (cl-remove-if (lambda (f) (string-match-p "/\\.lake/\\|/\\.git/" f))
+         ;; Not what Lake fetched, nor lock files of Emacs, nor the build description.
+         (files (cl-remove-if (lambda (f)
+                                (or (string-match-p "/\\.lake/\\|/\\.git/" f)
+                                    (string-prefix-p ".#" (file-name-nondirectory f))
+                                    (equal (file-name-nondirectory f) "lakefile.lean")))
                               (directory-files-recursively directory "\\.lean\\'")))
          (total (length files)) (count 0) (searched 0) lines failed stopped)
     (unless files (user-error "No Lean files under %s" directory))
@@ -2074,7 +2083,7 @@ replaces in one file at a time."
                     (let ((r (slender--call "Slender.search"
                                             (list :position (slender-doc-position)
                                                   :pattern pattern :template "")
-                                            300)))
+                                            slender-search-file-seconds)))
                       (unless (eq (plist-get r :ok) t)
                         (user-error "%s" (string-trim (plist-get r :message))))
                       (setq searched (1+ searched))
@@ -2104,7 +2113,8 @@ replaces in one file at a time."
                           (length lines) pattern searched total
                           (if stopped ", stopped by a key" ""))
                   (if failed
-                      (format "Not searched, no server or an error: %s\n"
+                      (format "Not searched, no server, an error or over %d s: %s\n"
+                              slender-search-file-seconds
                               (string-join (nreverse failed) ", "))
                     "")
                   "\n")
