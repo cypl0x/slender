@@ -166,6 +166,9 @@ def handleMinimize (p : MinParams) : RequestM (RequestTask MinResult) := do
 structure ProfileItem where
   line : Nat
   ms : Float
+  /-- Heartbeats of the step in thousands, the unit of `maxHeartbeats`. A heartbeat is one small
+  allocation, so this is what the step costs in memory, as far as Lean counts it. -/
+  kiloHeartbeats : Float := 0
   text : String
   deriving FromJson, ToJson, RpcEncodable, Inhabited
 
@@ -203,6 +206,24 @@ private partial def atoms (s : String) : String :=
   String.ofList (go s.toList [])
 
 
+/-- The cost of each step of `steps` in the trace `traced`, matched by source text: both follow
+the source, so each step takes the next trace of the same text. -/
+private def matchSteps (steps : Array Tree.Step) (traced : Array (String × Float)) :
+    Array (Tree.Step × Float) := Id.run do
+  let mut at_ := 0
+  let mut out := #[]
+  for s in steps do
+    if s.text == "by" || s.text.startsWith "by " then continue
+    let wanted := compact s.text
+    let mut k := at_
+    while h : k < traced.size do
+      if atoms traced[k].1 == wanted then
+        out := out.push (s, traced[k].2)
+        at_ := k + 1
+        break
+      k := k + 1
+  return out
+
 def handleProfile (p : MinParams) : RequestM (RequestTask (Array ProfileItem)) := do
   let doc ← readDoc
   let text := doc.meta.text
@@ -210,24 +231,19 @@ def handleProfile (p : MinParams) : RequestM (RequestTask (Array ProfileItem)) :
     let pos := text.lspPosToUtf8Pos p.position
     let some (before, containing) := snapsAround doc pos | return #[]
     let steps := Tree.walk text 0 snap.infoTree #[]
-    let log ← Verify.messages before text.source doc.meta.mod.toString containing.endPos fun o =>
-      (((o.insert `trace.profiler true).insert `trace.profiler.threshold (.ofNat 0)).insert
-        `trace.profiler.useHeartbeats false).insert `maxHeartbeats (.ofNat 0)
-    let traced ← log.foldlM (fun acc m => do return acc ++ (← traceSteps m.data)) #[]
-    -- Both lists follow the source, so each step takes the next trace of the same text.
-    let mut at_ := 0
-    let mut out := #[]
-    for s in steps do
-      if s.text == "by" || s.text.startsWith "by " then continue
-      let wanted := compact s.text
-      let mut k := at_
-      while h : k < traced.size do
-        if atoms traced[k].1 == wanted then
-          out := out.push { line := s.line, ms := traced[k].2 * 1000, text := s.text }
-          at_ := k + 1
-          break
-        k := k + 1
-    return out
+    -- One run in seconds and one in heartbeats: the profiler records one or the other.
+    let run (beats : Bool) : IO (Array (String × Float)) := do
+      let log ← Verify.messages before text.source doc.meta.mod.toString containing.endPos fun o =>
+        (((o.insert `trace.profiler true).insert `trace.profiler.threshold (.ofNat 0)).insert
+          `trace.profiler.useHeartbeats beats).insert `maxHeartbeats (.ofNat 0)
+      log.foldlM (fun acc m => do return acc ++ (← traceSteps m.data)) #[]
+    let times := matchSteps steps (← run false)
+    let beats := matchSteps steps (← run true)
+    return times.mapIdx fun i (s, secs) =>
+      let kilo := match beats[i]? with
+        | some (s', b) => if s'.line == s.line && s'.text == s.text then b / 1000 else 0
+        | none => 0
+      { line := s.line, ms := secs * 1000, kiloHeartbeats := kilo, text := s.text }
 
 /-! ## Harden -/
 

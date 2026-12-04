@@ -147,6 +147,7 @@
     ("l" "Lemma from goal" slender-extract-lemma)
     ("m" "Minimize" slender-minimize)
     ("v" "Lens" slender-lens-mode)
+    ("G" "Goals of the file" slender-document-goals)
     ("t" "Proof tree" slender-proof-tree)]
    ["Code"
     ("x" "Fix this line" slender-fix)

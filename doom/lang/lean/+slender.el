@@ -150,7 +150,8 @@
          :desc "Minimize"         "m" #'slender-minimize
          :desc "Lemma from goal"  "l" #'slender-extract-lemma
          :desc "Fix all"          "f" #'slender-fix-all
-         :desc "Lens"             "v" #'slender-lens-mode)
+         :desc "Lens"             "v" #'slender-lens-mode
+         :desc "Goals of the file" "g" #'slender-document-goals)
         (:prefix ("c" . "check")
          :desc "Audit axioms"     "a" #'slender-audit
          :desc "Trust diff"       "d" #'slender-trust-diff

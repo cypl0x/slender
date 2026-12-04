@@ -219,6 +219,7 @@ does not render Verso.
 | C-c C-u   | [g          | =slender-step-backward=               |
 | C-c C-p   | SPC m p t   | =slender-proof-tree=                  |
 | C-c C-v   | SPC m p v   | =slender-lens-mode=                   |
+| C-c C-x v | SPC m p g   | =slender-document-goals=              |
 
 ** Semantic tokens in the echo area and the panel
 
@@ -269,7 +270,8 @@ constructor. =slender-extract-lemma= turns the goal at point into a lemma above 
 =slender-step-forward= and =slender-step-backward= walk a finished proof one tactic at a time, with
 the panel following. =slender-proof-tree= shows the tactics of a declaration and their effect on
 the number of goals. =slender-lens-mode= shows the goal beside each tactic, as long as
-=slender-lens-width= allows.
+=slender-lens-width= allows. =slender-document-goals= lists the goal after every tactic line of the
+whole file in one buffer, each line number a link to its line.
 
 * Fixing errors
 :PROPERTIES:
@@ -453,7 +455,8 @@ go to its source. =slender-graph-limit= bounds what is drawn.
 =slender-timing= shows where checking spent its time, by command, slowest first.
 
 =slender-profile= shows what each tactic of the proof at point costs, beside it, with the costliest
-marked. Press it again, or run =slender-profile-clear=, to remove the times. Times differ between
+marked: milliseconds, and heartbeats in thousands (=hb=), Lean's count of small allocations and the
+unit of =maxHeartbeats=. On a timed line, ElDoc and the mouse say the same in words. Press it again, or run =slender-profile-clear=, to remove the times. Times differ between
 runs, so read them as relative. A tactic that expands to other text may get no time.
 
 =slender-abort= stops checking at the running command, so a runaway =decide= does not hold up your

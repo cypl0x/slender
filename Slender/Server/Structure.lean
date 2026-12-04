@@ -105,6 +105,27 @@ def handleLens (p : LensParams) : RequestM (RequestTask (Array LensItem)) := do
       let target ← targetAfter ci ti
       return { line, goals := ti.goalsAfter.length, target }
 
+/-- Syntax kinds that only group tactics. -/
+private def blocks : List SyntaxNodeKind :=
+  [`by, ``Lean.Parser.Term.byTactic, ``Lean.Parser.Tactic.tacticSeq,
+   ``Lean.Parser.Tactic.tacticSeq1Indented, ``Lean.Parser.Tactic.tacticSeqBracketed]
+
+/-- The goal after the last tactic of every line of the whole file, in order, as rocq-lsp shows
+the goals of a whole document. Waits for the file to be checked to its end. -/
+def handleDocumentLens (_ : LensParams) : RequestM (RequestTask (Array LensItem)) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  RequestM.mapTaskCostly doc.cmdSnaps.waitAll fun (snaps, _) => do
+    let mut out := #[]
+    for snap in snaps do
+      -- A whole tactic block ends where its last tactic does, and says nothing of its own.
+      let tactics := (collectTactics text snap.infoTree none #[]).filter fun (_, ti) =>
+        !blocks.contains ti.stx.getKind
+      for (line, ci, ti) in lastPerLine text tactics do
+        out := out.push { line, goals := ti.goalsAfter.length, target := ← targetAfter ci ti }
+    return out.qsort (·.line < ·.line)
+
+
 /-! ## Trust: what each declaration of this file rests on -/
 
 structure AuditParams where
@@ -194,6 +215,7 @@ builtin_initialize
   registerBuiltinRpcProcedure `Slender.graph AuditParams GraphResult handleGraph
   registerLspRequestHandler "textDocument/selectionRange" SelectionParams (Array Json) handleSelection
   registerBuiltinRpcProcedure `Slender.proofLens LensParams (Array LensItem) handleLens
+  registerBuiltinRpcProcedure `Slender.documentLens LensParams (Array LensItem) handleDocumentLens
   registerBuiltinRpcProcedure `Slender.audit AuditParams (Array AuditItem) handleAudit
 
 end Slender.Server.Structure

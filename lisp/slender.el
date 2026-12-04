@@ -557,6 +557,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 (define-key slender-mode-map (kbd "C-c C-z") #'slender-case-split)
 (define-key slender-mode-map (kbd "C-c C-g") #'slender-next-step)
 (define-key slender-mode-map (kbd "C-c C-v") #'slender-lens-mode)
+(define-key slender-mode-map (kbd "C-c C-x v") #'slender-document-goals)
 (define-key slender-mode-map (kbd "C-c C-@") #'slender-expand-selection)
 (define-key slender-mode-map (kbd "C-c C-SPC") #'slender-expand-selection)
 (define-key slender-mode-map (kbd "C-c C-d") #'slender-audit)

@@ -346,16 +346,17 @@ File: slender.info,  Node: Proving,  Next: Fixing errors,  Prev: Reading and nav
 6 Proving
 *********
 
-Key       Doom        Command
-------------------------------------------------
-C-c C-i   SPC m i     ‘slender-panel-toggle’
-C-c C-g   SPC m n     ‘slender-next-step’
-C-c C-z   SPC m p s   ‘slender-case-split’
-C-c C-l   SPC m p l   ‘slender-extract-lemma’
-C-c C-n   ]g          ‘slender-step-forward’
-C-c C-u   [g          ‘slender-step-backward’
-C-c C-p   SPC m p t   ‘slender-proof-tree’
-C-c C-v   SPC m p v   ‘slender-lens-mode’
+Key         Doom        Command
+---------------------------------------------------
+C-c C-i     SPC m i     ‘slender-panel-toggle’
+C-c C-g     SPC m n     ‘slender-next-step’
+C-c C-z     SPC m p s   ‘slender-case-split’
+C-c C-l     SPC m p l   ‘slender-extract-lemma’
+C-c C-n     ]g          ‘slender-step-forward’
+C-c C-u     [g          ‘slender-step-backward’
+C-c C-p     SPC m p t   ‘slender-proof-tree’
+C-c C-v     SPC m p v   ‘slender-lens-mode’
+C-c C-x v   SPC m p g   ‘slender-document-goals’
 
 * Menu:
 
@@ -437,6 +438,8 @@ proof one tactic at a time, with the panel following.
 ‘slender-proof-tree’ shows the tactics of a declaration and their effect
 on the number of goals.  ‘slender-lens-mode’ shows the goal beside each
 tactic, as long as ‘slender-lens-width’ allows.
+‘slender-document-goals’ lists the goal after every tactic line of the
+whole file in one buffer, each line number a link to its line.
 
 
 File: slender.info,  Node: Fixing errors,  Next: Is the statement any good?,  Prev: Proving,  Up: Top
@@ -702,10 +705,12 @@ C-c C-x a   SPC m c x   ‘slender-abort’
 slowest first.
 
    ‘slender-profile’ shows what each tactic of the proof at point costs,
-beside it, with the costliest marked.  Press it again, or run
-‘slender-profile-clear’, to remove the times.  Times differ between
-runs, so read them as relative.  A tactic that expands to other text may
-get no time.
+beside it, with the costliest marked: milliseconds, and heartbeats in
+thousands (‘hb’), Lean's count of small allocations and the unit of
+‘maxHeartbeats’.  On a timed line, ElDoc and the mouse say the same in
+words.  Press it again, or run ‘slender-profile-clear’, to remove the
+times.  Times differ between runs, so read them as relative.  A tactic
+that expands to other text may get no time.
 
    ‘slender-abort’ stops checking at the running command, so a runaway
 ‘decide’ does not hold up your machine.  Press it again to go on.
@@ -916,35 +921,35 @@ Node: Tiers9004
 Node: Unsaved edits across files9440
 Node: Reading and navigating9911
 Node: Proving11512
-Node: Semantic tokens in the echo area and the panel12197
-Node: The goal panel13418
-Node: Writing proofs15096
-Node: Fixing errors15854
-Node: Is the statement any good?16725
-Node: Testing statements17192
-Node: Hardening proofs18534
-Node: Minimizing proofs19072
-Node: Running code19444
-Node: Evaluating20065
-Node: Watches20444
-Node: Recording a run21076
-Node: Logpoints22396
-Node: Reviewing changes22689
-Node: Semantic diff23142
-Node: Trust24000
-Node: Performance24715
-Node: Projects and files25648
-Node: Working with other packages26224
-Node: Completion and search26508
-Node: Diagnostics26847
-Node: Org27144
-Node: Doom Emacs (1)27428
-Node: AI agents28062
-Node: Customization28599
-Node: Troubleshooting30680
-Node: Developing slender31811
-Node: Limits32448
-Node: Index33157
+Node: Semantic tokens in the echo area and the panel12271
+Node: The goal panel13492
+Node: Writing proofs15170
+Node: Fixing errors16066
+Node: Is the statement any good?16937
+Node: Testing statements17404
+Node: Hardening proofs18746
+Node: Minimizing proofs19284
+Node: Running code19656
+Node: Evaluating20277
+Node: Watches20656
+Node: Recording a run21288
+Node: Logpoints22608
+Node: Reviewing changes22901
+Node: Semantic diff23354
+Node: Trust24212
+Node: Performance24927
+Node: Projects and files26046
+Node: Working with other packages26622
+Node: Completion and search26906
+Node: Diagnostics27245
+Node: Org27542
+Node: Doom Emacs (1)27826
+Node: AI agents28460
+Node: Customization28997
+Node: Troubleshooting31078
+Node: Developing slender32209
+Node: Limits32846
+Node: Index33555
 
 End Tag Table
 

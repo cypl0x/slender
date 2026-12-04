@@ -350,6 +350,14 @@ def scenarios : List (String × List Step) := [
     ++ gotoLine 29 ++ [ctrl "e", ctrl "b", .wait 1800, .shot "94-mismatch-wrapped",
     .expect "(with-current-buffer \"*slender-goal*\" (let (r) (goto-char (point-min)) (while (re-search-forward \"[^ \\t\\n]+\" nil t) (let ((f (get-text-property (match-beginning 0) 'face))) (dolist (x '(slender-goal-removed slender-goal-inserted)) (when (or (eq f x) (and (listp f) (memq x f))) (push (list (match-string-no-properties 0) x) r))))) (nreverse r)))"
       ["((\"6666666666\" slender-goal-removed) (\"7777777777\" slender-goal-inserted))"]]),
+  -- The goal after every tactic line of the whole file, as rocq-lsp shows a whole document.
+  ("docgoals", [settled, ctrl "c", ctrl "x", .type "v", .wait 2500, .shot "i3-document-goals",
+    .expect "(with-current-buffer \"*slender-goals: proof.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["   2  constructor", "⊢ p   (and 1 more)", "   7  simp", "⊢ n = m", "✓ no goals"],
+    -- Line numbers are links; TAB goes from the first, line 2, to the next.
+    ctrl "x", .type "o", .chord ["alt"] "<", .key "Tab", .key "Return", .wait 500,
+    .expect "(with-current-buffer (window-buffer (selected-window)) (list (buffer-name) (line-number-at-pos)))"
+      ["(\"proof.lean\" 3)"]]),
   -- Indentation as it is typed: RET indents the next line, TAB corrects one typed too deep.
   ("indent", [settled, .chord ["alt"] ">", .key "Return",
     .type "theorem t : 1 = 1 := by", .key "Return", .type "rfl", .key "Return",
@@ -497,10 +505,14 @@ def scenarios : List (String × List Step) := [
      .expect "(with-current-buffer \"craft.lean\" (let ((old (slender-trust--old-text))) (erase-buffer) (insert old) (save-buffer) (equal (buffer-string) (slender-trust--old-text))))" ["t"]]),
   ("profile", [.wait 7000] ++ gotoLine 3 ++ [ctrl "c", ctrl "x", .type "p", .wait 5000, .shot "g7-profile",
     .expect "(with-current-buffer \"profile.lean\" (mapcar (lambda (o) (list (line-number-at-pos (overlay-start o)) (substring-no-properties (overlay-get o 'after-string)) (get-text-property 2 'face (overlay-get o 'after-string)))) (reverse slender-profile--overlays)))"
-      ["ms", "slender-profile-worst"],
+      ["ms", "k hb", "slender-profile-worst"],
     .expect "(with-current-buffer \"profile.lean\" (let ((worst (cl-find 'slender-profile-worst slender-profile--overlays :key (lambda (o) (get-text-property 2 'face (overlay-get o 'after-string)))))) (line-number-at-pos (overlay-start worst))))" ["3"],
+    -- Time and heartbeats of the line in the echo area, beside the hover of the tactic.
+    ctrl "e", .wait 1500, .shot "g7-profile-eldoc",
+    .expect "(current-message)" ["Elaboration:", "heartbeats"],
     ctrl "c", ctrl "x", .type "p", .wait 300,
-    .expect "(with-current-buffer \"profile.lean\" (length slender-profile--overlays))" ["0"]]),
+    .expect "(with-current-buffer \"profile.lean\" (list (length slender-profile--overlays) eldoc-documentation-strategy))"
+      ["(0 eldoc-documentation-default)"]]),
   ("manual", [.wait 3000, ctrl "c", ctrl "x", .type "m", .wait 1500, .shot "g8-manual",
     .expect "(with-current-buffer \"*info*\" (list Info-current-node (buffer-substring-no-properties (point-min) (point-max))))"
       ["Top", "Introduction", "Installation", "The first ten minutes", "Troubleshooting", "Limits"],
@@ -583,7 +595,7 @@ def drive (r : Report) (name : String) : IO Unit := do
   let some (_, steps) := scenarios.find? (·.1 == name)
     | r.fail s!"no scenario {name}"
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
-    else if name == "proof2" || name == "termgoal" then "test/proof.lean"
+    else if name == "proof2" || name == "termgoal" || name == "docgoals" then "test/proof.lean"
     else if name == "log" || name == "trace" || name == "watch" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
     else if name == "tour" || name == "film" then "test/tour.lean"

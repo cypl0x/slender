@@ -223,6 +223,59 @@
     (remove-hook 'slender-diag-update-hook #'slender-lens--schedule t)
     (slender-lens--clear)))
 
+(defun slender-document-goals ()
+  "List the goal after every tactic line of the whole file, in a buffer.
+A number jumps to its line.  The file is checked to its end first."
+  (interactive)
+  (slender-require-server)
+  (slender-doc-flush)
+  (let ((buffer (current-buffer)) (pos (slender-doc-position)))
+    (message "Collecting the goals of the whole file…")
+    (slender-rpc-call
+     "Slender.documentLens" (list :position pos) pos
+     (lambda (items)
+       (when (buffer-live-p buffer)
+         (slender--document-goals-show buffer (append items nil))))
+     (lambda (e) (message "Collecting goals failed: %s" (plist-get e :message))))))
+
+(defun slender--document-goals-show (source items)
+  "Show ITEMS, lens items of the buffer SOURCE, one tactic line each."
+  (let ((texts (with-current-buffer source
+                 (mapcar (lambda (item)
+                           (save-excursion
+                             (goto-char (point-min))
+                             (forward-line (plist-get item :line))
+                             (string-trim (buffer-substring-no-properties
+                                           (pos-bol) (pos-eol)))))
+                         items))))
+    (with-current-buffer (get-buffer-create (format "*slender-goals: %s*" (buffer-name source)))
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (cl-loop for item in items for text in texts do
+                 (let ((line (plist-get item :line))
+                       (goals (plist-get item :goals)))
+                   (insert (make-string (max 0 (- 4 (length (number-to-string (1+ line))))) ?\s))
+                   (insert-text-button (number-to-string (1+ line))
+                                       'follow-link t
+                                       'action (lambda (_)
+                                                 (pop-to-buffer source)
+                                                 (goto-char (point-min))
+                                                 (forward-line line)))
+                   (insert "  " text "\n      "
+                           (if (= goals 0)
+                               (propertize "✓ no goals" 'face 'slender-lens-done)
+                             (concat (propertize "⊢ " 'face 'slender-goal-turnstile)
+                                     (plist-get item :target)
+                                     (if (> goals 1) (format "   (and %d more)" (1- goals)) "")))
+                           "\n"))))
+      (special-mode)
+      ;; TAB and S-TAB from link to link.
+      (use-local-map (make-composed-keymap button-buffer-map special-mode-map))
+      (goto-char (point-min))
+      (display-buffer (current-buffer))))
+  (message "Goals after %d tactic lines" (length items)))
+
+
 ;;; Stepping
 
 (defun slender--steps ()
@@ -474,23 +527,46 @@ and a file git does not know yet counts as all new."
   "Time of the most expensive tactic." :group 'slender-faces)
 
 (defvar-local slender-profile--overlays nil "Times shown beside tactics.")
+(defvar-local slender-profile--costs nil
+  "Alist from line to (MS . KILO-HEARTBEATS), the costliest step of each line.")
+(defvar-local slender-profile--strategy nil
+  "The `eldoc-documentation-strategy' before the times were shown.")
 
 (defun slender-profile-clear ()
   "Remove the times from this buffer."
   (interactive)
   (mapc #'delete-overlay slender-profile--overlays)
-  (setq slender-profile--overlays nil))
+  (setq slender-profile--overlays nil
+        slender-profile--costs nil)
+  (remove-hook 'eldoc-documentation-functions #'slender-profile--eldoc t)
+  (when slender-profile--strategy
+    (setq-local eldoc-documentation-strategy slender-profile--strategy
+                slender-profile--strategy nil)))
 
 (defun slender-profile-lines (items)
   "Return alist from line to milliseconds of ITEMS, the costliest of each line."
+  (mapcar (lambda (c) (cons (car c) (cadr c))) (slender-profile-costs items)))
+
+(defun slender-profile-costs (items)
+  "Return alist from line to (MS . KILO-HEARTBEATS) of ITEMS, costliest per line."
   (let (lines)
     (dolist (item items)
       (let* ((line (plist-get item :line))
-             (ms (plist-get item :ms))
+             (cost (cons (plist-get item :ms) (or (plist-get item :kiloHeartbeats) 0)))
              (known (assq line lines)))
-        (cond ((null known) (push (cons line ms) lines))
-              ((> ms (cdr known)) (setcdr known ms)))))
+        (cond ((null known) (push (cons line cost) lines))
+              ((> (car cost) (cadr known)) (setcdr known cost)))))
     lines))
+
+(defun slender-profile--describe (cost)
+  "Say in words what COST, (MS . KILO-HEARTBEATS), means."
+  (format "Elaboration: %.1f ms, %.0fk heartbeats (allocations, in the unit of maxHeartbeats)"
+          (car cost) (cdr cost)))
+
+(defun slender-profile--eldoc (callback &rest _)
+  "Give CALLBACK the cost of the profiled step on this line, if there is one."
+  (when-let* ((cost (cdr (assq (1- (line-number-at-pos)) slender-profile--costs))))
+    (funcall callback (slender-profile--describe cost))))
 
 (defun slender-profile--face (ms worst)
   "Return the face of MS, given the WORST time."
@@ -501,17 +577,24 @@ and a file git does not know yet counts as all new."
 (defun slender--profile-show (items)
   "Show ITEMS beside their lines."
   (slender-profile-clear)
-  (let* ((lines (slender-profile-lines items))
-         (worst (apply #'max 0 (mapcar #'cdr lines))))
+  (let* ((costs (slender-profile-costs items))
+         (worst (apply #'max 0 (mapcar #'cadr costs))))
     (save-excursion
-      (pcase-dolist (`(,line . ,ms) lines)
+      (pcase-dolist (`(,line ,ms . ,kilo) costs)
         (goto-char (point-min))
         (forward-line line)
         (let ((o (make-overlay (pos-eol) (pos-eol))))
           (overlay-put o 'after-string
-                       (concat "  " (propertize (format "%.1f ms" ms)
-                                                'face (slender-profile--face ms worst))))
+                       (concat "  " (propertize (format "%.1f ms · %.0fk hb" ms kilo)
+                                                'face (slender-profile--face ms worst)
+                                                'help-echo (slender-profile--describe
+                                                            (cons ms kilo)))))
           (push o slender-profile--overlays))))
+    (setq slender-profile--costs costs)
+    ;; ElDoc shows the first answer only, and the hover answers almost everywhere.
+    (setq slender-profile--strategy eldoc-documentation-strategy)
+    (setq-local eldoc-documentation-strategy #'eldoc-documentation-compose)
+    (add-hook 'eldoc-documentation-functions #'slender-profile--eldoc 90 t)
     (message "The costliest tactic took %.1f ms" worst)))
 
 (defun slender-profile ()
