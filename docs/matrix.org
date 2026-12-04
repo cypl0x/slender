@@ -112,8 +112,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 * What was not achieved
 
 - =docs/ledger.org= names the test behind each row here, and the rows no test backs.
-- "Excels every programming language integration in Emacs" and "excels everything in theory
-  and imaginary" have no test. The measurable part is the table above and =docs/bench.org=.
+- Being better than every other language integration in Emacs is not something a test can show. The measurable part is the table above and =docs/bench.org=.
 - Dash lines in this file are real gaps.
 - Mathlib itself was not used; the large-file row uses a
   5427-line core file. Files with far heavier imports are unmeasured.

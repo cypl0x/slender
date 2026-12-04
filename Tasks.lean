@@ -551,15 +551,17 @@ def scenarios : List (String × List Step) := [
     ctrl "c", ctrl "i", .wait 300] ++ gotoLine 15 ++ [.wait 1500, .shot "02-goal"])
 ]
 
-/-- What a desktop session has: no devShell, no Lake variables, no `lean` on the PATH. -/
-def desktopEnv : List String :=
-  ["env", "-u", "LEAN_SYSROOT", "-u", "LEAN_PATH", "-u", "LAKE", "-u", "LEAN_CC", "-u", "LEAN_AR",
-   "-u", "ELAN_TOOLCHAIN", "-u", "LD_LIBRARY_PATH", "PATH=/etc/profiles/per-user/user/bin:/run/current-system/sw/bin"]
+/-- What a desktop session has: no devShell, no Lake variables, no `lean` on the PATH. The PATH is
+that of a NixOS login: the user's profile, then the system's. -/
+def desktopEnv : IO (List String) := do
+  let user := (← IO.getEnv "USER").getD "nobody"
+  return ["env", "-u", "LEAN_SYSROOT", "-u", "LEAN_PATH", "-u", "LAKE", "-u", "LEAN_CC", "-u", "LEAN_AR",
+   "-u", "ELAN_TOOLCHAIN", "-u", "LD_LIBRARY_PATH",
+   s!"PATH=/etc/profiles/per-user/{user}/bin:/run/current-system/sw/bin"]
 
 def drive (r : Report) (name : String) : IO Unit := do
   let some (_, steps) := scenarios.find? (·.1 == name)
     | r.fail s!"no scenario {name}"
-  let home := (← IO.getEnv "HOME").getD ""
   let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
     else if name == "proof2" || name == "termgoal" then "test/proof.lean"
     else if name == "log" || name == "trace" || name == "watch" then "test/prog.lean"
@@ -571,13 +573,14 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "spec" then "test/spec.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
-    else if name == "pinned" then home ++ "/dev/pinned/Main.lean"
+    else if name == "pinned" then "test/pinned/Main.lean"
     else if name == "craft" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
+  let desktop ← desktopEnv
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]
       else if name == "film" || name == "echo" then [("SLENDER_SHOTS", "1")]
       else if name == "pinned" then [("SLENDER_FIND_SERVER", "1")] else [])
-    (prefixCmd := if name == "pinned" then desktopEnv else [])
+    (prefixCmd := if name == "pinned" then desktop else [])
   try
     for st in steps do
       progress st.describe
@@ -850,7 +853,7 @@ def doomModule (r : Report) : IO Unit := do
     .observe (buf ++ "(list (buffer-substring-no-properties (point-min) (point-max)) (current-message) (mapcar (lambda (d) (truncate-string-to-width (plist-get d :message) 50)) slender-diag--items)))")]
   let s ← startSession "test/doom-module-init.el" "test/craft.lean"
     [("EMACSDIR", s!"{sandbox}/emacs"), ("DOOMDIR", s!"{sandbox}/doom")]
-    (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := desktopEnv)
+    (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := (← desktopEnv))
   try
     for st in steps do s.play r st
     let sock := (s.runtime / "emacs" / "drive").toString
@@ -865,7 +868,7 @@ def doomFlags (r : Report) (label : String) : IO Unit := do
     | r.fail "set SLENDER_DOOM_SANDBOX"
   let s ← startSession "test/doom-module-init.el" (if label == "nofile" then "README.org" else "test/sample.lean")
     [("EMACSDIR", s!"{sandbox}/emacs"), ("DOOMDIR", s!"{sandbox}/doom")]
-    (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := desktopEnv)
+    (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := (← desktopEnv))
   try
     for st in (if label == "nofile" then [Step.wait 12000,
         .observe "(list (featurep 'slender) (featurep 'slender-rpc) (featurep 'nael) doom-init-time)"] else []) ++ [Step.wait 14000,

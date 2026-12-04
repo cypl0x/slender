@@ -5,11 +5,9 @@ Facts below come from sources pinned in =flake.lock= (=.refs/=, Lean =v4.35.0=, 
 toolchain) unless tagged. [U] = unverified, from memory or a thin secondary source.
 
 * Environment
-- Emacs 32.0.50 pgtk, native-comp, native JSON, threads, tree-sitter. Doom with =(lsp +eglot)=,
-  =vertico=, =corfu=. Packages in =~/.config/emacs/.local/straight=.
+- Emacs 32.0.50 pgtk, native-comp, native JSON, threads, tree-sitter. Doom with Vertico and Corfu.
 - Lean 4.35.0 (latest stable on 2026-11-05, 4.36.0-rc2 is pre-release) from nixpkgs.
   The upstream flake exposes dev shells only ("Not intended for end users"), no packages.
-- 8 cores.
 
 * Findings
 ** Lean server (=src/Lean/Server=)
