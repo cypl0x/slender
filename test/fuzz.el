@@ -1,6 +1,6 @@
 ;;; fuzz.el --- random edits against a real server  -*- lexical-binding: t; -*-
 ;; Copyright (C) 2026 Wolfhard Prell
-;; SPDX-License-Identifier: GPL-3.0-or-later
+;; SPDX-License-Identifier: MIT
 
 ;; Run: emacs --batch -l test/fuzz.el SEED OPERATIONS
 ;; After every batch of edits, the server's text must equal the buffer's byte for byte.

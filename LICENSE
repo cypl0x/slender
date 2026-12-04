@@ -1,17 +1,21 @@
-slender is under three licenses, by part. Each file says which in its header,
-and the full texts are in LICENSES/.
+MIT License
 
-  lisp/, test/*.el, doc/, docs/, README.org    GPL-3.0-or-later
-  Slender/, *.lean, test/*.lean, lakefile,
-  flake.nix                                    Apache-2.0
-  doom/                                        MIT
+Copyright (c) 2026 Wolfhard Prell
 
-Copyright (C) 2026 Wolfhard Prell
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Third-party parts:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-  lisp/abbreviations.json is from vscode-lean4, Copyright the vscode-lean4
-  contributors, Apache-2.0.
-
-  doom/lang/lean started from the module of Doom Emacs, Copyright (c) 2014-2026
-  Henrik Lissner, MIT. See LICENSES/MIT.txt.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

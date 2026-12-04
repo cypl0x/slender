@@ -1,4 +1,5 @@
 ;;; lang/lean/doctor.el -*- lexical-binding: t; -*-
+;; Copyright (c) 2014-2026 Henrik Lissner, 2026 Wolfhard Prell
 ;; SPDX-License-Identifier: MIT
 
 (assert! (or (not (and (modulep! +lsp) (not (modulep! +slender))))

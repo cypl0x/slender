@@ -1,4 +1,5 @@
 ;;; lang/lean/autoload.el -*- lexical-binding: t; -*-
+;; Copyright (c) 2014-2026 Henrik Lissner, 2026 Wolfhard Prell
 ;; SPDX-License-Identifier: MIT
 ;;;###if (modulep! +slender)
 

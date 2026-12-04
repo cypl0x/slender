@@ -1,6 +1,6 @@
 ;;; latency.el --- the cost of tokens outside the buffer  -*- lexical-binding: t; -*-
 ;; Copyright (C) 2026 Wolfhard Prell
-;; SPDX-License-Identifier: GPL-3.0-or-later
+;; SPDX-License-Identifier: MIT
 
 ;; `slender-latency' answers, in milliseconds, how long a hover takes with and without
 ;; tokens, and a redraw's request for the tokens of a goal.  Each call waits for its reply,

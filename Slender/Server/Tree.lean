@@ -1,5 +1,5 @@
 -- Copyright (C) 2026 Wolfhard Prell
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 /-
 The shape of a proof: every tactic with the goals it found and left, from the info tree.
 -/

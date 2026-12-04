@@ -1,5 +1,5 @@
 -- Copyright (C) 2026 Wolfhard Prell
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 /-
 A small declarative command line parser in the spirit of clap.
 

@@ -1,5 +1,5 @@
 -- Copyright (C) 2026 Wolfhard Prell
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 /-
 Evaluation at a point of the document, nothing written to it.
 

@@ -1,5 +1,5 @@
 -- Copyright (C) 2026 Wolfhard Prell
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 /-
 Theorem search over the environment of the document, needing no index and no network.
 

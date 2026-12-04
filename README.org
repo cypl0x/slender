@@ -1,46 +1,139 @@
-#+title: slender
+#+title: slender: Lean 4 in Emacs
 
-Lean 4 for Emacs, written from scratch: a pure Emacs Lisp client, and a language server in Lean
-that hosts Lean's own watchdog and worker and adds to them. Every fix it offers has been checked by
-Lean first.
+slender is an Emacs mode for [[https://lean-lang.org][Lean 4]], the programming language and interactive theorem prover. It
+has two parts. The client is written in Emacs Lisp and needs no other Emacs package. The server,
+also called =slender=, is Lean's own language server with about twenty requests added, written in
+Lean. The client also works with the plain =lean --server=, with fewer features.
+
+It is young, and so far one person has used it, on Linux. See [[#limitations][Limitations]] before you rely on it.
 
 [[file:doc/img/tour.gif]]
 
-* Why slender
+* What it does
 
-- *Colours that mean something.* Theorems, instances, classes, structures, constructors, axioms,
-  tactics, implicit binders and deprecation all differ, because the elaborator says what each name
-  is. The same colours appear wherever a term is printed: echo area, goals, messages.
-- *Fixes proved before they are offered.* Each candidate is elaborated on a private copy of the text.
-  Only those that leave the command free of errors and =sorry= reach you.
-- *More than the infoview.* Goal lens, next-step preview, recorded runs that step in both directions,
-  live watches, a semantic diff against =HEAD=, statement checks, an axiom audit, and profiling by
-  tactic.
-- *Part of Emacs.* It plugs into Flymake or Flycheck, xref, ElDoc, completion-at-point, imenu and Info,
-  so Vertico, Corfu, Consult, Embark and Marginalia work with no glue. Doom Emacs has a module.
-- *Also for agents.* =slender mcp= gives an AI agent the same verified fixes.
+*Semantic highlighting.* The server tells each name apart by what the elaborator knows about it:
+theorems, definitions, instances, classes, structures, constructors, axioms, local hypotheses,
+type parameters and tactics, with modifiers for implicit binders, deprecation, =noncomputable= and
+=unsafe=. Lean's stock server distinguishes four kinds. The same colours appear in the echo area,
+in signature help and in the goal panel. While you type, the client moves tokens along with the
+text, and only lines that changed are fetched and repainted.
 
-Measured on one laptop, end to end in a real Emacs frame, on a file of 1083 lines:
+[[file:doc/img/semantic-tokens.png]]
 
-| After opening the file             |   slender |     Eglot | lean4-mode |
-|------------------------------------+-----------+-----------+------------|
-| First semantic token on screen, s  | 0.33-0.36 | 3.84-3.87 |       15.9 |
-| Longest stall during startup, ms   |   331-364 |   567-582 |  1792-1997 |
-| Distinct semantic faces at the end |        11 |       0-2 |          1 |
+*Goals.* The goal panel shows the goals, the expected type and the messages at point, much like the
+infoview of VS Code. Subterms can be inspected, shown with implicit arguments, or followed to their
+definition. A panel can be pinned, to keep one proof state in view while you work elsewhere.
 
-The method, and what these numbers do not show, are in [[file:docs/bench.org][docs/bench.org]]. [[file:docs/matrix.org][docs/matrix.org]] compares
-features with other Lean clients, Isabelle/PIDE, Agda, Idris, Rocq, Dafny and Metamath, and
-[[file:docs/ledger.org][docs/ledger.org]] names the test behind each claim.
+[[file:doc/img/goal-panel.png]]
+
+*Checked fixes.* Before a code action is offered, the server elaborates the edited command on a
+private copy of the file, and drops the action if errors or =sorry= remain. At a =sorry=, the panel
+tries to finish the proof itself, and when the goal looks false it shows a counterexample. These
+need the =slender= server.
+
+[[file:doc/img/verified-fix.png]]
+
+*Working on proofs.*
+- Preview of the next tactic, with the goal each candidate would leave (=C-c C-g=).
+- A lens with the goal after each tactic, beside it, and a proof tree.
+- Removing tactics a proof does not need, case splits, and lemma extraction from a goal.
+- =C-c C-x h= replaces =simp= and =grind= with the =only= form that was actually used, so a proof
+  does not break when the simp set changes.
+- =C-c C-x s= checks the statements of a file for hypotheses that contradict each other or are not
+  needed, and for conclusions that could be stronger.
+
+*Understanding a development.* An audit lists the axioms each declaration depends on, =sorry=
+included, and a graph colours declarations by them. =C-c C-x == compares a file with =HEAD= by
+elaborated terms, so it can tell a changed proof from a changed statement, and finds theorems whose
+text did not change but whose meaning did. Profiling shows the time of each tactic beside it, and
+of each command in a list.
+
+[[file:doc/img/semantic-diff.png]]
+
+*Running code.* =C-c C-e= evaluates an expression in the environment at point. Logpoints print from
+a running program without editing your file. A watch keeps a value beside the code and updates it
+after every edit. Lean has no debugger that stops at a breakpoint, so =C-c C-x d= records a run
+instead, and lets you step through the recording in both directions.
+
+[[file:doc/img/recorded-run.png]]
+
+*Navigation.* Definitions, references, rename, call hierarchy, folding, imenu, selection by syntax.
+Going to a definition reaches the Lean sources and those of Lake packages. A theorem search
+accepts names and types.
+
+*Fitting into Emacs.* Everything goes through the standard interfaces: Flymake (or Flycheck), xref,
+ElDoc, =completion-at-point=, imenu and Info. Vertico, Corfu, Consult, Embark and Marginalia
+therefore work without extra code. There is a module for Doom Emacs with evil keys. An input method
+types Unicode the way VS Code does, from the same abbreviation table.
+
+*Other.* =slender mcp= serves the same checked fixes, goals and search to AI coding agents over
+MCP. Projects that pin another Lean version start on that version's own server while slender builds
+itself for it in the background. A doctor (=M-x slender-doctor=) says what is wrong with a setup.
+
+All features, with a picture each: [[file:doc/screenshots.org][doc/screenshots.org]]. The manual, with a tutorial:
+[[file:doc/slender.org][doc/slender.org]], also in Info as =M-x slender-manual=.
+
+* Other Lean modes for Emacs
+
+Before slender there were good options, and for many people they are the better choice.
+
+- [[https://github.com/leanprover-community/lean4-mode][lean4-mode]], maintained by the Lean community, is the established mode. It uses [[https://emacs-lsp.github.io/lsp-mode/][lsp-mode]] and
+  shows goals in a =*Lean Goals*= buffer. If you want what most Lean users in Emacs use, use this.
+- [[https://codeberg.org/mekeor/nael][Nael]], by Mekeor Melire, is small and builds on Eglot, which comes with Emacs. It is on MELPA, and
+  Doom Emacs uses it for =:lang lean=.
+- Eglot or lsp-mode alone, pointed at =lean --server=, gives diagnostics, hover and completion with
+  almost no setup.
+- [[https://github.com/leanprover/vscode-lean4][vscode-lean4]], by the Lean FRO, is the reference integration, outside Emacs. It is the only one
+  that runs user widgets.
+
+How slender differs, as of December 2026:
+
+|                       | slender                  | lean4-mode                    | Nael               |
+|-----------------------+--------------------------+-------------------------------+--------------------|
+| LSP client            | its own                  | lsp-mode                      | Eglot              |
+| Server                | =slender=, or stock Lean | stock Lean                    | stock Lean         |
+| Goals                 | panel, interactive terms | buffer, text                  | ElDoc              |
+| Semantic token kinds  | 14 and 6 modifiers       | Lean's 4                      | Lean's 4           |
+| Code actions          | checked before shown     | as Lean sends them            | as Lean sends them |
+| Emacs packages needed | none                     | dash, lsp-mode, magit-section | none               |
+| Package archive       | none yet                 | install from Git              | MELPA              |
+| Maturity              | new, one author          | years, many contributors      | years, released    |
+
+The details, and comparisons with Isabelle/PIDE, Agda, Idris, Rocq, Dafny and Metamath, are in
+[[file:docs/matrix.org][docs/matrix.org]].
+
+** Measurements
+
+One laptop with 8 cores, Emacs in a headless Wayland session with software rendering, real key
+events, a file of 1083 lines from Lean's sources, three runs each (lean4-mode one), 5 November 2026:
+
+| Measure                                |   slender |     Eglot | lean4-mode |
+|----------------------------------------+-----------+-----------+------------|
+| First semantic token on screen, s      | 0.33-0.36 | 3.84-3.87 |       15.9 |
+| Longest stall while the file opens, ms |   331-364 |   567-582 |  1792-1997 |
+| Different semantic faces on screen     |        11 |       0-2 |          1 |
+| Typing, stalls over 16 ms in 75 keys   |      8-10 |       7-9 |        5-9 |
+| Typing, longest stall, ms              |     30-36 |     27-35 |      41-64 |
+
+Typing is a tie at best. On a file of 5427 lines, while it rechecks, slender stalls more often than
+Eglot (22-25 against 17) and longer (55-59 ms against 44 ms). lean4-mode was run once with
+=lsp-semantic-tokens-enable=, and showed no tokens until the first movement. One machine, one
+author's setup, no Mathlib: [[file:docs/bench.org][docs/bench.org]] has the method and the caveats.
 
 * Install
 
-You need Emacs 30.1 or later, and Lean 4. The server is optional but holds most of the features.
+You need Emacs 30.1 or later and Lean 4, best through [[https://lean-lang.org/install/][elan]].
 
-** Emacs
+** The Emacs package
 
-#+begin_src sh
-git clone https://github.com/cypl0x/slender.git ~/src/slender
+slender is not on an Emacs package archive yet. With Emacs 30, =package-vc= installs it from Git:
+
+#+begin_src emacs-lisp
+(use-package slender
+  :vc (:url "https://github.com/cypl0x/slender" :lisp-dir "lisp" :main-file "lisp/slender.el"))
 #+end_src
+
+Or from a clone:
 
 #+begin_src emacs-lisp
 (add-to-list 'load-path "~/src/slender/lisp")
@@ -49,287 +142,129 @@ git clone https://github.com/cypl0x/slender.git ~/src/slender
 
 ** The server
 
-With Nix, =nix build .#slender=. With Lean on the =PATH=, =lake build=, which makes
-=.lake/build/bin/slender=. Then put =slender= on =exec-path=.
+Build it in a clone of this repository, then put the binary on =exec-path=:
 
-Without it, the client uses =lake serve= or =lean --server=: everything Lean's own server does, with
-core tokens only and no verified fixes.
+#+begin_src sh
+lake build            # makes .lake/build/bin/slender
+nix build .#slender   # or with Nix, into result/bin/slender
+#+end_src
 
-A project pinned to another Lean starts on that Lean's own server. Meanwhile slender builds itself
-for that version in the background, into =~/.cache/slender=, and takes over when done. To turn that
-off, set =slender-build-for-pinned-lean= to nil.
+=lake build= needs Lean 4.35 on the =PATH=; the Nix flake brings its own. A first build took under
+seven minutes on an 8-core laptop. A project pinned to another Lean version starts on that version's
+stock server, while slender builds itself for it into =~/.cache/slender= and takes over when done.
+Builds for Lean 4.30 were tested, older versions were not. Set =slender-build-for-pinned-lean= to
+nil to turn this off.
+
+Without the binary, the client starts =lake serve= or =lean --server=. You get what Lean's server
+offers, with goals, diagnostics and Lean's four token kinds, but no checked fixes, statement checks,
+recorded runs or richer highlighting.
 
 ** Doom Emacs
 
-Before =(doom! ...)= in =init.el=, and then use =(lean +slender +lsp)= and run =doom sync=:
+Add this before =(doom! ...)= in =init.el=, enable =(lean +slender +lsp)= and run =doom sync=:
 
 #+begin_src emacs-lisp
 (add-to-list 'doom-module-load-path "~/src/slender/doom")
 #+end_src
 
-Without =+slender= the module is Doom's own. See [[file:doom/lang/lean/README.org][its README]] for the keys.
+Without =+slender= the module is Doom's own, with Nael. Keys are in [[file:doom/lang/lean/README.org][the module's README]].
 
-** First steps
+* First steps
 
 Open a =.lean= file. Then:
 
 - =C-c C-i= opens the goal panel.
 - =C-c RET= opens a menu of every command.
-- =M-x slender-doctor= says what is wrong and how to fix it.
-- =M-x slender-manual= or =C-c C-x m= opens the manual, which has a tutorial. It is also in
-  [[file:doc/slender.org][doc/slender.org]].
-
-* Tour
-
-** Semantic highlighting
-
-Tokens follow every keystroke, and only changed lines repaint.
-
-[[file:doc/img/semantic-tokens.png]]
-
-The echo area, the ElDoc buffer, signature help, goals and messages use the same colours, from what
-the printer knows about each term and not from the look of a word.
-
-[[file:doc/img/hover-tokens.png]]
-
-** The goal panel
-
-Goals, expected types and messages beside the code, following point. Subterms are interactive.
-
-[[file:doc/img/goal-panel.png]]
-
-Freeze a panel to keep a state in view while you move on.
-
-[[file:doc/img/pinned-panels.png]]
-
-** Fixes that were proved first
-
-Each suggestion was elaborated on a private copy before you see it.
-
-[[file:doc/img/verified-fix.png]]
-
-At a =sorry=, the panel searches for what finishes the proof.
-
-[[file:doc/img/suggestions.png]]
-
-When the goal looks false, it says why.
-
-[[file:doc/img/counterexample.png]]
-
-** Writing proofs
-
-=C-c C-g= shows the goal each next tactic would leave.
-
-[[file:doc/img/next-step.png]]
-
-The lens puts the goal beside each tactic.
-
-[[file:doc/img/lens.png]]
-
-The proof tree shows the tactics of a proof and what they did to the goals.
-
-[[file:doc/img/proof-tree.png]]
-
-Type mismatches and traces expand when asked.
-
-[[file:doc/img/type-mismatch.png]]
-
-[[file:doc/img/trace.png]]
-
-** Is the statement any good?
-
-A theorem can be correct and useless. =C-c C-x s= tests the statements of a file and reports what it
-has shown: contradictory hypotheses, hypotheses that are not needed, conclusions that could be
-stronger, consequences of known theorems.
-
-[[file:doc/img/statement-check.png]]
-
-=C-c C-x h= pins =simp= and =grind= to what they used, so that a proof survives a Lean update.
-
-[[file:doc/img/harden.png]]
-
-** Semantic diff
-
-=C-c C-x == compares a file with =HEAD= by elaborated terms. It tells a change of proof from a change
-of statement, and finds theorems whose own text did not change but whose meaning did.
-
-[[file:doc/img/semantic-diff.png]]
-
-** Running code
-
-A watch is a value beside the code that follows every edit, with a history.
-
-[[file:doc/img/watch.png]]
-
-Lean cannot stop at a breakpoint, so =C-c C-x d= records a run and replays it in both directions.
-
-[[file:doc/img/recorded-run.png]]
-
-=C-c C-e= evaluates in the environment at point. Logpoints print from a running program, on a private
-copy, with no edit to your file.
-
-[[file:doc/img/eval.png]]
-
-[[file:doc/img/logpoint.png]]
-
-** What rests on what
-
-The audit lists the axioms of each declaration, =sorry= included.
-
-[[file:doc/img/audit.png]]
-
-The graph shows the declarations of a file, coloured by what they rest on.
-
-[[file:doc/img/graph.png]]
-
-** Where the time goes
-
-By tactic, beside each one.
-
-[[file:doc/img/profile.png]]
-
-By command.
-
-[[file:doc/img/timing.png]]
-
-** Finding things
-
-Completion knows the context, theorem search takes names and types, and going to a definition reaches
-the Lean sources and those of Lake packages.
-
-[[file:doc/img/completion.png]]
-
-[[file:doc/img/theorem-search.png]]
-
-[[file:doc/img/library-source.png]]
-
-** Help within reach
-
-A menu of everything, a doctor, and a manual in Info.
-
-[[file:doc/img/menu.png]]
-
-[[file:doc/img/doctor.png]]
-
-[[file:doc/img/manual.png]]
-
-Pictures use the =doom-vibrant= theme. =lake exe tasks shots= makes them again.
-
-* Keys
-
-** Proving
+- =M-x slender-manual= opens the manual. Its tutorial takes a few minutes.
+- =M-x slender-doctor= checks the setup when something does not work.
 
 | Key       | Command                              |
 |-----------+--------------------------------------|
 | C-c C-i   | goal panel                           |
-| C-c C-a   | code action, verified first          |
-| C-c C-x f | fix this line, verified              |
-| C-c C-y   | apply every verified fix             |
+| C-c C-a   | code action, checked first           |
+| C-c C-x f | fix this line                        |
 | C-c C-g   | next step, with the goal each leaves |
-| C-c C-v   | lens: goal beside each tactic        |
+| C-c C-v   | lens: the goal beside each tactic    |
 | C-c C-p   | proof tree                           |
-| C-c C-l   | lemma from goal                      |
-| C-c C-z   | case split on a variable             |
-| C-c C-j   | remove tactics not needed            |
-| C-c C-n   | step forward through a proof         |
-| C-c C-u   | step back                            |
+| C-c C-d   | audit: axioms and =sorry=            |
+| C-c C-x s | check the statements of this file    |
+| C-c C-x h | pin =simp= and =grind=               |
+| C-c C-x = | semantic diff against =HEAD=         |
+| C-c C-e   | evaluate at point                    |
+| C-c C-x w | watch a value                        |
+| C-c C-x d | record a run and step through it     |
+| C-c C-q   | theorem search                       |
+| C-c C-s   | time of each command                 |
+| C-c C-k   | how to type the character at point   |
 
-** Checking and understanding
+The manual lists every key, command and option.
 
-| Key       | Command                                   |
-|-----------+-------------------------------------------|
-| C-c C-d   | audit: axioms and =sorry= per declaration |
-| C-c C-x s | statement check                           |
-| C-c C-x h | pin =simp= and =grind=                    |
-| C-c C-x t | trust diff against =HEAD=                 |
-| C-c C-x g | dependency graph, coloured by trust       |
-| C-c C-s   | timing per command                        |
-| C-c ?     | explain the error on this line            |
+* Limitations
+:PROPERTIES:
+:CUSTOM_ID: limitations
+:END:
 
-** Running
+- *New.* Written in the autumn of 2026. It has been used by one person, on NixOS, with a development
+  build of Emacs 32 and Lean 4.35. macOS, Windows and other Emacs versions are untested.
+- *Not measured on Mathlib.* The largest file tried has 5427 lines and imports little. Projects with
+  heavy imports may behave differently.
+- *Typing while a large file rechecks* has more short stalls than Eglot, see above. Richer highlighting
+  was chosen over fewer stalls.
+- *No user widgets.* Emacs cannot run their JavaScript, so their text fallback is shown.
+- *The server follows Lean.* It hosts Lean's own server code, so a new Lean release can break the build
+  until slender catches up.
+- The semantic diff covers one file at a time. Checked fixes and searches cost CPU time, bounded per
+  request.
 
-| Key       | Command                               |
-|-----------+---------------------------------------|
-| C-c C-e   | evaluate at point                     |
-| C-c C-b   | logpoint on this line                 |
-| C-c C-x w | watch                                 |
-| C-c C-x d | record a run and replay it            |
-| C-c C-c   | =lake build=, errors for =next-error= |
+Bug reports are welcome, especially from other systems and setups.
 
-** Moving and editing
+* How it works
 
-| Key       | Command                    |
-|-----------+----------------------------|
-| M-.       | definition                 |
-| C-c C-t   | go to type definition      |
-| C-c C-h   | call hierarchy             |
-| C-c C-q   | theorem search             |
-| C-c C-r   | rename                     |
-| C-c C-f   | fold                       |
-| C-c C-SPC | expand selection by syntax |
-| C-c C-k   | how to type this character |
-| C-c C-o   | document preview           |
-| C-c RET   | menu of every command      |
+The client speaks LSP and Lean's RPC protocol itself, with Emacs' native JSON parser, so there is no
+separate process between Emacs and the server. Semantic tokens are kept per line and moved with
+each edit, so the buffer stays coloured while the server catches up. Tokens of an edited region
+are requested again after a short pause, and only changed lines are repainted.
 
-In the panel, =RET= describes a subterm, applies a suggestion or expands a trace. =e= rewrites a
-subterm with implicits, =M-.= jumps, =p= pins, and =i=, =t= and =l= filter hypotheses.
+The server is a Lean program that runs Lean's watchdog and file workers and registers additional
+request handlers in them. Each worker already holds the elaborated state of every command, so a
+candidate fix is checked by elaborating only the commands it touches, from the state before them.
+[[file:docs/research.org][docs/research.org]] has the design notes and the research behind them.
 
-The manual has every key, command and option.
-
-* For AI agents
-
-=slender mcp= is an MCP server over stdio for the project in its working directory. Lines are 1-based.
-
-| Tool             | Does                                  |
-|------------------+---------------------------------------|
-| =lean_check=     | diagnostics                           |
-| =lean_goal=      | goals at a position                   |
-| =lean_fixes=     | verified fixes                        |
-| =lean_finish=    | a verified proof, or a counterexample |
-| =lean_next_step= | next tactics, each with its goal      |
-| =lean_search=    | theorem search                        |
-| =lean_eval=      | evaluation                            |
-| =lean_audit=     | axioms per declaration                |
-
-For Claude Code: =claude mcp add lean -- slender mcp=.
-
-* Limits
-
-- User widgets show their text fallback, because Emacs cannot run their JavaScript.
-- While a large file rechecks, typing has slightly more short stalls than Eglot: 22-25 against 17, the
-  longest 55-59 ms against 44 ms. That buys richer tokens, on purpose.
-- Measurements come from one machine. Mathlib has not been measured; the largest file was 5427 lines
-  of Lean's core library.
-- The semantic diff covers one file at a time.
-
-* Develop
+* Development
 
 Inside =nix develop=:
 
-| Command                                  | Does                                      |
-|------------------------------------------+-------------------------------------------|
-| =lake build=                             | the server                                |
-| =lake exe tasks check=                   | byte-compile strict, ERT, Lean tests      |
-| =lake exe tasks drive NAME=              | one scenario in a real headless frame     |
-| =lake exe tasks suite=                   | everything, with logs in =build/logs=     |
-| =lake exe tasks bench=                   | compare clients, needs local lsp-mode     |
-| =lake exe tasks visible=                 | visibility-driven checking on a long file |
-| =lake exe tasks multi=                   | cross-file rechecking in a Lake project   |
-| =lake exe tasks doom=                    | the Doom module in a sandbox copy of Doom |
-| =lake exe tasks mcp=                     | talk to the MCP server as an agent would  |
-| =lake exe tasks gen=                     | regenerate the keyword table from Lean    |
-| =lake exe tasks shots=                   | make the pictures again                   |
-| =lake exe tasks tour=                    | make the tour again                       |
-| =emacs --batch -l test/fuzz.el SEED OPS= | random edits against a real server        |
+| Command                     | Does                                      |
+|-----------------------------+-------------------------------------------|
+| =lake build=                | the server                                |
+| =lake exe tasks check=      | byte-compile strictly, ERT, Lean tests    |
+| =lake exe tasks drive NAME= | one scenario in a real headless frame     |
+| =lake exe tasks suite=      | every scenario, with logs in =build/logs= |
+| =lake exe tasks bench=      | compare clients                           |
+| =lake exe tasks doom=       | the Doom module in a sandbox copy of Doom |
+| =lake exe tasks shots=      | make the screenshots again                |
+| =lake exe tasks tour=       | make the tour again                       |
 
-Research and design notes are in [[file:docs/research.org][docs/research.org]].
+The scenarios start Emacs in a headless Wayland compositor, type with real key events, and take
+screenshots. [[file:docs/ledger.org][docs/ledger.org]] names the test behind each claim of the feature matrix.
+
+** How this was made
+
+Most of the code was written by an AI coding assistant, Claude, directed and reviewed by the author.
+Commits it took part in say so in a =Co-Authored-By= line. That is a reason for caution as much as
+any other new project is: the tests, the scripted scenarios and the screenshots are there so that
+claims can be checked rather than believed.
 
 * Credits
 
-The input method's table is =abbreviations.json= from [[https://github.com/leanprover/vscode-lean4][vscode-lean4]], Apache-2.0. The Doom module
-started from Doom Emacs' =:lang lean=, MIT. The server hosts [[https://github.com/leanprover/lean4][Lean 4]]'s own, Apache-2.0.
+- [[https://lean-lang.org][Lean]] and its server, by the Lean FRO and the Lean contributors. slender's server is mostly theirs.
+- [[https://github.com/leanprover/vscode-lean4][vscode-lean4]] for the infoview this follows, and for the abbreviation table of the input method.
+- [[https://github.com/leanprover-community/lean4-mode][lean4-mode]] and [[https://codeberg.org/mekeor/nael][Nael]], which showed what Lean in Emacs needs.
+- [[https://isabelle.in.tum.de/][Isabelle]]/PIDE, the Agda mode, and Proof General, for ideas about continuous checking and
+  interaction.
+- [[https://github.com/doomemacs/doomemacs][Doom Emacs]], whose =:lang lean= module the Doom module started from, and doom-themes for the
+  =doom-vibrant= theme in the pictures.
 
 * License
 
-By part, see [[file:LICENSE][LICENSE]]: the Emacs Lisp client is GPL-3.0-or-later, the Lean server Apache-2.0 like Lean
-itself, and the Doom module MIT like Doom.
+MIT, see [[file:LICENSE][LICENSE]]. Parts from other projects keep their licenses, listed in [[file:NOTICE][NOTICE]].

@@ -1,6 +1,6 @@
 ;;; slender-diag.el --- diagnostics and checking progress for slender  -*- lexical-binding: t; -*-
 ;; Copyright (C) 2026 Wolfhard Prell
-;; SPDX-License-Identifier: GPL-3.0-or-later
+;; SPDX-License-Identifier: MIT
 
 ;;; Commentary:
 

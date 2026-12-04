@@ -1,6 +1,6 @@
 ;;; faces-probe.el --- resolved colours of token faces under a theme  -*- lexical-binding: t; -*-
 ;; Copyright (C) 2026 Wolfhard Prell
-;; SPDX-License-Identifier: GPL-3.0-or-later
+;; SPDX-License-Identifier: MIT
 (add-to-list 'load-path (expand-file-name "lisp"))
 (require 'slender)
 (load-theme 'modus-vivendi t)

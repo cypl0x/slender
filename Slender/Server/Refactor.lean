@@ -1,5 +1,5 @@
 -- Copyright (C) 2026 Wolfhard Prell
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 /-
 Proof editing that cannot make things worse: every result is elaborated before it is returned.
 

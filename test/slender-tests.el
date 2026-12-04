@@ -1,6 +1,6 @@
 ;;; slender-tests.el --- ERT suite  -*- lexical-binding: t; -*-
 ;; Copyright (C) 2026 Wolfhard Prell
-;; SPDX-License-Identifier: GPL-3.0-or-later
+;; SPDX-License-Identifier: MIT
 
 (require 'ert)
 (require 'slender)
@@ -370,7 +370,7 @@
     (insert-file-contents (expand-file-name "README.org"))
     (goto-char (point-min))
     (let ((seen 0))
-      (while (re-search-forward "^| \\(C-c C-x [a-z]\\|C-c C-[a-zA-Z@]\\|C-c C-SPC\\) " nil t)
+      (while (re-search-forward "^| \\(C-c C-x [a-z=]\\|C-c C-[a-zA-Z@]\\|C-c C-SPC\\) " nil t)
         (cl-incf seen)
         (should (commandp (lookup-key slender-mode-map (kbd (match-string 1))))))
       (should (> seen 10)))))
@@ -642,13 +642,15 @@
 
 (ert-deftest slender-readme-pictures-exist ()
   "A broken image is the first thing a visitor would see."
-  (with-temp-buffer
-    (insert-file-contents (expand-file-name "README.org"))
-    (let ((seen 0))
-      (while (re-search-forward "\\[\\[file:\\([^]]+\\)\\]\\]" nil t)
-        (cl-incf seen)
-        (should (file-exists-p (expand-file-name (match-string 1)))))
-      (should (> seen 20)))))
+  (let ((seen 0))
+    (dolist (page '("README.org" "doc/screenshots.org"))
+      (with-temp-buffer
+        (insert-file-contents (expand-file-name page))
+        (while (re-search-forward "\\[\\[file:\\([^]]+\\.\\(?:png\\|gif\\)\\)\\]\\]" nil t)
+          (cl-incf seen)
+          (should (file-exists-p (expand-file-name (match-string 1)
+                                                   (file-name-directory (expand-file-name page))))))))
+    (should (> seen 25))))
 
 (ert-deftest slender-readme-points-at-the-manual ()
   (with-temp-buffer

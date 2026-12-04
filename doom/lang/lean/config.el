@@ -1,4 +1,5 @@
 ;;; lang/lean/config.el -*- lexical-binding: t; -*-
+;; Copyright (c) 2014-2026 Henrik Lissner, 2026 Wolfhard Prell
 ;; SPDX-License-Identifier: MIT
 
 (use-package! lean-mode  ; lean 3 support

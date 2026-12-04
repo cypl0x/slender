@@ -1,6 +1,6 @@
 ;;; tok-time.el --- cost of a token request on a checked file  -*- lexical-binding: t; -*-
 ;; Copyright (C) 2026 Wolfhard Prell
-;; SPDX-License-Identifier: GPL-3.0-or-later
+;; SPDX-License-Identifier: MIT
 
 ;; emacs --batch -l test/tok-time.el BINARY FILE
 (setq load-prefer-newer t)

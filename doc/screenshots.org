@@ -1,0 +1,139 @@
+#+title: slender: screenshots
+
+Every feature of [[file:../README.org][slender]] that shows on screen, in the order of the README. The theme is
+=doom-vibrant=, the font Maple Mono. =lake exe tasks shots= makes these pictures again from scripted
+sessions in a real Emacs frame, so they show what the code does today.
+
+
+* Semantic highlighting
+
+Tokens follow every keystroke, and only changed lines repaint.
+
+[[file:img/semantic-tokens.png]]
+
+The echo area, the ElDoc buffer, signature help, goals and messages use the same colours, from what
+the printer knows about each term and not from the look of a word.
+
+[[file:img/hover-tokens.png]]
+
+* The goal panel
+
+Goals, expected types and messages beside the code, following point. Subterms are interactive.
+
+[[file:img/goal-panel.png]]
+
+Freeze a panel to keep a state in view while you move on.
+
+[[file:img/pinned-panels.png]]
+
+* Fixes that were proved first
+
+Each suggestion was elaborated on a private copy before you see it.
+
+[[file:img/verified-fix.png]]
+
+At a =sorry=, the panel searches for what finishes the proof.
+
+[[file:img/suggestions.png]]
+
+When the goal looks false, it says why.
+
+[[file:img/counterexample.png]]
+
+* Writing proofs
+
+=C-c C-g= shows the goal each next tactic would leave.
+
+[[file:img/next-step.png]]
+
+The lens puts the goal beside each tactic.
+
+[[file:img/lens.png]]
+
+The proof tree shows the tactics of a proof and what they did to the goals.
+
+[[file:img/proof-tree.png]]
+
+Type mismatches and traces expand when asked.
+
+[[file:img/type-mismatch.png]]
+
+[[file:img/trace.png]]
+
+* Is the statement any good?
+
+A theorem can be correct and useless. =C-c C-x s= tests the statements of a file and reports what it
+has shown: contradictory hypotheses, hypotheses that are not needed, conclusions that could be
+stronger, consequences of known theorems.
+
+[[file:img/statement-check.png]]
+
+=C-c C-x h= pins =simp= and =grind= to what they used, so that a proof survives a Lean update.
+
+[[file:img/harden.png]]
+
+* Semantic diff
+
+=C-c C-x == compares a file with =HEAD= by elaborated terms. It tells a change of proof from a change
+of statement, and finds theorems whose own text did not change but whose meaning did.
+
+[[file:img/semantic-diff.png]]
+
+* Running code
+
+A watch is a value beside the code that follows every edit, with a history.
+
+[[file:img/watch.png]]
+
+Lean cannot stop at a breakpoint, so =C-c C-x d= records a run and replays it in both directions.
+
+[[file:img/recorded-run.png]]
+
+=C-c C-e= evaluates in the environment at point. Logpoints print from a running program, on a private
+copy, with no edit to your file.
+
+[[file:img/eval.png]]
+
+[[file:img/logpoint.png]]
+
+* What rests on what
+
+The audit lists the axioms of each declaration, =sorry= included.
+
+[[file:img/audit.png]]
+
+The graph shows the declarations of a file, coloured by what they rest on.
+
+[[file:img/graph.png]]
+
+* Where the time goes
+
+By tactic, beside each one.
+
+[[file:img/profile.png]]
+
+By command.
+
+[[file:img/timing.png]]
+
+* Finding things
+
+Completion knows the context, theorem search takes names and types, and going to a definition reaches
+the Lean sources and those of Lake packages.
+
+[[file:img/completion.png]]
+
+[[file:img/theorem-search.png]]
+
+[[file:img/library-source.png]]
+
+* Help within reach
+
+A menu of everything, a doctor, and a manual in Info.
+
+[[file:img/menu.png]]
+
+[[file:img/doctor.png]]
+
+[[file:img/manual.png]]
+

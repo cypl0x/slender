@@ -1,4 +1,5 @@
 ;; -*- no-byte-compile: t; -*-
+;; Copyright (c) 2014-2026 Henrik Lissner, 2026 Wolfhard Prell
 ;; SPDX-License-Identifier: MIT
 ;;; lang/lean/packages.el
 

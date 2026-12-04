@@ -1,0 +1,15 @@
+slender includes material from other projects, under their own licenses.
+
+lisp/abbreviations.json
+  From vscode-lean4 (https://github.com/leanprover/vscode-lean4), the table of
+  the Lean input method. Copyright the vscode-lean4 contributors. Licensed under
+  the Apache License 2.0, see LICENSES/Apache-2.0.txt.
+
+doom/lang/lean/
+  Started from the :lang lean module of Doom Emacs
+  (https://github.com/doomemacs/doomemacs).
+  Copyright (c) 2014-2026 Henrik Lissner. MIT License, the same text as LICENSE.
+
+The slender server is built against Lean 4 (https://github.com/leanprover/lean4)
+and contains its runtime. Lean is Copyright its authors, Microsoft Corporation
+among them, licensed under the Apache License 2.0, see LICENSES/Apache-2.0.txt.

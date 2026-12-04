@@ -1,6 +1,6 @@
 ;;; slender.el --- Lean 4 integration  -*- lexical-binding: t; -*-
 ;; Copyright (C) 2026 Wolfhard Prell
-;; SPDX-License-Identifier: GPL-3.0-or-later
+;; SPDX-License-Identifier: MIT
 
 ;; Author: Wolfhard Prell
 ;; URL: https://github.com/cypl0x/slender
