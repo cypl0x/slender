@@ -19,6 +19,7 @@
 
 (declare-function slender--perform-action "slender-nav")
 (declare-function slender--line-diagnostics "slender-nav")
+(declare-function xref-push-marker-stack "xref")
 
 (defface slender-goal-inserted '((t :inherit diff-added)) "Changed by the tactic." :group 'slender-faces)
 (defface slender-goal-removed '((t :inherit diff-removed)) "About to change." :group 'slender-faces)

@@ -1,0 +1,22 @@
+# Byte-compiles the Emacs Lisp strictly, runs the ERT tests and the Lean tests, and builds
+# the manual. The scenarios that drive a real Emacs frame need a compositor and run locally.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Build the server and the task runner
+        run: nix develop .#ci -c lake build slender tasks
+      - name: Check
+        run: nix develop .#ci -c lake exe tasks check

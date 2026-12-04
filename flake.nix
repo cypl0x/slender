@@ -107,6 +107,8 @@
         # The official toolchain through elan, for Mathlib: Lean refuses .olean files written by
         # another build of Lean, and Mathlib's prebuilt files come from the official one.
         mathlib = pkgs.mkShell ({ packages = [ pkgs.elan ] ++ tools; } // shellEnv);
+        # For CI, which has no Emacs of its own: `lake exe tasks check`.
+        ci = pkgs.mkShell { packages = [ pkgs.lean4 pkgs.emacs-nox pkgs.texinfo ]; };
       };
     };
 }
