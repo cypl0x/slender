@@ -382,6 +382,8 @@ such glyph Emacs may pick a colour emoji font, and ✝ turns into a
 picture.  Set to nil to leave fontsets alone."
   :type '(repeat string) :group 'slender)
 
+(declare-function set-fontset-font "fontset.c")
+
 (defconst slender--text-symbols '(?✝)
   "Characters Lean prints that should look like text, not emoji.")
 
@@ -393,7 +395,9 @@ picture.  Set to nil to leave fontsets alone."
   ;; A daemon may open Lean files before it has a graphic frame: then on the first one.
   (unless (display-graphic-p)
     (add-hook 'server-after-make-frame-hook #'slender--symbol-fonts))
-  (when (and slender-symbol-fonts (display-graphic-p) (not slender--symbol-fonts-done))
+  ;; An Emacs built without a window system has no fontsets at all.
+  (when (and slender-symbol-fonts (display-graphic-p) (fboundp 'set-fontset-font)
+             (not slender--symbol-fonts-done))
     (setq slender--symbol-fonts-done t)
     ;; Prepended in reverse, so that the first in the list comes first.  A font without the
     ;; glyph is passed over by Emacs, which then tries the next.
