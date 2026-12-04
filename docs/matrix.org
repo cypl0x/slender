@@ -90,7 +90,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Next step search, each with its result goal| V      |
 | Proof minimizer, each removal verified     | V      |
 | Trust audit per declaration                | V      |
-| Trust diff against HEAD                    | V for new axioms, T for the rest |
+| Trust diff against HEAD                    | V      |
 | Dependency graph coloured by trust         | V for display and keyboard; click through Emacs's own event, no pointer in the headless frame |
 | Goal lens beside each tactic               | V      |
 | Logpoints on a private copy                | V      |

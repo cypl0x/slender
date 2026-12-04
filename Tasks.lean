@@ -437,9 +437,21 @@ def scenarios : List (String × List Step) := [
   ("session", [.wait 3500, .observe "(progn (require 'org) (require 'ob-slender) (with-temp-buffer (org-mode) (insert \"#+begin_src lean :session s\\ndef answer := 41\\n#eval 1\\n#+end_src\\n#+begin_src lean :session s\\n#eval answer + 1\\n#+end_src\\n\") (goto-char (point-max)) (forward-line -2) (let ((org-confirm-babel-evaluate nil)) (org-babel-execute-src-block nil nil '((:results . \"output silent\"))))))"]),
   ("trust", [.wait 4500, ctrl "c", ctrl "d", .wait 2000, .shot "e3-overview",
     .observe "(with-current-buffer \"*slender-audit*\" (buffer-substring-no-properties (point-min) (min (point-max) 420)))",
-    .type "q", .wait 300,
-    .observe "(with-current-buffer \"craft.lean\" (goto-char (point-max)) (insert \"\\naxiom sneaky : 1 = 2\\n\") (save-buffer) (slender-trust-diff) (with-current-buffer \"*slender-trust*\" (buffer-string)))",
-    .observe "(with-current-buffer \"craft.lean\" (delete-region (- (point-max) 22) (point-max)) (save-buffer) (buffer-modified-p))"]),
+    .type "q", .wait 300]
+    -- Every kind of change in trust, typed line by line from the bottom up: an axiom replaced
+    -- by a new one and a theorem using it, a proof now resting on sorry, and a proof that no
+    -- longer does, nor does the theorem built on it.
+    ++ gotoLine 23 ++ [ctrl "a", ctrl "k", .type "theorem useMagic : 1 = 2 := sneaky"]
+    ++ gotoLine 21 ++ [ctrl "a", ctrl "k", .type "axiom sneaky : 1 = 2"]
+    ++ gotoLine 17 ++ [ctrl "a", ctrl "k", .type "  sorry"]
+    ++ gotoLine 12 ++ [ctrl "a", ctrl "k", .type "  induction t <;> simp [size] <;> omega",
+    ctrl "x", ctrl "s", .wait 300, ctrl "c", ctrl "x", .type "t", .wait 6000, .shot "e5-trust-diff",
+    .expect "(with-current-buffer \"*slender-trust*\" (buffer-string))"
+      ["new axiom  Demo.sneaky", "now rests on sorry  Demo.chatty",
+       "now uses Demo.sneaky  Demo.useMagic", "no longer rests on sorry  Demo.size_pos",
+       "no longer rests on sorry  Demo.usesSorry", "removed  Demo.magic"],
+    -- The fixture must come back as it was.
+    .expect "(with-current-buffer \"craft.lean\" (let ((old (slender-trust--old-text))) (erase-buffer) (insert old) (save-buffer) (equal (buffer-string) (slender-trust--old-text))))" ["t"]]),
   ("jump", [.wait 5000] ++ gotoLine 5 ++ [ctrl "e", .chord ["alt"] "b", .chord ["alt"] ".", .wait 7000, .shot "f0-jump",
     .observe "(with-current-buffer (window-buffer (frame-first-window)) (list (buffer-name) (line-number-at-pos) buffer-read-only slender--attached (slender-conn-root slender--conn) (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items) slender-tok-stats (hash-table-count slender--connections)))"]),
   ("pinned", [.wait 45000, .shot "f1-pinned",

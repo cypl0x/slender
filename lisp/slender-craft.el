@@ -460,8 +460,11 @@ NOTHING and DONE are the messages without a change and with a count."
 
 (defun slender-trust--audit-lines (text)
   "Return the audit of Lean TEXT, each declaration a list of its fields."
-  (let ((file (make-temp-file "slender-trust" nil ".lean" text))
+  (let ((file (make-temp-file "slender-trust" nil ".lean"))
         (default-directory (slender--root)))
+    ;; Written silently: the echo area is for what the user asked, not for a scratch file.
+    (let ((coding-system-for-write 'utf-8-unix))
+      (write-region text nil file nil 'silent))
     (unwind-protect
         (with-temp-buffer
           (let ((status (apply #'call-process (car (slender-lake-command)) nil t nil
