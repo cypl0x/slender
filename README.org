@@ -253,8 +253,9 @@ candidate fix is checked by elaborating only the commands it touches, from the s
 
 Some of the server carries proofs, checked whenever it compiles. The words that hovers and
 signatures are coloured by ([[file:Slender/Server/Words.lean][Words.lean]]) are proved never empty, inside the text, and in order
-without overlap, as LSP requires of semantic tokens; the code has no indexing left to check at run
-time.
+without overlap, as LSP requires of semantic tokens. The edit distance that finds names close to
+a typo ([[file:Slender/Server/Distance.lean][Distance.lean]]) is proved to always have a result. Neither has an index left to check at
+run time.
 
 * Development
 

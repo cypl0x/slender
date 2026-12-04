@@ -9,6 +9,7 @@ and of `sorry` become code actions.
 -/
 import Lean.Server.CodeActions.Basic
 import Slender.Server.Verify
+import Slender.Server.Distance
 
 namespace Slender.Server.Fix
 open Lean Lsp Server RequestM
@@ -27,19 +28,7 @@ private def splice (src : String) (c : Candidate) : String :=
   (String.Pos.Raw.extract src 0 c.start) ++ c.newText ++
     (String.Pos.Raw.extract src c.stop ⟨src.utf8ByteSize⟩)
 
-/-- Levenshtein distance, cut off above `limit`. -/
-def distance (a b : String) (limit : Nat) : Nat := Id.run do
-  let xs := a.toList.toArray
-  let ys := b.toList.toArray
-  if (xs.size - ys.size) + (ys.size - xs.size) > limit then return limit + 1
-  let mut row := (List.range (ys.size + 1)).toArray
-  for i in [:xs.size] do
-    let mut next := #[i + 1]
-    for j in [:ys.size] do
-      let cost := if xs[i]! == ys[j]! then 0 else 1
-      next := next.push (min (min (row[j + 1]! + 1) (next[j]! + 1)) (row[j]! + cost))
-    row := next
-  return row[ys.size]!
+export Slender.Server.Distance (distance)
 
 /-- Constants whose last name component is close to `name`, closest first. -/
 def similarConstants (env : Environment) (name : String) (max := 6) : Array String := Id.run do
