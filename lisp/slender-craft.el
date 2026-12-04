@@ -25,6 +25,7 @@
 (defvar slender-lens-mode)
 (declare-function slender-doc-range "slender-doc")
 (declare-function slender--root "slender")
+(declare-function slender-timing-entries "slender-diag")
 
 ;;; Declarations
 
