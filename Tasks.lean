@@ -429,7 +429,10 @@ def scenarios : List (String × List Step) := [
     ctrl "c", ctrl "x", .type "]", .wait 1000,
     ctrl "c", ctrl "x", .type "i", .wait 400, .type "n + 1", .key "Return", .wait 2500,
     .expect buf ["  · exact hp\\n  · exact hq", ":= id (n + 1)"],
-    .expect "(with-current-buffer \"holes.lean\" (length (slender--holes)))" ["0"]]),
+    .expect "(with-current-buffer \"holes.lean\" (length (slender--holes)))" ["0"],
+    -- The list that is still shown has followed.
+    .wait 1500,
+    .expect "(with-current-buffer \"*slender-holes: holes.lean*\" (buffer-substring-no-properties (point-min) (min (point-max) 40)))" ["0 hole(s) in holes.lean"]]),
   -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
   -- fit is refused, one that does leaves its goals written down, checked.
   ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",

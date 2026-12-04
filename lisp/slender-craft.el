@@ -502,8 +502,23 @@ one term.  TEXT may hold holes of its own."
     (unless (eq (plist-get r :ok) t)
       (user-error "Lean refuses it: %s" (plist-get r :message)))
     (slender--apply-text-edits (vector (list :range range :newText (plist-get r :newText))))
+    (slender-holes--follow)
     (message (if (eq (plist-get r :complete) t) "Given; nothing is left open in this declaration"
                "Given; the declaration still has a hole"))))
+
+(defun slender-holes--follow ()
+  "Bring a shown list of the holes of this buffer up to date, once Emacs is idle."
+  (when-let* ((list (get-buffer (format "*slender-holes: %s*" (buffer-name))))
+              ((get-buffer-window list t)))
+    (run-with-idle-timer
+     0.3 nil
+     (lambda ()
+       (when (and (buffer-live-p list)
+                  (buffer-live-p (buffer-local-value 'slender-holes--source list)))
+         (with-current-buffer list
+           (let ((window (get-buffer-window list t)))
+             (slender-holes--render)
+             (when window (set-window-point window (point))))))))))
 
 (defvar-local slender-holes--source nil "Buffer whose holes this list shows.")
 
