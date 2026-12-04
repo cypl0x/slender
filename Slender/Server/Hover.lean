@@ -16,6 +16,7 @@ import Lean.Server.Requests
 import Lean.Server.FileWorker.RequestHandling
 import Lean.Widget.InteractiveCode
 import Slender.Server.Tokens
+import Slender.Server.Words
 
 namespace Slender.Server.Hover
 open Lean Server Elab Widget RequestM
@@ -33,42 +34,7 @@ private def keywords : Array String :=
   #["fun", "λ", "∀", "∃", "Σ", "let", "have", "show", "match", "with", "do", "if", "then", "else",
     "by", "at", "in", "from", "where"]
 
-private def brackets : List Char :=
-  ['(', ')', '[', ']', '{', '}', '⟨', '⟩', ',', ';', '`']
-
-/-- The words of `s`, with the character each starts at. -/
-def words (s : String) : Array (Nat × String) := Id.run do
-  let cs := s.toList.toArray
-  let piece (a b : Nat) := String.ofList (cs.extract a b).toList
-  let mut out := #[]
-  let mut i := 0
-  while i < cs.size do
-    let c := cs[i]!
-    let start := i
-    if isIdFirst c then
-      i := i + 1
-      while i < cs.size && (isIdRest cs[i]!
-          || (cs[i]! == '.' && i + 1 < cs.size && isIdFirst cs[i + 1]!)) do
-        i := i + 1
-      out := out.push (start, piece start i)
-    else if c.isDigit then
-      while i < cs.size && (cs[i]!.isAlphanum || cs[i]! == '.') do
-        i := i + 1
-      out := out.push (start, piece start i)
-    else if c == '"' then
-      i := i + 1
-      while i < cs.size && cs[i]! != '"' do
-        i := i + (if cs[i]! == '\\' then 2 else 1)
-      i := min (i + 1) cs.size
-      out := out.push (start, piece start i)
-    else if c.isWhitespace || brackets.contains c then
-      i := i + 1
-    else
-      while i < cs.size && !(cs[i]!.isWhitespace || isIdFirst cs[i]! || cs[i]!.isDigit
-          || cs[i]! == '"' || brackets.contains cs[i]!) do
-        i := i + 1
-      out := out.push (start, piece start i)
-  return out
+export Slender.Server.Words (words)
 
 /-- Type and modifiers of a local, by the rules of the buffer's tokens. -/
 private def ofLocal (lctx : LocalContext) (id : FVarId) : Option (Nat × Nat) := do

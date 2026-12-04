@@ -251,6 +251,11 @@ request handlers in them. Each worker already holds the elaborated state of ever
 candidate fix is checked by elaborating only the commands it touches, from the state before them.
 [[file:docs/research.org][docs/research.org]] has the design notes and the research behind them.
 
+Some of the server carries proofs, checked whenever it compiles. The words that hovers and
+signatures are coloured by ([[file:Slender/Server/Words.lean][Words.lean]]) are proved never empty, inside the text, and in order
+without overlap, as LSP requires of semantic tokens; the code has no indexing left to check at run
+time.
+
 * Development
 
 Inside =nix develop=:
