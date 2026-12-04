@@ -95,10 +95,12 @@ announces token deltas."
                               (cancel-timer timer)))))))
            (funcall cont slender-rpc--session)))))))
 
-(defun slender-rpc-call (method params pos on-ok &optional on-err)
+(defun slender-rpc-call (method params pos on-ok &optional on-err retried)
   "Call RPC METHOD with PARAMS at LSP position POS.
 ON-OK receives the result and ON-ERR the error.  The request id is
-stored in `slender-rpc-last-id'."
+stored in `slender-rpc-last-id'.  A session the server no longer knows,
+as after a restart, is replaced and the call made once more; RETRIED
+says that this already happened."
   (let ((buffer (current-buffer)))
     (slender-rpc--with-session
      (lambda (session)
@@ -110,11 +112,14 @@ stored in `slender-rpc-last-id'."
                       :sessionId session :method method :params params)
                 on-ok
                 (lambda (e)
-                  (when (buffer-live-p buffer)
-                    (with-current-buffer buffer
-                      (when (eql (plist-get e :code) -32900)
-                        (slender-rpc--stop-session))))
-                  (when on-err (funcall on-err e))))))))))
+                  (let ((outdated (eql (plist-get e :code) -32900)))
+                    (when (and outdated (buffer-live-p buffer))
+                      (with-current-buffer buffer (slender-rpc--stop-session)))
+                    (cond
+                     ((and outdated (not retried) (buffer-live-p buffer))
+                      (with-current-buffer buffer
+                        (slender-rpc-call method params pos on-ok on-err t)))
+                     (on-err (funcall on-err e))))))))))))
 
 (defvar-local slender-rpc-last-id nil "Id of the newest RPC call.")
 

@@ -762,3 +762,23 @@
     ;; Outside a render nothing is kept.
     (slender-panel--insert-tagged (list :tag (vector (list :info 'a) (list :text "y"))))
     (should (eq slender-panel--pieces 'off))))
+
+(ert-deftest slender-rpc-call-replaces-an-outdated-session ()
+  "After a restart the server refuses the old session; the call is made again with a new one."
+  (with-temp-buffer
+    (let (calls result)
+      (setq slender--conn 'conn slender--uri "file:///x.lean" slender-rpc--session "old")
+      (cl-letf (((symbol-function 'slender-rpc-request)
+                 (lambda (_conn method params ok &optional err)
+                   (if (equal method "$/lean/rpc/connect")
+                       (funcall ok '(:sessionId "new"))
+                     (push (plist-get params :sessionId) calls)
+                     (if (equal (plist-get params :sessionId) "old")
+                         (funcall err '(:code -32900 :message "Outdated RPC session"))
+                       (funcall ok 'fine)))
+                   1)))
+        (slender-rpc-call "M" nil nil (lambda (r) (setq result r)))
+        (should (eq result 'fine))
+        (should (equal calls '("new" "old")))
+        (should (equal slender-rpc--session "new")))
+      (slender-rpc--stop-session))))
