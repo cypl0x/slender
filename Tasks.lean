@@ -391,6 +391,12 @@ def scenarios : List (String × List Step) := [
     .until_ "(get-buffer \"*slender-expand*\")", .wait 300, .shot "i5-macro-expand",
     .expect "(with-current-buffer \"*slender-expand*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["twice 2", "2 + 2", "binop%"]]),
+  -- The type of each step of a growing selection, as merlin shows it: the literal, then the macro call.
+  ("seltype", [settled] ++ gotoLine 3 ++ [ctrl "e", ctrl "b", ctrl "c", ctrl "@", .wait 1200,
+    .expect "(current-message)" [": Nat"],
+    ctrl "c", ctrl "@", .wait 1200, .shot "i6-selection-type",
+    .expect "(list (with-current-buffer \"expand.lean\" (buffer-substring-no-properties (region-beginning) (region-end))) (current-message))"
+      ["twice 2", ": Nat"]]),
   -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
   -- fit is refused, one that does leaves its goals written down, checked.
   ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",
@@ -662,7 +668,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "spec" then "test/spec.lean"
     else if name == "indent" then "test/indent.lean"
     else if name == "lemmasteps" then "test/steps.lean"
-    else if name == "expand" then "test/expand.lean"
+    else if name == "expand" || name == "seltype" then "test/expand.lean"
     else if name == "guards" then "test/guards.lean"
     else if name == "repair" then "test/tour.lean"
     else if name == "prose" then "test/prose.lean"

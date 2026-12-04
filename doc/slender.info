@@ -331,7 +331,9 @@ you type, through Consult.
 
    ‘slender-expand-selection’ selects the syntax around point, and then
 what encloses it.  Lean's parser decides, so it never selects half a
-term.  ‘slender-contract-selection’ undoes one step.
+term.  ‘slender-contract-selection’ undoes one step.  Each step shows
+the type of what it selected in the echo area, when that is a term, as
+merlin does for OCaml.
 
    ‘slender-input-show’ says how to type the character at point.
 
@@ -830,7 +832,7 @@ File: slender.info,  Node: Customization,  Next: Troubleshooting,  Prev: Working
 All options are in the customize group ‘slender’.
 
 Option                            Default               Meaning
------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------
 ‘slender-program’                 "slender"             The binary
 ‘slender-server-command’          nil                   Command list; nil selects automatically
 ‘slender-start-server’            t                     nil gives the lexer tier only
@@ -838,6 +840,7 @@ Option                            Default               Meaning
 ‘slender-check-visible’           nil                   Check only as far as shown
 ‘slender-diagnostics-ui’          flymake               ‘flymake’, ‘flycheck’, or nil
 ‘slender-progress-symbols’        ⏳ ◴ …                Checking mark; first one with a font is shown
+‘slender-selection-show-type’     t                     Growing the selection shows the type of the selected term
 ‘slender-symbol-fonts’            DejaVu Sans Mono, …   Text fonts for ✝, so it is not drawn as an emoji
 ‘slender-live-imports’            t                     Imports see unsaved text
 ‘slender-live-delay’              1.0                   Rest before compiling for that
@@ -937,36 +940,36 @@ Node: Checking8468
 Node: Tiers9004
 Node: Unsaved edits across files9440
 Node: Reading and navigating9911
-Node: Proving11512
-Node: Semantic tokens in the echo area and the panel12416
-Node: The goal panel13637
-Node: Writing proofs15315
-Node: Fixing errors16963
-Node: Is the statement any good?17834
-Node: Testing statements18301
-Node: Hardening proofs19643
-Node: Minimizing proofs20181
-Node: Running code20553
-Node: Evaluating21174
-Node: Watches21553
-Node: Recording a run22185
-Node: Logpoints23505
-Node: Reviewing changes23798
-Node: Semantic diff24251
-Node: Trust25109
-Node: Performance25824
-Node: Projects and files26943
-Node: Working with other packages27519
-Node: Completion and search27803
-Node: Diagnostics28142
-Node: Org28439
-Node: Doom Emacs (1)28723
-Node: AI agents29357
-Node: Customization29894
-Node: Troubleshooting32331
-Node: Developing slender33462
-Node: Limits34099
-Node: Index34808
+Node: Proving11623
+Node: Semantic tokens in the echo area and the panel12527
+Node: The goal panel13748
+Node: Writing proofs15426
+Node: Fixing errors17074
+Node: Is the statement any good?17945
+Node: Testing statements18412
+Node: Hardening proofs19754
+Node: Minimizing proofs20292
+Node: Running code20664
+Node: Evaluating21285
+Node: Watches21664
+Node: Recording a run22296
+Node: Logpoints23616
+Node: Reviewing changes23909
+Node: Semantic diff24362
+Node: Trust25220
+Node: Performance25935
+Node: Projects and files27054
+Node: Working with other packages27630
+Node: Completion and search27914
+Node: Diagnostics28253
+Node: Org28550
+Node: Doom Emacs (1)28834
+Node: AI agents29468
+Node: Customization30005
+Node: Troubleshooting32569
+Node: Developing slender33700
+Node: Limits34337
+Node: Index35046
 
 End Tag Table
 

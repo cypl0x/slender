@@ -30,7 +30,7 @@ Status: *-* missing, *partly* some of it exists.
 | Tests: run =#guard_msgs= and =#guard= of a file or project, report, rerun failed, jump | ERT, CIDER | V for a file, =slender-tests=; a project is open | yes |
 | Accept actual output into =#guard_msgs=, as a snapshot update | HLS eval, ERT | V, =a= and =A= in =slender-tests= | yes               |
 | Inspector: drill into an =#eval= value, field by field | SLIME, CIDER             | -       | partly, =Repr=, =ToExpr= |
-| Type of the enclosing term, grown with each key   | merlin                     | partly: selection grows, no type shown | yes |
+| Type of the enclosing term, grown with each key   | merlin                     | V, echo area while =slender-expand-selection= grows | yes |
 | Peek: definition or docs inline, without leaving the buffer | company-coq, lsp-ui | -   | yes               |
 | Next and previous hole (=sorry=, =?_=), list of open holes | agda2-mode          | partly: document goals | yes        |
 | Give with check: the type of a term against the goal before it is inserted | agda2-mode | partly: =slender-eval= | yes |

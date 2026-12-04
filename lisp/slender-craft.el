@@ -100,13 +100,30 @@
       (setq node (plist-get node :parent)))
     (nreverse out)))
 
+(defcustom slender-selection-show-type t
+  "Whether growing the selection shows the type of what is selected."
+  :type 'boolean :group 'slender)
+
 (defun slender--select (index)
   "Show range INDEX of the walk."
   (setq slender--selection-index index)
   (pcase-let ((`(,beg . ,end) (nth index slender--selection)))
     (goto-char end)
     (push-mark beg t t)
-    (setq deactivate-mark nil)))
+    (setq deactivate-mark nil)
+    (when slender-selection-show-type (slender--selection-type beg end))))
+
+(defun slender--selection-type (beg end)
+  "Show the type of the term from BEG to END in the echo area, if it is one.
+As merlin does while the selection grows, so that each step says what it took."
+  (let ((range (list :start (slender-doc-position beg) :end (slender-doc-position end)))
+        (buffer (current-buffer)))
+    (slender-rpc-call
+     "Slender.rangeType" (list :range range) (plist-get range :start)
+     (lambda (ty)
+       (when (and (stringp ty) (not (string-empty-p ty)) (buffer-live-p buffer)
+                  (eq buffer (window-buffer (selected-window))))
+         (message "%s" (concat (propertize ": " 'face 'shadow) ty)))))))
 
 (defun slender-expand-selection ()
   "Select the syntax around point, then what encloses it."

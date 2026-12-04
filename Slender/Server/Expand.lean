@@ -9,6 +9,7 @@ The steps at a position are those whose syntax covers it, in the order Lean took
 import Lean.Server.Rpc.RequestHandling
 import Lean.Server.Requests
 import Lean.PrettyPrinter
+import Lean.Meta.InferType
 
 namespace Slender.Server.Expand
 open Lean Server RequestM Elab
@@ -64,7 +65,40 @@ def handleExpand (p : ExpandParams) : RequestM (RequestTask (Array ExpandStep)) 
         out := out.push { kind := m.stx.getKind.toString, before, after }
     return out
 
+/-! ## The type of a selection, as merlin shows it while the selection grows -/
+
+structure RangeParams where
+  range : Lsp.Range
+  deriving FromJson, ToJson, RpcEncodable
+
+private partial def termsAt (t : InfoTree) (ctx? : Option ContextInfo) (r : Syntax.Range)
+    (acc : Array (ContextInfo × TermInfo)) : Array (ContextInfo × TermInfo) :=
+  match t with
+  | .context c t => termsAt t (c.mergeIntoOuter? ctx?) r acc
+  | .hole _ => acc
+  | .node i cs =>
+    let acc := match i, ctx? with
+      | .ofTermInfo ti, some ci =>
+        if ti.stx.getRange? (canonicalOnly := true) == some r then acc.push (ci, ti) else acc
+      | _, _ => acc
+    let ctx? := i.updateContext? ctx?
+    cs.foldl (fun acc c => termsAt c ctx? r acc) acc
+
+/-- The type of the term whose syntax spans exactly `range`, or the empty string. -/
+def handleRangeType (p : RangeParams) : RequestM (RequestTask String) := do
+  let doc ← readDoc
+  let text := doc.meta.text
+  let r : Syntax.Range := ⟨text.lspPosToUtf8Pos p.range.start, text.lspPosToUtf8Pos p.range.end⟩
+  withWaitFindSnapAtPos p.range.start fun snap => do
+    -- The outermost node spanning the range is the term as written; inner ones with the same
+    -- span are what elaboration made of it on the way.
+    let some (ci, ti) := (termsAt snap.infoTree none r #[])[0]? | return ""
+    ci.runMetaM ti.lctx do
+      let ty ← instantiateMVars (← Meta.inferType ti.expr)
+      return (← Meta.ppExpr ty).pretty 100
+
 builtin_initialize
   registerBuiltinRpcProcedure `Slender.expand ExpandParams (Array ExpandStep) handleExpand
+  registerBuiltinRpcProcedure `Slender.rangeType RangeParams String handleRangeType
 
 end Slender.Server.Expand

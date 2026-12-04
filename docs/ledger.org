@@ -61,6 +61,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Proof finished alerts                        | drive:craft                                               |
 | Whole-document goals, memory in hover        | drive:docgoals, drive:profile                             |
 | Unification-derived steps                    | drive:lemmasteps                                          |
+| Type of each step of a growing selection     | drive:seltype                                             |
 | Macro and notation expansion, step by step   | drive:expand                                              |
 | Tests of a file, with output accepted        | drive:guards                                              |
 | Per-line verification gutter                 | drive:craft, ert:slender-marks-reconcile                  |

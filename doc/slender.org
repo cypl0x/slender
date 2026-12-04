@@ -196,6 +196,8 @@ project you came from, so no second server starts.
 
 =slender-expand-selection= selects the syntax around point, and then what encloses it. Lean's
 parser decides, so it never selects half a term. =slender-contract-selection= undoes one step.
+Each step shows the type of what it selected in the echo area, when that is a term, as merlin
+does for OCaml.
 
 =slender-input-show= says how to type the character at point.
 
@@ -552,6 +554,7 @@ All options are in the customize group =slender=.
 | =slender-check-visible=           | nil         | Check only as far as shown                    |
 | =slender-diagnostics-ui=          | flymake     | =flymake=, =flycheck=, or nil                     |
 | =slender-progress-symbols=        | ⏳ ◴ …      | Checking mark; first one with a font is shown |
+| =slender-selection-show-type=   | t                   | Growing the selection shows the type of the selected term |
 | =slender-symbol-fonts=           | DejaVu Sans Mono, … | Text fonts for ✝, so it is not drawn as an emoji |
 | =slender-live-imports=            | t           | Imports see unsaved text                      |
 | =slender-live-delay=              | 1.0         | Rest before compiling for that                |
