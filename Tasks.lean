@@ -88,8 +88,10 @@ def Session.play (s : Session) (r : Report) : Step → IO Unit
   | .chord mods k => do
     let press := mods.flatMap fun m => ["-M", m]
     let release := mods.flatMap fun m => ["-m", m]
+    -- A name of more than one character is a key, as `Up`, not text to type.
+    let what := if k.length > 1 then ["-k", k] else [k]
     -- The pause lets the client take the new keymap before the key arrives.
-    let code ← (s.tool sh!"wtype -s 200 {press} {k} {release}").status
+    let code ← (s.tool sh!"wtype -s 200 {press} {what} {release}").status
     if code != 0 then r.fail s!"chord {mods} {k}"
   | .wait ms => IO.sleep ms.toUInt32
   | .observe expr => do
@@ -463,6 +465,17 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"*slender-imports: imports.lean*\" (buffer-substring-no-properties (point-min) (min (point-max) 40)))"
       ["3 import(s) in imports.lean"],
     .expect "(with-current-buffer \"imports.lean\" (slender-doc-flush) (seq-count (lambda (d) (eql (plist-get d :severity) 1)) slender-diag--items))" ["0"]]),
+  -- Pieces of syntax moved among their neighbours: a tactic in its block, then a declaration.
+  ("move", let buf := "(with-current-buffer \"craft.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+    [settled] ++ gotoLine 16 ++ [ctrl "e", ctrl "b", .chord ["alt"] "Up", .wait 1500,
+    .expect buf ["by\\n  skip\\n  have h : 1 = 1 := rfl\\n  simp"],
+    .expect "(with-current-buffer \"craft.lean\" (list (line-number-at-pos) (current-column)))" ["(15 5)"],
+    .chord ["alt"] "Down", .wait 1500, .chord ["alt"] "Down", .wait 1500, .shot "j5-move",
+    .expect buf ["by\\n  have h : 1 = 1 := rfl\\n  simp\\n  skip"]]
+    ++ gotoLine 21 ++ [ctrl "a", .chord ["alt"] "Down", .wait 2000,
+    .expect buf ["theorem useMagic : 1 = 1 := magic\\n\\naxiom magic : 1 = 1\\n\\ntheorem typo"],
+    .chord ["alt"] "Up", .wait 2000,
+    .expect buf ["axiom magic : 1 = 1\\n\\ntheorem useMagic : 1 = 1 := magic\\n\\ntheorem typo"]]),
   -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
   -- fit is refused, one that does leaves its goals written down, checked.
   ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",
@@ -743,7 +756,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then "test/pinned/Main.lean"
-    else if name == "craft" || name == "scope" || name == "describe" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
+    else if name == "craft" || name == "move" || name == "scope" || name == "describe" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
   let desktop ← desktopEnv
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]

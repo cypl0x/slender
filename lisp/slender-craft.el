@@ -1196,6 +1196,49 @@ only serves an `example' through an instance looks that way."
       (goto-char (point-min))
       (forward-line 2))))
 
+;;; Structural editing
+
+(defun slender--move (down)
+  "Swap the piece of syntax at point with the one after it, if DOWN, or before it."
+  (slender-require-server)
+  (let* ((r (or (slender--call "Slender.siblings" (list :position (slender-doc-position)))
+                (user-error "Nothing here that stands in a row")))
+         (cur (slender-doc-range (plist-get r :current)))
+         (other (or (plist-get r (if down :next :previous))
+                    (user-error "This is the %s one" (if down "last" "first"))))
+         (oth (slender-doc-range other))
+         (offset (max 0 (- (point) (car cur))))
+         (a (if down cur oth)) (b (if down oth cur))
+         (text-a (buffer-substring (car a) (cdr a)))
+         (text-b (buffer-substring (car b) (cdr b)))
+         (gap (- (car b) (cdr a))))
+    (atomic-change-group
+      (goto-char (car b))
+      (delete-region (car b) (cdr b))
+      (insert text-a)
+      (goto-char (car a))
+      (delete-region (car a) (cdr a))
+      (insert text-b))
+    ;; Point stays on the piece that moved, where it was in it.
+    (goto-char (+ (if down (+ (car a) (length text-b) gap) (car a))
+                  (min offset (- (cdr cur) (car cur)))))))
+
+(defun slender-move-down ()
+  "Move the piece of syntax at point after the next one of its row.
+A piece is a tactic of a block, an alternative of a match, an argument,
+a field, or a declaration among those of the file: whatever Lean's
+parser holds as one of several.  The innermost row around point counts,
+so on a tactic it is the tactic that moves, and on the keyword of a
+declaration the declaration.  Separators stay where they are."
+  (interactive)
+  (slender--move t))
+
+(defun slender-move-up ()
+  "Move the piece of syntax at point before the previous one of its row.
+See `slender-move-down'."
+  (interactive)
+  (slender--move nil))
+
 ;;; Minimize
 
 (defun slender-minimize ()

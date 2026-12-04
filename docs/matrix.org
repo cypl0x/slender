@@ -116,6 +116,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Browse the constants of a namespace         | V, =slender-browse= |
 | Why a name is in scope                     | V, =slender-why-in-scope= |
 | What each import is there for, with removal | V, =slender-imports= |
+| Move a piece of syntax among its neighbours | V, =slender-move-up=, =slender-move-down= |
 | Macro and notation expansion, step by step | V, =slender-macro-expand= |
 | Tests of a file, with output accepted       | V, =slender-tests= |
 

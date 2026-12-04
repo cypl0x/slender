@@ -156,6 +156,8 @@
     ("B" "Browse a namespace" slender-browse)
     ("y" "Why is this in scope" slender-why-in-scope)
     ("O" "Imports and their use" slender-imports)
+    ("<up>" "Move up in its row" slender-move-up)
+    ("<down>" "Move down in its row" slender-move-down)
     ("l" "Lemma from goal" slender-extract-lemma)
     ("m" "Minimize" slender-minimize)
     ("v" "Lens" slender-lens-mode)
