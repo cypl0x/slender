@@ -597,7 +597,9 @@ def benchFile (source := "Lean/Meta/SynthInstance.lean") : IO String := do
   let dir : System.FilePath := (← IO.getEnv "TMPDIR").getD "/tmp" ++ "/slender-bench"
   IO.FS.createDirAll dir
   let target := dir / (System.FilePath.mk source).fileName.get!
-  let text ← IO.FS.readFile (".refs/lean4/src" / source)
+  -- The Lean package ships its sources, the same version the server runs.
+  let prefix_ ← IO.Process.output { cmd := "lean", args := #["--print-prefix"] }
+  let text ← IO.FS.readFile (System.FilePath.mk prefix_.stdout.trimAscii.toString / "src" / "lean" / source)
   IO.FS.writeFile target text
   return target.toString
 

@@ -234,16 +234,16 @@ candidate fix is checked by elaborating only the commands it touches, from the s
 
 Inside =nix develop=:
 
-| Command                     | Does                                      |
-|-----------------------------+-------------------------------------------|
-| =lake build=                | the server                                |
-| =lake exe tasks check=      | byte-compile strictly, ERT, Lean tests    |
-| =lake exe tasks drive NAME= | one scenario in a real headless frame     |
-| =lake exe tasks suite=      | every scenario, with logs in =build/logs= |
-| =lake exe tasks bench=      | compare clients                           |
-| =lake exe tasks doom=       | the Doom module in a sandbox copy of Doom |
-| =lake exe tasks shots=      | make the screenshots again                |
-| =lake exe tasks tour=       | make the tour again                       |
+| Command                     | Does                                               |
+|-----------------------------+----------------------------------------------------|
+| =lake build=                | the server                                         |
+| =lake exe tasks check=      | byte-compile strictly, ERT, Lean tests             |
+| =lake exe tasks drive NAME= | one scenario in a real headless frame              |
+| =lake exe tasks suite=      | every scenario, with logs in =build/logs=          |
+| =lake exe tasks bench=      | compare clients, after =nix build .#refs -o .refs= |
+| =lake exe tasks doom=       | the Doom module in a sandbox copy of Doom          |
+| =lake exe tasks shots=      | make the screenshots again                         |
+| =lake exe tasks tour=       | make the tour again                                |
 
 The scenarios start Emacs in a headless Wayland compositor, type with real key events, and take
 screenshots. [[file:docs/ledger.org][docs/ledger.org]] names the test behind each claim of the feature matrix.
