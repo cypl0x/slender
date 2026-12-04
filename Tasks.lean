@@ -353,9 +353,10 @@ def scenarios : List (String × List Step) := [
   -- The goal after every tactic line of the whole file, as rocq-lsp shows a whole document.
   ("docgoals", [settled, ctrl "c", ctrl "x", .type "v", .wait 2500, .shot "i3-document-goals",
     .expect "(with-current-buffer \"*slender-goals: proof.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
-      ["   2  constructor", "⊢ p   (and 1 more)", "   7  simp", "⊢ n = m", "✓ no goals"],
-    -- Line numbers are links; TAB goes from the first, line 2, to the next.
-    ctrl "x", .type "o", .chord ["alt"] "<", .key "Tab", .key "Return", .wait 500,
+      ["   2  constructor", "⊢ p   (and 1 more)", "   7  simp", "⊢ n = m", "✓ no goals",
+       "  11  sorry\\n      ✗ closed by sorry, unproved"],
+    -- Line numbers are links: from the top, TAB goes to the first, line 2, then to line 3.
+    ctrl "x", .type "o", .chord ["alt"] "<", .key "Tab", .key "Tab", .key "Return", .wait 500,
     .expect "(with-current-buffer (window-buffer (selected-window)) (list (buffer-name) (line-number-at-pos)))"
       ["(\"proof.lean\" 3)"]]),
   -- A typo in a proof that is not finished yet: the checked rename is still offered, first,

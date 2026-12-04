@@ -262,11 +262,16 @@ A number jumps to its line.  The file is checked to its end first."
                                                  (goto-char (point-min))
                                                  (forward-line line)))
                    (insert "  " text "\n      "
-                           (if (= goals 0)
-                               (propertize "✓ no goals" 'face 'slender-lens-done)
+                           (cond
+                            ;; `sorry' closes its goal without proving it.
+                            ((and (= goals 0) (string-match-p "\\_<\\(sorry\\|admit\\)\\_>" text))
+                             (propertize "✗ closed by sorry, unproved" 'face 'error))
+                            ((= goals 0)
+                             (propertize "✓ no goals" 'face 'slender-lens-done))
+                            (t
                              (concat (propertize "⊢ " 'face 'slender-goal-turnstile)
                                      (plist-get item :target)
-                                     (if (> goals 1) (format "   (and %d more)" (1- goals)) "")))
+                                     (if (> goals 1) (format "   (and %d more)" (1- goals)) ""))))
                            "\n"))))
       (special-mode)
       ;; TAB and S-TAB from link to link.
