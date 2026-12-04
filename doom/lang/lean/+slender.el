@@ -38,9 +38,14 @@
     (dolist (file '("lakefile.lean" "lakefile.toml" "lean-toolchain"))
       (add-to-list 'project-vc-extra-root-markers file)))
 
-  (add-to-list '+lookup-provider-url-alist '("Loogle" "https://loogle.lean-lang.org/?q=%s"))
-  (add-to-list '+lookup-provider-url-alist
-               '("Lean docs" "https://leanprover-community.github.io/mathlib4_docs/find/?pattern=%s"))
+  ;; Some versions of Doom define this list late, or not at all without :tools lookup.
+  (defun +lean--add-lookup-providers-h ()
+    (when (boundp '+lookup-provider-url-alist)
+      (add-to-list '+lookup-provider-url-alist '("Loogle" "https://loogle.lean-lang.org/?q=%s"))
+      (add-to-list '+lookup-provider-url-alist
+                   '("Lean docs" "https://leanprover-community.github.io/mathlib4_docs/find/?pattern=%s"))))
+  (+lean--add-lookup-providers-h)
+  (add-hook 'doom-after-init-hook #'+lean--add-lookup-providers-h)
 
   (set-file-template! "\\.lean\\'" :trigger #'+lean/insert-header :mode 'slender-mode)
 
