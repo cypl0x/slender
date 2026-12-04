@@ -346,6 +346,19 @@ def scenarios : List (String × List Step) := [
     .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))"]
     ++ gotoLine 23 ++ [.wait 800,
     .observe "(with-current-buffer \"proof.lean\" (list (length slender--inlays) (mapcar (lambda (o) (overlay-get o 'after-string)) slender--inlays)))"]),
+  -- Indentation as it is typed: RET indents the next line, TAB corrects one typed too deep.
+  ("indent", [settled, .chord ["alt"] ">", .key "Return",
+    .type "theorem t : 1 = 1 := by", .key "Return", .type "rfl", .key "Return",
+    .type "def u : Nat := 1", .key "Tab", .key "Return",
+    .type "inductive C where", .key "Return", .type "| a", .key "Return", .type "| b", .key "Return",
+    .wait 300, .shot "i1-indent",
+    .expect "(with-current-buffer \"indent.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["by\\n  rfl\\ndef u : Nat := 1\\ninductive C where\\n  | a\\n  | b"]]),
+  -- The spell checker marks words of prose only: the docstring and the comment, not the name.
+  ("prose", [settled, .chord ["alt"] "x", .type "flyspell-buffer", .key "Return", .wait 2500,
+    .shot "i2-spell",
+    -- Line 1 twice: `wrod' and `docstring'; lines 2 and 5 are code.
+    .expect "(with-current-buffer \"prose.lean\" (sort (mapcar (lambda (o) (line-number-at-pos (overlay-start o))) (seq-filter #'flyspell-overlay-p (overlays-in (point-min) (point-max)))) #'<))" ["(1 1 4)"]]),
   ("eval", [.wait 5000] ++ gotoLine 20 ++ [
     ctrl "c", ctrl "e", .wait 400, ctrl "a", ctrl "k", .type "(Point.add (Point.mk 1 2) (Point.mk 3 4)).x + 1",
     .key "Return", .wait 1500, .shot "97-eval",
@@ -574,6 +587,8 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "harden" then "test/harden.lean"
     else if name == "echo" || name == "latency" then "test/hover.lean"
     else if name == "spec" then "test/spec.lean"
+    else if name == "indent" then "test/indent.lean"
+    else if name == "prose" then "test/prose.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then "test/pinned/Main.lean"

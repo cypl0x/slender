@@ -41,6 +41,9 @@
             (and text (propertize (concat " " text " ")
                                   'face '(:weight bold :inherit highlight)))))
     (force-mode-line-update t)))
+;; The speller of the `prose' scenario, from the devShell.
+(when (executable-find "hunspell")
+  (setq ispell-program-name "hunspell" ispell-dictionary "en_US"))
 (require 'slender)
 (require 'server)
 (setq server-name "drive")

@@ -77,11 +77,14 @@
         pkgs.texinfo
         # Screenshots and the tour: the theme they are shown in, and what makes a film.
         pkgs.gifsicle
+        pkgs.ffmpeg-headless
         # The social preview: doc/social.svg to a PNG.
         pkgs.librsvg
-        pkgs.ffmpeg-headless
+        # The spell checker of the `prose` scenario, with its dictionary on DICPATH.
+        pkgs.hunspell
       ];
       shellEnv = {
+        DICPATH = "${pkgs.hunspellDicts.en_US}/share/hunspell";
         SLENDER_DOOM_THEMES = pkgs.emacsPackages.doom-themes;
         # The font of the pictures and of the test Doom, on any machine.
         FONTCONFIG_FILE = pkgs.makeFontsConf {

@@ -28,7 +28,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Rename, call hierarchy, folding              | drive:lsp                                                 |
 | Inlay hints                                  | drive:proof2                                              |
 | Unicode input                                | drive:typing, ert:slender-input-table-loaded              |
-| Indentation                                  | ert:slender-indent                                        |
+| Indentation                                  | ert:slender-indent, drive:indent                          |
 | Saving rechecks open dependents              | task:multi                                                |
 | Lazy trace expansion                         | drive:proof2                                              |
 | User widgets (JS)                            | drive:proof2                                              |
@@ -44,7 +44,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Tooltips, hyperlinks                         | drive:nav                                                 |
 | Formal scopes (highlight uses)               | drive:complete                                            |
 | Semantic completion                          | drive:complete                                            |
-| Spell check of prose only                    | ert:slender-spell-only-in-prose                           |
+| Spell check of prose only                    | ert:slender-spell-only-in-prose, drive:prose              |
 | Symbols                                      | drive:typing                                              |
 | Unsaved edits through imports                | task:multi                                                |
 | Visibility-driven checking                   | task:visible, ert:slender-doc-visible-limit               |

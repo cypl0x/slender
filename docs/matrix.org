@@ -30,7 +30,7 @@ come from reading their source (=.refs=) or their manuals, see =docs/research.or
 | Rename, call hierarchy, folding        | V       | lsp-mode   | partial  | Eglot       |
 | Inlay hints                            | V       | lsp-mode   | no       | Eglot       |
 | Unicode input                          | V       | V          | abbrev   | no          |
-| Indentation                            | T       | V          | V        | no          |
+| Indentation                            | V       | V          | V        | no          |
 | Saving rechecks open dependents        | V       | manual     | no       | no          |
 | Lazy trace expansion                   | V       | no         | no       | no          |
 | User widgets (JS)                      | fallback text only, V | no | no | no          |
@@ -54,7 +54,7 @@ Only vscode-lean4 has user widgets, by running JavaScript. Emacs cannot, short o
 | Tooltips, hyperlinks                | V                                            |
 | Formal scopes (highlight uses)      | V                                            |
 | Semantic completion                 | V                                            |
-| Spell check of prose only           | T, by syntax, not by prover markup           |
+| Spell check of prose only           | V, by syntax, not by prover markup           |
 | Symbols                             | V, input method                              |
 | Unsaved edits through imports       | V, shadow oleans behind =lake setup-file=, 1 s after a pause |
 | Visibility-driven checking          | V, opt-in =slender-check-visible=             |
@@ -114,8 +114,8 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 - =docs/ledger.org= names the test behind each row here, and the rows no test backs.
 - Being better than every other language integration in Emacs is not something a test can show. The measurable part is the table above and =docs/bench.org=.
 - Dash lines in this file are real gaps.
-- Mathlib itself was not used; the large-file row uses a
-  5427-line core file. Files with far heavier imports are unmeasured.
+- Mathlib was measured on two files, see the README; the large-file row of =docs/bench.org= uses a
+  5427-line core file. Larger Mathlib files are unmeasured.
 - Bench figures are one machine, two files, headless software rendering.
 - Typing during recheck on the large file is behind Eglot, see =docs/bench.org=. This is accepted:
   richer highlighting comes first, so there is no lighter mode that weakens tokens.
