@@ -1,5 +1,37 @@
 {
   "nodes": {
+    "doom-modules": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796338941,
+        "narHash": "sha256-xmVWedJkGLrkruLMw8AnUNtKAM8Wn6dmCD7uuv/5B9Y=",
+        "owner": "doomemacs",
+        "repo": "modules",
+        "rev": "e48c7383038ececb2520316697cd7110c597302f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "doomemacs",
+        "repo": "modules",
+        "type": "github"
+      }
+    },
+    "doomemacs": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796266502,
+        "narHash": "sha256-YYZGvnfsUQ4dqn9EOh8kuwWZJfWBhYtOEh1zaLxrh/U=",
+        "owner": "doomemacs",
+        "repo": "doomemacs",
+        "rev": "348189fba917645a93ccbd6c6a90719c756f6c81",
+        "type": "github"
+      },
+      "original": {
+        "owner": "doomemacs",
+        "repo": "doomemacs",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1793726008,
@@ -147,6 +179,8 @@
     },
     "root": {
       "inputs": {
+        "doom-modules": "doom-modules",
+        "doomemacs": "doomemacs",
         "nixpkgs": "nixpkgs",
         "ref-agda": "ref-agda",
         "ref-company-coq": "ref-company-coq",

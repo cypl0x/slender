@@ -799,10 +799,28 @@ def genKeywords : IO UInt32 := do
   IO.println s!"{words.length} keywords"
   return 0
 
-/-- The real module through a real `doom sync`, in a copy of the user's Doom. -/
+/-- Where the Doom under test lives: Doom from the flake in `build/doom/emacs`, its packages in
+`build/doom/local`, the configuration in `test/doom`. `SLENDER_DOOM_SANDBOX` names another such
+directory. None until `doom-setup` has run. -/
+def doomEnv : IO (Option (List (String × String) × String)) := do
+  let cwd ← IO.currentDir
+  let root := (← IO.getEnv "SLENDER_DOOM_SANDBOX").getD (cwd / "build" / "doom").toString
+  unless ← (System.FilePath.mk root / "emacs").pathExists do return none
+  return some ([("EMACSDIR", s!"{root}/emacs/"), ("DOOMDIR", s!"{cwd / "test" / "doom"}/"),
+    ("DOOMLOCALDIR", s!"{root}/local/")], s!"{root}/emacs")
+
+/-- Builds the Doom under test: Doom and its modules pinned by the flake, then `doom sync`. -/
+def doomSetup (r : Report) : IO Unit := do
+  IO.FS.createDirAll "build/doom"
+  r.step "doom: build" sh!"nix build .#doom -o build/doom/emacs"
+  let some (env, emacsDir) ← doomEnv | r.fail "doom: build/doom/emacs is missing"
+  let sync := env.foldl (fun c (k, v) => c.withEnv k v) sh!"{emacsDir}/bin/doom sync --force"
+  r.step "doom: sync" sync
+
+/-- The real module through a real `doom sync`, in the Doom of `doomEnv`. -/
 def doomModule (r : Report) : IO Unit := do
-  let some sandbox ← IO.getEnv "SLENDER_DOOM_SANDBOX"
-    | r.fail "set SLENDER_DOOM_SANDBOX to a copy of the Doom setup"
+  let some (env, emacsDir) ← doomEnv
+    | r.fail "no Doom to test: run `lake exe tasks doom-setup`"
   let buf := "(with-current-buffer \"craft.lean\" "
   let steps : List Step := [
     .wait 16000, .shot "d0-open",
@@ -854,8 +872,7 @@ def doomModule (r : Report) : IO Unit := do
     .key "Return", .wait 3500, .shot "d12-fixed",
     .observe (buf ++ "(list (buffer-substring-no-properties (point-min) (point-max)) (current-message) (mapcar (lambda (d) (truncate-string-to-width (plist-get d :message) 50)) slender-diag--items)))")]
   let s ← startSession "test/doom-module-init.el" "test/craft.lean"
-    [("EMACSDIR", s!"{sandbox}/emacs"), ("DOOMDIR", s!"{sandbox}/doom")]
-    (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := (← desktopEnv))
+    env (bare := false) (extra := [s!"--init-directory={emacsDir}"]) (prefixCmd := (← desktopEnv))
   try
     for st in steps do s.play r st
     let sock := (s.runtime / "emacs" / "drive").toString
@@ -866,11 +883,10 @@ def doomModule (r : Report) : IO Unit := do
 
 /-- A flag combination of the module, after `doom sync`: what it must and must not do. -/
 def doomFlags (r : Report) (label : String) : IO Unit := do
-  let some sandbox ← IO.getEnv "SLENDER_DOOM_SANDBOX"
-    | r.fail "set SLENDER_DOOM_SANDBOX"
+  let some (env, emacsDir) ← doomEnv
+    | r.fail "no Doom to test: run `lake exe tasks doom-setup`"
   let s ← startSession "test/doom-module-init.el" (if label == "nofile" then "README.org" else "test/sample.lean")
-    [("EMACSDIR", s!"{sandbox}/emacs"), ("DOOMDIR", s!"{sandbox}/doom")]
-    (bare := false) (extra := [s!"--init-directory={sandbox}/emacs"]) (prefixCmd := (← desktopEnv))
+    env (bare := false) (extra := [s!"--init-directory={emacsDir}"]) (prefixCmd := (← desktopEnv))
   try
     for st in (if label == "nofile" then [Step.wait 12000,
         .observe "(list (featurep 'slender) (featurep 'slender-rpc) (featurep 'nael) doom-init-time)"] else []) ++ [Step.wait 14000,
@@ -1000,10 +1016,10 @@ def suite (r : Report) : IO Unit := do
     suiteItem r name ["drive", name] 130
   for t in ["multi", "visible", "mcp", "check"] do
     suiteItem r t [t] 200
-  if (← IO.getEnv "SLENDER_DOOM_SANDBOX").isSome then
+  if (← doomEnv).isSome then
     suiteItem r "doom" ["doom"] 280
   else
-    IO.println "skipped doom: set SLENDER_DOOM_SANDBOX"
+    IO.println "skipped doom: run `lake exe tasks doom-setup` first"
 
 def allChecks : IO UInt32 := do
   let r ← Report.new
@@ -1042,7 +1058,9 @@ def root : Command where
         bench r clients settle ((p.flag? "source").getD "Lean/Meta/SynthInstance.lean")
         r.finish },
     { name := "gen", help := "regenerate lisp/slender-keywords.el", run := fun _ => genKeywords },
-    { name := "doom", help := "drive the Doom module in a sandbox copy of a real Doom",
+    { name := "doom-setup", help := "build the Doom the doom tasks run in, pinned by the flake",
+      run := fun _ => do let r ← Report.new; doomSetup r; r.finish },
+    { name := "doom", help := "drive the Doom module in the Doom of doom-setup",
       run := fun _ => do let r ← Report.new; doomModule r; r.finish },
     { name := "doom-flags", help := "observe one flag combination of the Doom module",
       args := [{ name := "label" }],

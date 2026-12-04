@@ -14,6 +14,10 @@
     ref-idris-mode = { url = "github:idris-hackers/idris-mode"; flake = false; };
     ref-proof-general = { url = "github:ProofGeneral/PG"; flake = false; };
     ref-company-coq = { url = "github:cpitclaudel/company-coq"; flake = false; };
+
+    # Doom Emacs and its modules, for testing the Doom module: `lake exe tasks doom-setup`.
+    doomemacs = { url = "github:doomemacs/doomemacs"; flake = false; };
+    doom-modules = { url = "github:doomemacs/modules"; flake = false; };
   };
 
   outputs = { self, nixpkgs, ... }@inputs:
@@ -68,6 +72,13 @@
       packages.${system} = {
         default = slender;
         inherit slender slender-el;
+        # Doom with its modules where it looks for them, as its own git submodule would put them.
+        doom = pkgs.runCommand "doom-emacs" { } ''
+          cp -r ${inputs.doomemacs} $out
+          chmod -R u+w $out
+          rm -rf $out/sources/doom+
+          cp -r ${inputs.doom-modules} $out/sources/doom+
+        '';
         refs = pkgs.linkFarm "slender-refs"
           (map (name: { name = lib.removePrefix "ref-" name; path = inputs.${name}; }) refNames);
       };
