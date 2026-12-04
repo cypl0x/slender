@@ -804,6 +804,7 @@ File: slender.info,  Node: Projects and files,  Next: Working with other package
 Key         Doom      Command
 ---------------------------------------------
 C-c C-c     SPC m b   ‘slender-lake-build’
+C-c C-x n   SPC m &   ‘slender-snippet’
 C-c C-x x   SPC m x   ‘slender-run’
 C-c C-x X   SPC m R   ‘slender-rerun’
 
@@ -812,10 +813,20 @@ targets.  ‘slender-run’ runs a program of the project: the ‘main’ of
 this file, an executable or script of the lakefile, a library to build,
 the test driver.  A prefix argument asks for arguments, and
 ‘slender-rerun’ runs the same again.  A program that reads its input can
-be typed to in the output buffer.  ‘slender-restart-file’ rechecks a
-file against the current state of its imports, and
-‘slender-restart-server’ starts the server of the project anew.
-‘slender-start’ connects a buffer by hand.
+be typed to in the output buffer.
+
+   ‘slender-snippet’ inserts a template for a tactic, a term or a
+declaration, such as ‘have’, ‘induction’ with its arms, ‘calc’ or
+‘namespace’, and puts point in its first field.  ‘TAB’ goes to the next
+field, typing replaces the text a field starts with, and a name that
+occurs twice, as after ‘end’, follows its field.  Stock Emacs needs
+nothing for this; with yasnippet on, it does the expanding, and each
+template also expands from its key.  ‘slender-snippets’ holds the
+templates.  Inside a template, ‘TAB’ is ‘slender-snippet-next’ and
+‘S-TAB’ ‘slender-snippet-previous’; ‘slender-snippet-quit’ leaves it as
+it stands.  ‘slender-restart-file’ rechecks a file against the current
+state of its imports, and ‘slender-restart-server’ starts the server of
+the project anew.  ‘slender-start’ connects a buffer by hand.
 
 
 File: slender.info,  Node: Working with other packages,  Next: Customization,  Prev: Projects and files,  Up: Top
@@ -1029,17 +1040,17 @@ Node: Semantic diff28001
 Node: Trust28859
 Node: Performance29574
 Node: Projects and files30693
-Node: Working with other packages31667
-Node: Completion and search31951
-Node: Diagnostics32290
-Node: Org32587
-Node: Doom Emacs (1)32871
-Node: AI agents33505
-Node: Customization34042
-Node: Troubleshooting36813
-Node: Developing slender37944
-Node: Limits38581
-Node: Index39290
+Node: Working with other packages32391
+Node: Completion and search32675
+Node: Diagnostics33014
+Node: Org33311
+Node: Doom Emacs (1)33595
+Node: AI agents34229
+Node: Customization34766
+Node: Troubleshooting37537
+Node: Developing slender38668
+Node: Limits39305
+Node: Index40014
 
 End Tag Table
 

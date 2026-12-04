@@ -1,5 +1,0 @@
-# name: calc
-# key: calc
-# --
-calc ${1:a} = ${2:b} := by ${3:simp}
-  _ = ${4:c} := by ${0:simp}

@@ -830,3 +830,37 @@
       (slender-run--start "/p/" "lake exe tool a" t)
       (slender-rerun)
       (should (equal ran '(("lake exe tool a" t) ("lake exe tool a" t)))))))
+
+(require 'slender-snippet)
+
+(ert-deftest slender-snippet-parses-fields-and-copies ()
+  (should (equal (slender-snippet--parse "namespace ${1:Name}\n$0\nend $1")
+                 '("namespace Name\n\nend Name" (1 10 14 t) (0 15 15 t) (1 20 24 nil))))
+  (should (equal (car (slender-snippet--parse "| ${2:ctor} : ${0:$1} of ${1:T}")) "| ctor :  of T")))
+
+(ert-deftest slender-snippet-fills-fields-in-order ()
+  (with-temp-buffer
+    (insert "  ")
+    (slender-snippet--expand "cases ${1:x} with\n| ${2:inl h} => ${0:sorry}")
+    (should (equal (buffer-string) "  cases x with\n  | inl h => sorry"))
+    (cl-flet ((type (s) (let ((this-command 'self-insert-command))
+                          (slender-snippet--before) (insert s) (slender-snippet--after)))
+              (tab () (let ((this-command 'slender-snippet-next))
+                        (slender-snippet--before) (slender-snippet-next)
+                        (slender-snippet--after))))
+      (type "h") (type "p") (tab) (tab) (type "rfl") (tab)
+      (should (equal (buffer-string) "  cases hp with\n  | inl h => rfl"))
+      (should-not slender-snippet--span))))
+
+(ert-deftest slender-snippet-copies-follow-their-field ()
+  (with-temp-buffer
+    (slender-snippet--expand "section ${1:Name}\n$0\nend $1")
+    (let ((this-command 'self-insert-command))
+      (slender-snippet--before) (insert "A") (slender-snippet--after))
+    (should (equal (buffer-string) "section A\n\nend A"))))
+
+(ert-deftest slender-snippets-are-well-formed ()
+  (should (= (length slender-snippets)
+             (length (delete-dups (mapcar #'car slender-snippets)))))
+  (dolist (s slender-snippets)
+    (should (cl-find-if (lambda (p) (nth 3 p)) (cdr (slender-snippet--parse (nth 2 s)))))))

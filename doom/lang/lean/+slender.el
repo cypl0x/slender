@@ -53,11 +53,10 @@
   (setq auto-mode-alist (cons '("\\.lean\\'" . slender-mode)
                               (rassq-delete-all 'nael-mode auto-mode-alist)))
 
+  ;; The templates of `slender-snippet', so that each also expands from its key.
   (after! yasnippet
-    (add-to-list 'yas-snippet-dirs (dir! "snippets"))
-    ;; Doom has usually read `yas-snippet-dirs' by now, so entries added here wait for
-    ;; the next `yas-reload-all' without this.
-    (yas-load-directory (dir! "snippets")))
+    (require 'slender-snippet)
+    (yas-define-snippets 'slender-mode (slender-snippet-yas-definitions)))
 
   :config
   (require 'slender-consult)
@@ -154,6 +153,7 @@
         :desc "Raise term"        "^" #'slender-raise
         :desc "Run main or target" "x" #'slender-run
         :desc "Run again"         "R" #'slender-rerun
+        :desc "Template"          "&" #'slender-snippet
         (:prefix ("p" . "proof")
          :desc "Tree"             "t" #'slender-proof-tree
          :desc "Split on"         "s" #'slender-case-split

@@ -1,6 +1,0 @@
-# name: structure
-# key: struct
-# --
-structure ${1:Name} where
-  ${2:field} : ${3:Nat}
-  deriving Repr$0

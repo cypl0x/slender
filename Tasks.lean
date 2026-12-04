@@ -450,6 +450,16 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"*slender-describe*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["Demo.size  def  in this file"]]),
   -- What each import is there for, from what elaboration left; one without use removed.
+  -- Templates with fields, expanded without yasnippet: a field typed over, and its copy following.
+  ("snippet", let buf := "(with-current-buffer \"craft.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+    [settled] ++ gotoLine 32 ++ [ctrl "c", ctrl "x", .type "n", .wait 800, .type "namespace", .key "Return", .wait 800,
+    .expect buf ["namespace Name\\n\\n\\n\\nend Name"],
+    .type "Foo", .wait 500, .shot "j7-snippet",
+    .expect buf ["namespace Foo\\n\\n\\n\\nend Foo"],
+    .key "Tab", .wait 300, .type "-- here", .key "Return",
+    ctrl "c", ctrl "x", .type "n", .wait 800, .type "have", .key "Return", .wait 800,
+    .type "hx", .key "Tab", .type "1 = 1", .key "Tab", .type "rfl", .key "Tab", .type " -- done", .wait 500,
+    .expect buf ["namespace Foo\\n\\n-- here\\nhave hx : 1 = 1 := by rfl -- done\\n\\nend Foo"]]),
   -- A program of the project run from its file: the main of the file, then a Lake executable.
   ("run", let out := "(with-current-buffer \"*compilation*\" (buffer-substring-no-properties (point-min) (point-max)))"
     [settled, ctrl "c", ctrl "x", .type "x", .wait 800, .key "Return",
@@ -771,7 +781,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
     else if name == "pinned" then "test/pinned/Main.lean"
-    else if name == "craft" || name == "move" || name == "scope" || name == "describe" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
+    else if name == "craft" || name == "move" || name == "snippet" || name == "scope" || name == "describe" || name == "step" || name == "trust" || name == "graph" || name == "diff" then "test/craft.lean" else "test/sample.lean"
   let desktop ← desktopEnv
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]

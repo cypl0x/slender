@@ -1,5 +1,0 @@
-# name: def
-# key: def
-# --
-def ${1:name} ${2:(x : Nat)} : ${3:Nat} :=
-  ${0:sorry}

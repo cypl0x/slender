@@ -1,6 +1,0 @@
-# name: induction
-# key: ii
-# --
-induction ${1:x} with
-| ${2:zero} => ${3:sorry}
-| ${4:succ n ih} => ${0:sorry}
