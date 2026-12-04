@@ -541,6 +541,7 @@ machine. Press it again to go on. Editing above that point still rechecks, up to
 | C-c C-x Q | SPC m c Q | =slender-search-structurally= |
 | C-c C-x N | SPC m p n | =slender-normalize=        |
 | C-c C-x c | SPC m p c | =slender-add-clause=       |
+| C-c C-x L | SPC m c L | =slender-lint=             |
 | C-c C-x j | SPC m j   | =slender-inspect=          |
 | C-c C-x n | SPC m &   | =slender-snippet=          |
 | C-c C-x x | SPC m x   | =slender-run=              |
@@ -573,6 +574,14 @@ definition whose type still takes arguments gets a clause that names each, so
 hypotheses and =sorry=. Lean reads the type for this, so the names follow the types, and
 those the signature gives are kept. Point ends on the =sorry=, where =slender-case-split=
 goes on, as Idris adds a clause and then splits it.
+
+=slender-lint= lists what the linters of the environment find in the declarations of the
+file, as Batteries' =#lint= does, without Batteries. They look at the declarations after
+elaboration, where Lean's own linters look at syntax: an argument that neither the body nor
+a later type uses, a definition whose type is a proposition and which should be a theorem, a
+public definition without a docstring, and a name that repeats its namespace. An argument
+whose name starts with an underscore is unused on purpose. The findings are =next-error=
+targets.
 
 =slender-inspect= takes the value of an expression apart: its type, what it is, and its parts,
 which are the fields of a structure, the arguments of another constructor, or the elements of

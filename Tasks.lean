@@ -485,6 +485,17 @@ def scenarios : List (String × List Step) := [
     .expect buf ["def origin : Nat :=\\n  sorry"],
     ctrl "c", ctrl "x", .type "c", .wait 1500,
     .expect buf ["def origin : Nat :=\\n  sorry\\n"]]),
+  -- Linters of the environment: what the declarations of a file are, not how they are written.
+  ("lint", [settled, ctrl "c", ctrl "x", .type "L", .until_ "(get-buffer \"*slender-lint*\")", .wait 800,
+    .shot "j12-lint",
+    .expect "(with-current-buffer \"*slender-lint*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["6 finding(s) in lint.lean",
+       "lint.lean:2:5:twice: unused argument: spare is used neither",
+       "lint.lean:4:5:Even: no documentation",
+       "lint.lean:6:5:evenZero: definition of a proposition",
+       "lint.lean:6:5:evenZero: no documentation",
+       "lint.lean:8:9:plain: unused argument: h is used neither",
+       "lint.lean:13:5:Shop.Shop.price: repeated namespace"]]),
   -- A value taken apart: a pair, a structure in it, a list in that, an element of the list.
   ("inspect", let buf := "(with-current-buffer \"*slender-inspect*\" (buffer-substring-no-properties (point-min) (point-max)))"
     [settled] ++ gotoLine 21 ++ [ctrl "c", ctrl "x", .type "j", .wait 800, .type "pair", .key "Return",
@@ -826,6 +837,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
     else if name == "imports" then "test/imports.lean"
+    else if name == "lint" then "test/lint.lean"
     else if name == "clause" then "test/clause.lean"
     else if name == "normal" then "test/normal.lean"
     else if name == "search" then "test/search.lean"

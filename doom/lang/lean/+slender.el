@@ -186,6 +186,7 @@
          :desc "Semantic diff"    "=" #'slender-semantic-diff
          :desc "Imports and their use" "i" #'slender-imports
          :desc "Tests of the file" "T" #'slender-tests
+         :desc "Lint declarations" "L" #'slender-lint
          :desc "Replace by syntax" "q" #'slender-replace-structurally
          :desc "Search by syntax" "Q" #'slender-search-structurally
          :desc "Time tactics"     "%" #'slender-profile))

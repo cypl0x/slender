@@ -808,6 +808,7 @@ C-c C-x q   SPC m c q   ‘slender-replace-structurally’
 C-c C-x Q   SPC m c Q   ‘slender-search-structurally’
 C-c C-x N   SPC m p n   ‘slender-normalize’
 C-c C-x c   SPC m p c   ‘slender-add-clause’
+C-c C-x L   SPC m c L   ‘slender-lint’
 C-c C-x j   SPC m j     ‘slender-inspect’
 C-c C-x n   SPC m &     ‘slender-snippet’
 C-c C-x x   SPC m x     ‘slender-run’
@@ -849,6 +850,15 @@ sorry’; a theorem gets ‘:’ by=, an ‘intro’ of its hypotheses and
 and those the signature gives are kept.  Point ends on the ‘sorry’,
 where ‘slender-case-split’ goes on, as Idris adds a clause and then
 splits it.
+
+   ‘slender-lint’ lists what the linters of the environment find in the
+declarations of the file, as Batteries' ‘#lint’ does, without Batteries.
+They look at the declarations after elaboration, where Lean's own
+linters look at syntax: an argument that neither the body nor a later
+type uses, a definition whose type is a proposition and which should be
+a theorem, a public definition without a docstring, and a name that
+repeats its namespace.  An argument whose name starts with an underscore
+is unused on purpose.  The findings are ‘next-error’ targets.
 
    ‘slender-inspect’ takes the value of an expression apart: its type,
 what it is, and its parts, which are the fields of a structure, the
@@ -1086,17 +1096,17 @@ Node: Semantic diff28001
 Node: Trust28859
 Node: Performance29574
 Node: Projects and files30693
-Node: Working with other packages35242
-Node: Completion and search35526
-Node: Diagnostics35865
-Node: Org36162
-Node: Doom Emacs (1)36446
-Node: AI agents37080
-Node: Customization37617
-Node: Troubleshooting40388
-Node: Developing slender41519
-Node: Limits42156
-Node: Index42865
+Node: Working with other packages35854
+Node: Completion and search36138
+Node: Diagnostics36477
+Node: Org36774
+Node: Doom Emacs (1)37058
+Node: AI agents37692
+Node: Customization38229
+Node: Troubleshooting41000
+Node: Developing slender42131
+Node: Limits42768
+Node: Index43477
 
 End Tag Table
 

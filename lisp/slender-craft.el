@@ -2138,5 +2138,34 @@ be had says why."
         (goto-char (point-min))))
     (display-buffer buffer)))
 
+;;; Linters of the environment
+
+(defun slender-lint ()
+  "List what the linters of the environment find in the declarations of this file.
+They look at the declarations after elaboration, where Lean's own
+linters look at syntax: an argument that neither the body nor a later
+type uses, a definition whose type is a proposition and which should
+be a theorem, a public definition without a docstring, a name that
+repeats its namespace.  The findings are `next-error' targets.  This
+is what Batteries' `#lint' does, without Batteries."
+  (interactive)
+  (let* ((file (or buffer-file-name (user-error "This buffer has no file")))
+         (found (append (slender--call "Slender.lint" (list :position (slender-doc-position)) 60)
+                        nil))
+         (buffer (get-buffer-create "*slender-lint*")))
+    (unless found (user-error "The linters find nothing in %s" (file-name-nondirectory file)))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (setq default-directory (file-name-directory file))
+        (insert (format "%d finding(s) in %s\n\n" (length found) (file-name-nondirectory file)))
+        (dolist (f found)
+          (insert (format "%s:%d:%d:%s: %s: %s\n" (file-name-nondirectory file)
+                          (1+ (plist-get f :line)) (1+ (plist-get f :character))
+                          (plist-get f :name) (plist-get f :kind) (plist-get f :message)))))
+      (grep-mode)
+      (goto-char (point-min)))
+    (pop-to-buffer buffer)))
+
 (provide 'slender-craft)
 ;;; slender-craft.el ends here
