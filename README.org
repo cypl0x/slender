@@ -205,7 +205,8 @@ The manual lists every key, command and option.
 :END:
 
 - *New.* Written in the autumn of 2026. It has been used by one person, on Linux, with a development
-  build of Emacs 32 and Lean 4.35. macOS, Windows and other Emacs versions are untested.
+  build of Emacs 32 and Lean 4.35. Emacs 30.2 passes the byte-compiler and the unit tests, but has
+  not been used day to day. macOS and Windows are untested.
 - *Not measured on Mathlib.* The largest file tried has 5427 lines and imports little. Projects with
   heavy imports may behave differently.
 - *Typing while a large file rechecks* has more short stalls than Eglot, see above. Richer highlighting
