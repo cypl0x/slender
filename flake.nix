@@ -99,7 +99,7 @@
         SLENDER_DOOM_THEMES = pkgs.emacsPackages.doom-themes;
         # The font of the pictures and of the test Doom, on any machine.
         FONTCONFIG_FILE = pkgs.makeFontsConf {
-          fontDirectories = [ pkgs.maple-mono.NF pkgs.dejavu_fonts ];
+          fontDirectories = [ pkgs.maple-mono.NF pkgs.dejavu_fonts pkgs.nerd-fonts.symbols-only ];
         };
       };
     };

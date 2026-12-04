@@ -274,7 +274,9 @@ Every line comes from elaborating that tactic on a private copy."
                           :context (list :diagnostics [] :only ["source.slender.step"]))
                     30)
                    nil))
-         (table (mapcar (lambda (a) (cons (plist-get a :title) a)) actions)))
+         ;; The prompt says what these are, so the arrow of the titles goes.
+         (table (mapcar (lambda (a) (cons (string-remove-prefix "→ " (plist-get a :title)) a))
+                        actions)))
     (unless table (user-error "No step works here"))
     (slender--perform-action
      (cdr (assoc (completing-read "Next step: " table nil t nil nil (caar table)) table)))))
