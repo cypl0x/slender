@@ -1082,6 +1082,120 @@ from this file to that module."
                    (t (format "From %s, through the imports %s." module
                               (mapconcat #'identity chain " → ")))))))
 
+;;; Imports
+
+(defvar-local slender-imports--source nil "Buffer whose imports this list shows.")
+
+(defun slender-imports--lines ()
+  "Return the imports written in this buffer as (MODULE . MARKER), in order."
+  (save-excursion
+    (save-match-data
+      (goto-char (point-min))
+      (let (out)
+        (while (re-search-forward
+                "^\\(?:public \\|private \\|meta \\)*import \\(?:all \\)?\\([^ \t\n]+\\)" nil t)
+          (push (cons (match-string-no-properties 1) (copy-marker (pos-bol))) out))
+        (nreverse out)))))
+
+(defun slender-imports--verdict (use)
+  "Return what the import USE is there for, as (VERDICT . DETAIL)."
+  (let* ((names (lambda (key) (mapconcat #'identity (plist-get use key) ", ")))
+         (such (if (seq-empty-p (plist-get use :examples)) ""
+                 (format "%d name(s), such as %s" (plist-get use :uses)
+                         (funcall names :examples)))))
+    (pcase (plist-get use :status)
+      ("used" (cons (propertize "✓ used" 'face 'success) such))
+      ("beneath" (cons (propertize "~ used for what it imports" 'face 'warning)
+                       (format "%s: %s" (funcall names :beneath) such)))
+      ("covered" (cons (propertize "~ used for what it imports, which other imports reach too"
+                                   'face 'warning)
+                       (format "%s, also through %s: %s" (funcall names :beneath)
+                               (funcall names :through) such)))
+      (_ (cons (propertize "✗ no use found" 'face 'error) nil)))))
+
+(defun slender-imports--render ()
+  "Draw the imports of the source buffer, each with what it is there for."
+  (let* ((source slender-imports--source)
+         (uses (with-current-buffer source
+                 (save-excursion
+                   (goto-char (point-max))
+                   (slender--call "Slender.imports" (list :position (slender-doc-position)) 120))))
+         (lines (with-current-buffer source (slender-imports--lines)))
+         (width (apply #'max 0 (mapcar (lambda (l) (string-width (car l))) lines)))
+         (inhibit-read-only t))
+    (erase-buffer)
+    (insert (format "%d import(s) in %s.  " (length lines) (buffer-name source))
+            (substitute-command-keys
+             (concat "\\<slender-imports-mode-map>\\[slender-imports-goto] goes there, "
+                     "\\[slender-imports-remove] removes one, \\[slender-imports-refresh] again.\n")))
+    (dolist (line lines)
+      (let* ((beg (point))
+             (use (seq-find (lambda (u) (equal (plist-get u :module) (car line))) uses))
+             (verdict (if use (slender-imports--verdict use) '("not known to Lean yet"))))
+        (insert "\n" (car line) (make-string (+ 2 (- width (string-width (car line)))) ?\s)
+                (car verdict) "\n")
+        (when (and (cdr verdict) (not (string-empty-p (cdr verdict))))
+          (insert (propertize (concat "    " (cdr verdict)) 'face 'shadow) "\n"))
+        (put-text-property beg (point) 'slender-import (cdr line))))
+    (goto-char (point-min))
+    (forward-line 2)))
+
+(defun slender-imports-goto ()
+  "Go to the import on this line."
+  (interactive)
+  (let ((marker (or (get-text-property (point) 'slender-import) (user-error "No import here"))))
+    (pop-to-buffer (marker-buffer marker))
+    (goto-char marker)))
+
+(defun slender-imports-remove ()
+  "Remove the import on this line from the file, and list the imports again.
+Lean then checks the file anew, and an import that was needed after all
+shows as errors; `undo' in the file brings it back."
+  (interactive)
+  (let ((marker (or (get-text-property (point) 'slender-import) (user-error "No import here")))
+        (row (line-number-at-pos)))
+    (with-current-buffer (marker-buffer marker)
+      (save-excursion
+        (goto-char marker)
+        (delete-region (pos-bol) (min (point-max) (1+ (pos-eol))))))
+    (slender-imports--render)
+    (goto-char (point-min))
+    (forward-line (1- row))))
+
+(defun slender-imports-refresh ()
+  "List the imports again."
+  (interactive)
+  (unless (buffer-live-p slender-imports--source) (user-error "The buffer is gone"))
+  (slender-imports--render))
+
+(defvar-keymap slender-imports-mode-map
+  :doc "Keymap of the list of imports."
+  "RET" #'slender-imports-goto
+  "d" #'slender-imports-remove
+  "g" #'slender-imports-refresh)
+
+(define-derived-mode slender-imports-mode special-mode "Slender-Imports"
+  "Mode of the list `slender-imports' shows.")
+
+(defun slender-imports ()
+  "List the imports of this file, each with what the file uses it for.
+An import is used when the file names something its module defines, in
+a statement, a proof, a notation or a tactic.  One that is used only
+for what it imports itself could be narrowed to those modules, and one
+whose uses other imports reach as well is not needed.  Where Lean left
+no trace of a use the list says so and decides nothing: an import that
+only serves an `example' through an instance looks that way."
+  (interactive)
+  (slender-require-server)
+  (let ((source (current-buffer)))
+    (with-current-buffer (get-buffer-create (format "*slender-imports: %s*" (buffer-name source)))
+      (slender-imports-mode)
+      (setq slender-imports--source source)
+      (slender-imports--render)
+      (pop-to-buffer (current-buffer))
+      (goto-char (point-min))
+      (forward-line 2))))
+
 ;;; Minimize
 
 (defun slender-minimize ()

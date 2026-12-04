@@ -447,6 +447,22 @@ def scenarios : List (String × List Step) := [
     .type "size", .key "Return", .until_ "(get-buffer \"*slender-describe*\")", .wait 500,
     .expect "(with-current-buffer \"*slender-describe*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["Demo.size  def  in this file"]]),
+  -- What each import is there for, from what elaboration left; one without use removed.
+  ("imports", [.wait 9000, settled, ctrl "c", ctrl "x", .type "o", .until_ "(get-buffer \"*slender-imports: imports.lean*\")", .wait 500,
+    .shot "j4-imports",
+    .expect "(with-current-buffer \"*slender-imports: imports.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["4 import(s) in imports.lean", "Slender.Sh                   ✓ used", "such as Slender.Sh.Cmd",
+       "Lean.Data.Json               ~ used for what it imports, which other imports reach too",
+       "Lean.Data.Json.Basic, also through Slender.Sh",
+       -- `omega` is built into Lean: its import is not what the proof needs.
+       "Lean.Elab.Tactic.Omega       ~ used for what it imports, which other imports reach too",
+       "Lean.Data.PersistentHashMap  ✗ no use found"],
+    ctrl "s", .type "Persist", .key "Return", .type "d", .wait 6000,
+    .expect "(with-current-buffer \"imports.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["import Lean.Elab.Tactic.Omega\\n\\nopen Slender.Sh"],
+    .expect "(with-current-buffer \"*slender-imports: imports.lean*\" (buffer-substring-no-properties (point-min) (min (point-max) 40)))"
+      ["3 import(s) in imports.lean"],
+    .expect "(with-current-buffer \"imports.lean\" (slender-doc-flush) (seq-count (lambda (d) (eql (plist-get d :severity) 1)) slender-diag--items))" ["0"]]),
   -- Steps derived from a lemma by unification, as Metamath's mmj2 does: a lemma that does not
   -- fit is refused, one that does leaves its goals written down, checked.
   ("lemmasteps", [settled] ++ gotoLine 2 ++ [ctrl "a", .chord ["alt"] "m",
@@ -721,6 +737,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "expand" || name == "seltype" then "test/expand.lean"
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
+    else if name == "imports" then "test/imports.lean"
     else if name == "repair" then "test/tour.lean"
     else if name == "prose" then "test/prose.lean"
     else if name == "tracing" then "test/trace.lean"

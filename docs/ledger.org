@@ -68,6 +68,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Give for a hole, checked before it is written | drive:holes                                              |
 | Browse the constants of a namespace          | drive:scope                                               |
 | Why a name is in scope                      | drive:scope                                               |
+| What each import is there for, with removal  | drive:imports                                             |
 | Macro and notation expansion, step by step   | drive:expand                                              |
 | Tests of a file, with output accepted        | drive:guards                                              |
 | Per-line verification gutter                 | drive:craft, ert:slender-marks-reconcile                  |

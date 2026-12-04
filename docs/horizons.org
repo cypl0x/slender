@@ -37,7 +37,7 @@ Status: *-* missing, *partly* some of it exists.
 | Normalise with a chosen strength (=whnf=, =reduce=, =simp only=) | agda2-mode     | partly  | yes               |
 | Namespace browser: the constants of a namespace or module | agda2-mode, CIDER  | V, =slender-browse= | yes               |
 | Why is this name in scope: which import or =open=  | agda2-mode                 | V, =slender-why-in-scope= | yes               |
-| Organise imports: remove unused, add missing      | CIDER refactor, IDEs       | -       | partly, needs research |
+| Organise imports: remove unused, add missing      | CIDER refactor, IDEs       | V for use and removal, =slender-imports=; adding a missing import is a code action already | yes, info trees and constants |
 | Runnables: run =main= or a Lake target from a lens | rust-analyzer             | -       | yes               |
 | Structural search and replace over a project      | rust-analyzer              | -       | partly, =Syntax= patterns |
 | Structural editing: move, raise, swap tactic blocks | lispy, combobulate       | -       | yes, syntax tree  |

@@ -363,6 +363,7 @@ C-c C-x l   SPC m p h   ‘slender-holes’
 C-c C-x i   SPC m p i   ‘slender-give’
 C-c C-x b   SPC m N     ‘slender-browse’
 C-c C-x y   SPC m y     ‘slender-why-in-scope’
+C-c C-x o   SPC m c i   ‘slender-imports’
 C-c C-x r   SPC m c T   ‘slender-tests’
 C-c C-l     SPC m p l   ‘slender-extract-lemma’
 C-c C-n     ]g          ‘slender-step-forward’
@@ -479,6 +480,19 @@ the empty name stands for the namespace point is in.
 ‘slender-why-in-scope’ says what the name at point stands for: its full
 name, the ‘open’ or ‘namespace’ that lets the short name stand for it,
 the module that defines it, and the imports that lead there.
+
+   ‘slender-imports’ lists the imports of the file and what each is
+there for, from what Lean recorded while it elaborated the text as it
+stands: the constants of statements and proofs, and the syntax and
+elaborators of notations and tactics that are not built into Lean.  An
+import is used, or used only for modules it imports itself, or used for
+modules that other imports reach too, or no use of it was found.  ‘d’
+(‘slender-imports-remove’) removes one, ‘RET’ (‘slender-imports-goto’)
+goes to it, ‘g’ (‘slender-imports-refresh’) lists them again.  The list
+decides nothing: an import that only serves an ‘example’ through an
+instance, a deriving handler or an option leaves no trace.  For files of
+the module system, ‘lake shake’ answers the same from the built ‘.olean’
+files.
 
    ‘slender-tests’ lists the tests of the file, ‘#guard_msgs’ and
 ‘#guard’, and whether each holds.  ‘RET’ (‘slender-tests-goto’) goes to
@@ -979,35 +993,35 @@ Node: Tiers9004
 Node: Unsaved edits across files9440
 Node: Reading and navigating9911
 Node: Proving11623
-Node: Semantic tokens in the echo area and the panel12900
-Node: The goal panel14121
-Node: Writing proofs15799
-Node: Fixing errors19228
-Node: Is the statement any good?20099
-Node: Testing statements20566
-Node: Hardening proofs21908
-Node: Minimizing proofs22446
-Node: Running code22818
-Node: Evaluating23439
-Node: Watches23818
-Node: Recording a run24450
-Node: Logpoints25770
-Node: Reviewing changes26063
-Node: Semantic diff26516
-Node: Trust27374
-Node: Performance28089
-Node: Projects and files29208
-Node: Working with other packages29784
-Node: Completion and search30068
-Node: Diagnostics30407
-Node: Org30704
-Node: Doom Emacs (1)30988
-Node: AI agents31622
-Node: Customization32159
-Node: Troubleshooting34930
-Node: Developing slender36061
-Node: Limits36698
-Node: Index37407
+Node: Semantic tokens in the echo area and the panel12946
+Node: The goal panel14167
+Node: Writing proofs15845
+Node: Fixing errors20097
+Node: Is the statement any good?20968
+Node: Testing statements21435
+Node: Hardening proofs22777
+Node: Minimizing proofs23315
+Node: Running code23687
+Node: Evaluating24308
+Node: Watches24687
+Node: Recording a run25319
+Node: Logpoints26639
+Node: Reviewing changes26932
+Node: Semantic diff27385
+Node: Trust28243
+Node: Performance28958
+Node: Projects and files30077
+Node: Working with other packages30653
+Node: Completion and search30937
+Node: Diagnostics31276
+Node: Org31573
+Node: Doom Emacs (1)31857
+Node: AI agents32491
+Node: Customization33028
+Node: Troubleshooting35799
+Node: Developing slender36930
+Node: Limits37567
+Node: Index38276
 
 End Tag Table
 

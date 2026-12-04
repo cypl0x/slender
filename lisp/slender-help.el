@@ -155,6 +155,7 @@
     ("I" "Give for the hole" slender-give)
     ("B" "Browse a namespace" slender-browse)
     ("y" "Why is this in scope" slender-why-in-scope)
+    ("O" "Imports and their use" slender-imports)
     ("l" "Lemma from goal" slender-extract-lemma)
     ("m" "Minimize" slender-minimize)
     ("v" "Lens" slender-lens-mode)

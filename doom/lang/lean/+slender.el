@@ -178,6 +178,7 @@
          :desc "Watch expression" "w" #'slender-watch-add
          :desc "Clear watches"    "W" #'slender-watch-clear
          :desc "Semantic diff"    "=" #'slender-semantic-diff
+         :desc "Imports and their use" "i" #'slender-imports
          :desc "Tests of the file" "T" #'slender-tests
          :desc "Time tactics"     "%" #'slender-profile))
 
@@ -186,6 +187,12 @@
         :n "a"   #'slender-tests-accept
         :n "A"   #'slender-tests-accept-all
         :n "gr"  #'slender-tests-refresh
+        :n "q"   #'quit-window)
+
+  (map! :map slender-imports-mode-map
+        :n "RET" #'slender-imports-goto
+        :n "d"   #'slender-imports-remove
+        :n "gr"  #'slender-imports-refresh
         :n "q"   #'quit-window)
 
   (map! :map slender-holes-mode-map
