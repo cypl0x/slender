@@ -376,8 +376,11 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"*slender-tests: guards.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["4 test(s), 2 failing", "✓    4  #guard_msgs in #eval greet \\\"Lean\\\"",
        "✗    8  #guard_msgs in #eval greet \\\"Emacs\\\"", "did not evaluate to `true`",
+       "        Docstring on", "RET goes there, a accepts the output, A all, g again",
        "✓   11  #guard greet", "✗   13  #guard greet"],
-    ctrl "x", .type "o", ctrl "n", .type "a", .wait 4000, .type "g", .wait 300, .shot "i8-tests-accepted",
+    -- The list is selected, as ERT's is.
+    .expect "(buffer-name (window-buffer (selected-window)))" ["*slender-tests: guards.lean*"],
+    ctrl "n", .type "a", .wait 4000, .type "g", .wait 300, .shot "i8-tests-accepted",
     .expect "(with-current-buffer \"*slender-tests: guards.lean*\" (buffer-substring-no-properties (point-min) (point-max)))"
       ["4 test(s), 1 failing", "✓    8  #guard_msgs in #eval"],
     .expect "(with-current-buffer \"guards.lean\" (buffer-substring-no-properties (point-min) (point-max)))"

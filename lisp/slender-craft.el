@@ -403,7 +403,9 @@ failing test reports on its own line, or nil."
           (push (list :pos (copy-marker pos) :line (line-number-at-pos pos)
                       :text (slender-tests--command)
                       :error (and err (truncate-string-to-width
-                                       (string-join (split-string (plist-get err :message)) " ")
+                                       ;; Lean opens with ❌️, which few fonts have; ✗ says it.
+                                       (string-remove-prefix
+                                        "❌️ " (string-join (split-string (plist-get err :message)) " "))
                                        100 nil nil "…")))
                 tests)))
       (nreverse tests))))
@@ -436,9 +438,12 @@ failing test reports on its own line, or nil."
          (checking (buffer-local-value 'slender-progress source))
          (inhibit-read-only t))
     (erase-buffer)
-    (insert (format "%d test(s), %d failing%s.  RET goes there, a accepts the output, A all, g again.\n\n"
-                    (length tests) failing
-                    (if checking " so far, still checking" "")))
+    (insert (format "%d test(s), %d failing%s.  " (length tests) failing
+                    (if checking " so far, still checking" ""))
+            ;; The keys as bound, which under Doom are not those of Emacs.
+            (substitute-command-keys
+             (concat "\\[slender-tests-goto] goes there, \\[slender-tests-accept] accepts the output, "
+                     "\\[slender-tests-accept-all] all, \\[slender-tests-refresh] again.\n\n")))
     (dolist (s tests)
       (let ((start (point)))
         (insert (if (plist-get s :error)
@@ -505,7 +510,8 @@ failing `#guard_msgs', through Lean's own update; `A' does it for all."
       (slender-tests-mode)
       (setq slender-tests--source source)
       (slender-tests--render)
-      (display-buffer (current-buffer)))))
+      ;; Selected, as ERT selects its results: what is done next is done in the list.
+      (pop-to-buffer (current-buffer)))))
 
 ;;; Macro expansion
 

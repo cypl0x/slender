@@ -173,6 +173,13 @@
          :desc "Tests of the file" "T" #'slender-tests
          :desc "Time tactics"     "%" #'slender-profile))
 
+  (map! :map slender-tests-mode-map
+        :n "RET" #'slender-tests-goto
+        :n "a"   #'slender-tests-accept
+        :n "A"   #'slender-tests-accept-all
+        :n "gr"  #'slender-tests-refresh
+        :n "q"   #'quit-window)
+
   (map! :map slender-panel-mode-map
         :n "RET" #'slender-panel-describe
         :n "gd"  #'slender-panel-goto
