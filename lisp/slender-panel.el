@@ -16,13 +16,16 @@
 (require 'slender-doc)
 (require 'font-lock)
 (require 'slender-hover)
+;; The faces the goal diffs inherit, `diff-refine-added' and `diff-refine-removed'. Without this
+;; they exist only once something else has loaded diff-mode, and a fresh Emacs shows no diff.
+(require 'diff-mode)
 
 (declare-function slender--perform-action "slender-nav")
 (declare-function slender--line-diagnostics "slender-nav")
 (declare-function xref-push-marker-stack "xref")
 
-(defface slender-goal-inserted '((t :inherit diff-added)) "Changed by the tactic." :group 'slender-faces)
-(defface slender-goal-removed '((t :inherit diff-removed)) "About to change." :group 'slender-faces)
+(defface slender-goal-inserted '((t :inherit diff-refine-added)) "Changed by the tactic." :group 'slender-faces)
+(defface slender-goal-removed '((t :inherit diff-refine-removed)) "About to change." :group 'slender-faces)
 (defface slender-goal-heading '((t :inherit bold :height 1.05)) "Panel headings." :group 'slender-faces)
 (defface slender-goal-case '((t :inherit font-lock-keyword-face)) "Case names." :group 'slender-faces)
 (defface slender-goal-turnstile '((t :inherit font-lock-builtin-face)) "Turnstile." :group 'slender-faces)

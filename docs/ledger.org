@@ -56,7 +56,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Holes: give, refine, case split              | drive:craft, drive:step                                   |
 | Rewrite a term in place                      | drive:proof                                               |
 | Lemma from goal                              | drive:proof2                                              |
-| Unification failure diff                     | drive:proof2                                              |
+| Unification failure diff                     | drive:proof2, ert:slender-proof-diff-wrapped              |
 | Prooftree                                    | drive:proof2                                              |
 | Proof finished alerts                        | drive:craft                                               |
 | Per-line verification gutter                 | drive:craft, ert:slender-marks-reconcile                  |

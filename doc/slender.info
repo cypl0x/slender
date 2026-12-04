@@ -809,13 +809,14 @@ File: slender.info,  Node: Customization,  Next: Troubleshooting,  Prev: Working
 All options are in the customize group ‘slender’.
 
 Option                            Default     Meaning
----------------------------------------------------------------------------------------------
+----------------------------------------------------------------------------------------------
 ‘slender-program’                 "slender"   The binary
 ‘slender-server-command’          nil         Command list; nil selects automatically
 ‘slender-start-server’            t           nil gives the lexer tier only
 ‘slender-build-for-pinned-lean’   t           Build for a project's Lean
 ‘slender-check-visible’           nil         Check only as far as shown
 ‘slender-diagnostics-ui’          flymake     ‘flymake’, ‘flycheck’, or nil
+‘slender-progress-symbols’        ⏳ ◴ …      Checking mark; first one with a font is shown
 ‘slender-live-imports’            t           Imports see unsaved text
 ‘slender-live-delay’              1.0         Rest before compiling for that
 ‘slender-panel-delay’             0.03        Rest before the panel follows
@@ -940,10 +941,10 @@ Node: Org27144
 Node: Doom Emacs (1)27428
 Node: AI agents28062
 Node: Customization28599
-Node: Troubleshooting30578
-Node: Developing slender31709
-Node: Limits32346
-Node: Index33055
+Node: Troubleshooting30680
+Node: Developing slender31811
+Node: Limits32448
+Node: Index33157
 
 End Tag Table
 

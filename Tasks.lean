@@ -345,7 +345,11 @@ def scenarios : List (String × List Step) := [
     ctrl "x", .type "o", .wait 300] ++ gotoLine 25 ++ [ctrl "e", ctrl "b", .wait 2000, .shot "89-widget",
     .observe "(with-current-buffer \"*slender-goal*\" (buffer-substring-no-properties (point-min) (point-max)))"]
     ++ gotoLine 23 ++ [.wait 800,
-    .observe "(with-current-buffer \"proof.lean\" (list (length slender--inlays) (mapcar (lambda (o) (overlay-get o 'after-string)) slender--inlays)))"]),
+    .observe "(with-current-buffer \"proof.lean\" (list (length slender--inlays) (mapcar (lambda (o) (overlay-get o 'after-string)) slender--inlays)))"]
+    -- A mismatch of types Lean wraps onto two lines: only the one differing word is marked.
+    ++ gotoLine 29 ++ [ctrl "e", ctrl "b", .wait 1800, .shot "94-mismatch-wrapped",
+    .expect "(with-current-buffer \"*slender-goal*\" (let (r) (goto-char (point-min)) (while (re-search-forward \"[^ \\t\\n]+\" nil t) (let ((f (get-text-property (match-beginning 0) 'face))) (dolist (x '(slender-goal-removed slender-goal-inserted)) (when (or (eq f x) (and (listp f) (memq x f))) (push (list (match-string-no-properties 0) x) r))))) (nreverse r)))"
+      ["((\"6666666666\" slender-goal-removed) (\"7777777777\" slender-goal-inserted))"]]),
   -- Indentation as it is typed: RET indents the next line, TAB corrects one typed too deep.
   ("indent", [settled, .chord ["alt"] ">", .key "Return",
     .type "theorem t : 1 = 1 := by", .key "Return", .type "rfl", .key "Return",
@@ -935,7 +939,7 @@ def pictures : List (String × String × String) := [
   ("fixpanel", "70-panel-suggestions", "suggestions"), ("query", "41-query-results", "theorem-search"),
   ("query", "42-timing", "timing"), ("complete", "f9-complete", "completion"),
   ("proof2", "91-counterexample", "counterexample"), ("proof2", "92-proof-tree", "proof-tree"),
-  ("proof2", "94-mismatch", "type-mismatch"), ("proof2", "96-trace-expanded", "trace"),
+  ("proof2", "94-mismatch-wrapped", "type-mismatch"), ("proof2", "96-trace-expanded", "trace"),
   ("eval", "97-eval", "eval"), ("echo", "echo-signature", "hover-tokens"), ("log", "88-logpoint", "logpoint"),
   ("craft", "a0-lens", "lens"), ("craft", "a5-audit", "audit"),
   ("step", "a6-steps", "next-step"), ("graph", "e4-graph", "graph"),

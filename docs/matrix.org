@@ -71,7 +71,7 @@ Only vscode-lean4 has user widgets, by running JavaScript. Emacs cannot, short o
 | Holes: give, refine, case split     | agda2, idris-mode   | V, case split with verified alternatives, next-step search with goal preview |
 | Rewrite a term in place             | idris-mode          | V, =e= in the panel             |
 | Lemma from goal                     | company-coq         | V, =slender-extract-lemma=      |
-| Unification failure diff            | company-coq         | T, word diff, single-line types only |
+| Unification failure diff            | company-coq         | V, word diff of whole types, wrapped too |
 | Prooftree                           | Proof General       | V, text tree with goal counts   |
 | Proof finished alerts               | company-coq         | V, fringe checkmarks            |
 | Per-line verification gutter        | Dafny               | V, fringe marks per proof       |

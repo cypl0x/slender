@@ -172,8 +172,45 @@
         (should-not slender-doc--limit)))))
 
 (ert-deftest slender-proof-diff ()
-  (should (equal (slender-proof--diff-bounds '("List" "Nat") '("List" "Int")) '(1 . 0)))
-  (should (equal (slender-proof--diff-bounds '("a" "b" "c") '("a" "x" "c")) '(1 . 1))))
+  (should (equal (slender-proof--diff-words ["List" "Nat"] ["List" "Int"]) '((1) . (1))))
+  (should (equal (slender-proof--diff-words ["a" "b" "c"] ["a" "x" "c"]) '((1) . (1))))
+  ;; Shared words between two changes stay unmarked.
+  (should (equal (slender-proof--diff-words ["a" "+" "b" "=" "c"] ["a" "+" "x" "=" "y"])
+                 '((2 4) . (2 4))))
+  (should (equal (slender-proof--diff-words [] ["a"]) '(nil . (0)))))
+
+(ert-deftest slender-proof-diff-wrapped ()
+  "A type Lean wraps onto several lines is compared whole."
+  (with-temp-buffer
+    (insert "Type mismatch\n  h\nhas type\n"
+            "  f 1 2 6 =\n    f 1 2 6\n"
+            "but is expected to have type\n"
+            "  f 1 2 6 =\n    f 1 2 7\n")
+    (slender-proof-mark-mismatches)
+    (let (marked)
+      (goto-char (point-min))
+      (while (re-search-forward "[^ \t\n]+" nil t)
+        (when-let* ((face (get-text-property (match-beginning 0) 'face)))
+          (push (list (line-number-at-pos (match-beginning 0)) (match-string 0) face) marked)))
+      (should (equal (nreverse marked)
+                     '((5 "6" slender-goal-removed) (8 "7" slender-goal-inserted)))))))
+
+(ert-deftest slender-progress-symbol-fallback ()
+  "Without a font for the hourglass emoji, the next symbol is shown, and remembered."
+  (let ((slender--progress-symbol nil) (asked 0))
+    (cl-letf (((symbol-function 'slender--displayable-p)
+               (lambda (c) (setq asked (1+ asked)) (/= c ?⏳))))
+      (should (equal (slender--progress-symbol) "◴"))
+      (should (equal (slender--progress-symbol) "◴"))
+      (should (= asked 2)))))
+
+(ert-deftest slender-mode-line-percent ()
+  "The percent sign is doubled: the mode line reads a single one as a construct and drops it."
+  (with-temp-buffer
+    (insert (make-string 99 ?x))
+    (setq-local slender-progress '((51 . 99)))
+    (cl-letf (((symbol-function 'slender--progress-symbol) (lambda () "◴")))
+      (should (equal (slender-mode-line) " ◴50%%")))))
 
 (ert-deftest slender-proof-parse-goal ()
   (should (equal (slender-proof--parse-goal "```lean\ncase x\nα✝ : Type\ninst✝ : Add α✝\nh : a\n  = b\n⊢ c\n```")

@@ -365,11 +365,45 @@ RET jumps to the source."
      (require 'slender-flycheck)
      (slender-flycheck-enable))))
 
+(defcustom slender-progress-symbols '("⏳" "◴" "…")
+  "Symbols that mark checking in the mode line, best first.
+The first one the frame has a font for is shown: the hourglass is an
+emoji, and a machine without an emoji font would draw it as a box."
+  :type '(repeat string) :group 'slender)
+
+(defvar slender--progress-symbol nil
+  "Chosen symbol of `slender-progress-symbols' per display, as (DISPLAY . SYMBOL).")
+
+(defun slender--displayable-p (char)
+  "Whether the selected frame has a glyph for CHAR.
+On a graphic frame this asks for the font that would draw it:
+`char-displayable-p' answers `unicode' for the hourglass even where no
+font has it."
+  (if (display-graphic-p)
+      (let ((font (internal-char-font nil char)))
+        (and font (cdr font) t))
+    (char-displayable-p char)))
+
+(defun slender--progress-symbol ()
+  "The first symbol of `slender-progress-symbols' the selected frame can display."
+  (let ((display (frame-parameter nil 'display)))
+    (or (cdr (assoc display slender--progress-symbol))
+        (let ((symbol (or (cl-find-if (lambda (s) (slender--displayable-p (string-to-char s)))
+                                      slender-progress-symbols)
+                          "")))
+          (push (cons display symbol) slender--progress-symbol)
+          symbol))))
+
 (defun slender-mode-line ()
-  "Return the checking indicator."
+  "Return the checking indicator, for `mode-line-process'.
+The mode line reads `%' in it as the start of a construct, so the percent
+sign is doubled; Doom's mode line formats `mode-line-process' once more,
+so there it is doubled twice."
   (if slender-progress
-      (format " ⏳%d%%" (/ (* 100 (1- (apply #'min (mapcar #'car slender-progress))))
-                          (max 1 (buffer-size))))
+      (format " %s%d%s" (slender--progress-symbol)
+              (/ (* 100 (1- (apply #'min (mapcar #'car slender-progress))))
+                 (max 1 (buffer-size)))
+              (if (bound-and-true-p doom-modeline-mode) "%%%%" "%%"))
     ""))
 
 (defun slender-abort ()

@@ -109,43 +109,70 @@ Continuation lines belong to the hypothesis above them."
 
 ;;; Mismatch diffs
 
-(defun slender-proof--diff-bounds (a b)
-  "Return (PRE . SUF), the words word lists A and B share at their ends."
-  (let ((pre 0) (suf 0)
-        (la (length a)) (lb (length b)))
-    (while (and (< pre (min la lb)) (equal (nth pre a) (nth pre b)))
-      (setq pre (1+ pre)))
-    (while (and (< suf (- (min la lb) pre))
-                (equal (nth (- la suf 1) a) (nth (- lb suf 1) b)))
-      (setq suf (1+ suf)))
-    (cons pre suf)))
+(defconst slender-proof--diff-limit 600
+  "Words in a type above which a mismatch is not marked.
+The comparison takes time and memory in the product of the two lengths.")
 
-(defun slender-proof--mark-words (beg end pre suf face)
-  "Mark words of BEG..END, except PRE first and SUF last, with FACE."
+(defun slender-proof--words (beg end)
+  "Return a vector of (START END . TEXT), the words between BEG and END."
   (save-excursion
     (goto-char beg)
-    (let ((words nil))
+    (let (words)
       (while (re-search-forward "[^ \t\n]+" end t)
-        (push (cons (match-beginning 0) (match-end 0)) words))
-      (setq words (nreverse words))
-      (cl-loop for w in words for i from 0
-               when (and (>= i pre) (< i (- (length words) suf)))
-               do (add-face-text-property (car w) (cdr w) face)))))
+        (push (cons (match-beginning 0) (cons (match-end 0) (match-string-no-properties 0)))
+              words))
+      (vconcat (nreverse words)))))
+
+(defun slender-proof--diff-words (a b)
+  "Return (CHANGED-A . CHANGED-B), the indices of changed words.
+Changed are the words of the vectors A and B outside a longest common
+subsequence of both, so that only what differs is marked."
+  (let* ((la (length a)) (lb (length b))
+         (table (make-vector (1+ la) nil)))
+    (dotimes (i (1+ la)) (aset table i (make-vector (1+ lb) 0)))
+    (cl-loop for i from (1- la) downto 0 do
+             (cl-loop for j from (1- lb) downto 0 do
+                      (aset (aref table i) j
+                            (if (equal (aref a i) (aref b j))
+                                (1+ (aref (aref table (1+ i)) (1+ j)))
+                              (max (aref (aref table (1+ i)) j)
+                                   (aref (aref table i) (1+ j)))))))
+    (let ((i 0) (j 0) changed-a changed-b)
+      (while (or (< i la) (< j lb))
+        (cond ((and (< i la) (< j lb) (equal (aref a i) (aref b j)))
+               (setq i (1+ i) j (1+ j)))
+              ((and (< i la)
+                    (or (>= j lb)
+                        (>= (aref (aref table (1+ i)) j) (aref (aref table i) (1+ j)))))
+               (push i changed-a) (setq i (1+ i)))
+              (t (push j changed-b) (setq j (1+ j)))))
+      (cons (nreverse changed-a) (nreverse changed-b)))))
+
+(defun slender-proof--mark-changed (words indices face)
+  "Give the words of WORDS at INDICES the face FACE."
+  (dolist (i indices)
+    (let ((w (aref words i)))
+      (add-face-text-property (car w) (cadr w) face))))
 
 (defun slender-proof-mark-mismatches ()
-  "Mark what differs in each type mismatch in the current panel."
+  "Mark what differs in each type mismatch in the current panel.
+A type Lean wraps onto several indented lines is compared whole."
   (let ((inhibit-read-only t))
     (save-excursion
       (goto-char (point-min))
       (while (re-search-forward
-              "has type\n\\s-+\\(.*\\)\nbut is expected to have type\n\\s-+\\(.*\\)" nil t)
+              (concat "has type\n\\(\\(?:[ \t]+.*\n\\)+\\)"
+                      "but is expected to have type\n\\(\\(?:[ \t]+.*\\(?:\n\\|\\'\\)\\)+\\)")
+              nil t)
         (let* ((b1 (match-beginning 1)) (e1 (match-end 1))
                (b2 (match-beginning 2)) (e2 (match-end 2))
-               (w1 (split-string (buffer-substring-no-properties b1 e1)))
-               (w2 (split-string (buffer-substring-no-properties b2 e2)))
-               (d (slender-proof--diff-bounds w1 w2)))
-          (slender-proof--mark-words b1 e1 (car d) (cdr d) 'slender-goal-removed)
-          (slender-proof--mark-words b2 e2 (car d) (cdr d) 'slender-goal-inserted))))))
+               (w1 (slender-proof--words b1 e1))
+               (w2 (slender-proof--words b2 e2)))
+          (when (<= (max (length w1) (length w2)) slender-proof--diff-limit)
+            (let ((d (slender-proof--diff-words (cl-map 'vector #'cddr w1)
+                                                (cl-map 'vector #'cddr w2))))
+              (slender-proof--mark-changed w1 (car d) 'slender-goal-removed)
+              (slender-proof--mark-changed w2 (cdr d) 'slender-goal-inserted))))))))
 
 (add-hook 'slender-panel-render-hook #'slender-proof-mark-mismatches)
 
