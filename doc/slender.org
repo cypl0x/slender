@@ -229,6 +229,7 @@ does not render Verso.
 | C-c C-x o | SPC m c i   | =slender-imports=                     |
 | M-<up>    | M-<up>      | =slender-move-up=                     |
 | M-<down>  | M-<down>    | =slender-move-down=                   |
+| C-c C-x ^ | SPC m ^     | =slender-raise=                       |
 | C-c C-x r | SPC m c T   | =slender-tests=                       |
 | C-c C-l   | SPC m p l   | =slender-extract-lemma=               |
 | C-c C-n   | ]g          | =slender-step-forward=                |
@@ -323,7 +324,9 @@ answers the same from the built =.olean= files.
 =slender-move-up= and =slender-move-down= move the piece of syntax at point among its
 neighbours: a tactic in its block, an alternative of a match, an argument, a field, or a
 declaration among those of the file. Lean's parser says what the pieces are, so a tactic
-that spans lines moves whole, and separators stay where they are.
+that spans lines moves whole, and separators stay where they are. =slender-raise= replaces the
+syntax around the term at point, or around the region, with that term, as paredit raises a
+Lisp form.
 
 =slender-tests= lists the tests of the file, =#guard_msgs= and =#guard=, and whether each
 holds. =RET= (=slender-tests-goto=) goes to a test, =a= (=slender-tests-accept=) writes the

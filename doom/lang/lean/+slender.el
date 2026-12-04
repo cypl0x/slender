@@ -151,6 +151,7 @@
         :desc "Peek at definition" "P" #'slender-peek
         :desc "Browse a namespace" "N" #'slender-browse
         :desc "Why in scope"      "y" #'slender-why-in-scope
+        :desc "Raise term"        "^" #'slender-raise
         (:prefix ("p" . "proof")
          :desc "Tree"             "t" #'slender-proof-tree
          :desc "Split on"         "s" #'slender-case-split

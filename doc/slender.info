@@ -366,6 +366,7 @@ C-c C-x y   SPC m y     ‘slender-why-in-scope’
 C-c C-x o   SPC m c i   ‘slender-imports’
 M-<up>      M-<up>      ‘slender-move-up’
 M-<down>    M-<down>    ‘slender-move-down’
+C-c C-x ^   SPC m ^     ‘slender-raise’
 C-c C-x r   SPC m c T   ‘slender-tests’
 C-c C-l     SPC m p l   ‘slender-extract-lemma’
 C-c C-n     ]g          ‘slender-step-forward’
@@ -500,7 +501,9 @@ files.
 point among its neighbours: a tactic in its block, an alternative of a
 match, an argument, a field, or a declaration among those of the file.
 Lean's parser says what the pieces are, so a tactic that spans lines
-moves whole, and separators stay where they are.
+moves whole, and separators stay where they are.  ‘slender-raise’
+replaces the syntax around the term at point, or around the region, with
+that term, as paredit raises a Lisp form.
 
    ‘slender-tests’ lists the tests of the file, ‘#guard_msgs’ and
 ‘#guard’, and whether each holds.  ‘RET’ (‘slender-tests-goto’) goes to
@@ -1001,35 +1004,35 @@ Node: Tiers9004
 Node: Unsaved edits across files9440
 Node: Reading and navigating9911
 Node: Proving11623
-Node: Semantic tokens in the echo area and the panel13040
-Node: The goal panel14261
-Node: Writing proofs15939
-Node: Fixing errors20533
-Node: Is the statement any good?21404
-Node: Testing statements21871
-Node: Hardening proofs23213
-Node: Minimizing proofs23751
-Node: Running code24123
-Node: Evaluating24744
-Node: Watches25123
-Node: Recording a run25755
-Node: Logpoints27075
-Node: Reviewing changes27368
-Node: Semantic diff27821
-Node: Trust28679
-Node: Performance29394
-Node: Projects and files30513
-Node: Working with other packages31089
-Node: Completion and search31373
-Node: Diagnostics31712
-Node: Org32009
-Node: Doom Emacs (1)32293
-Node: AI agents32927
-Node: Customization33464
-Node: Troubleshooting36235
-Node: Developing slender37366
-Node: Limits38003
-Node: Index38712
+Node: Semantic tokens in the echo area and the panel13084
+Node: The goal panel14305
+Node: Writing proofs15983
+Node: Fixing errors20713
+Node: Is the statement any good?21584
+Node: Testing statements22051
+Node: Hardening proofs23393
+Node: Minimizing proofs23931
+Node: Running code24303
+Node: Evaluating24924
+Node: Watches25303
+Node: Recording a run25935
+Node: Logpoints27255
+Node: Reviewing changes27548
+Node: Semantic diff28001
+Node: Trust28859
+Node: Performance29574
+Node: Projects and files30693
+Node: Working with other packages31269
+Node: Completion and search31553
+Node: Diagnostics31892
+Node: Org32189
+Node: Doom Emacs (1)32473
+Node: AI agents33107
+Node: Customization33644
+Node: Troubleshooting36415
+Node: Developing slender37546
+Node: Limits38183
+Node: Index38892
 
 End Tag Table
 

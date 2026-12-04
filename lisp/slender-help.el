@@ -158,6 +158,7 @@
     ("O" "Imports and their use" slender-imports)
     ("<up>" "Move up in its row" slender-move-up)
     ("<down>" "Move down in its row" slender-move-down)
+    ("^" "Raise the term at point" slender-raise)
     ("l" "Lemma from goal" slender-extract-lemma)
     ("m" "Minimize" slender-minimize)
     ("v" "Lens" slender-lens-mode)

@@ -467,7 +467,11 @@ def scenarios : List (String × List Step) := [
     .expect "(with-current-buffer \"imports.lean\" (slender-doc-flush) (seq-count (lambda (d) (eql (plist-get d :severity) 1)) slender-diag--items))" ["0"]]),
   -- Pieces of syntax moved among their neighbours: a tactic in its block, then a declaration.
   ("move", let buf := "(with-current-buffer \"craft.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
-    [settled] ++ gotoLine 16 ++ [ctrl "e", ctrl "b", .chord ["alt"] "Up", .wait 1500,
+    [settled] ++ gotoLine 9 ++ [ctrl "e", ctrl "b", ctrl "b", ctrl "b", ctrl "b", ctrl "b", ctrl "b", ctrl "b", ctrl "b", ctrl "b", ctrl "b",
+    ctrl "c", ctrl "x", .type "^", .wait 1500,
+    .expect buf ["| .node l r => l + size r"],
+    ctrl "c", ctrl "x", .type "^", .wait 1500,
+    .expect buf ["| .node l r => l\\n"]] ++ gotoLine 16 ++ [ctrl "e", ctrl "b", .chord ["alt"] "Up", .wait 1500,
     .expect buf ["by\\n  skip\\n  have h : 1 = 1 := rfl\\n  simp"],
     .expect "(with-current-buffer \"craft.lean\" (list (line-number-at-pos) (current-column)))" ["(15 5)"],
     .chord ["alt"] "Down", .wait 1500, .chord ["alt"] "Down", .wait 1500, .shot "j5-move",

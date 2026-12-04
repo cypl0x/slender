@@ -125,22 +125,25 @@ As merlin does while the selection grows, so that each step says what it took."
                   (eq buffer (window-buffer (selected-window))))
          (message "%s" (concat (propertize ": " 'face 'shadow) ty)))))))
 
+(defun slender--syntax-chain ()
+  "Return the ranges (BEG . END) of the syntax around point, innermost first."
+  (slender-doc-flush)
+  (let ((r (slender-rpc-request-sync
+            slender--conn "textDocument/selectionRange"
+            (list :textDocument (slender-doc-identifier)
+                  :positions (vector (slender-doc-position)))
+            5)))
+    (cl-remove-duplicates
+     (cl-remove-if (lambda (c) (= (car c) (cdr c))) (slender--selection-chain (aref r 0)))
+     :test #'equal :from-end t)))
+
 (defun slender-expand-selection ()
   "Select the syntax around point, then what encloses it."
   (interactive)
   (if (and (eq last-command 'slender-expand-selection) slender--selection)
       (slender--select (min (1+ slender--selection-index) (1- (length slender--selection))))
-    (slender-doc-flush)
-    (let* ((r (slender-rpc-request-sync
-               slender--conn "textDocument/selectionRange"
-               (list :textDocument (slender-doc-identifier)
-                     :positions (vector (slender-doc-position)))
-               5))
-           (chain (cl-remove-if (lambda (c) (= (car c) (cdr c)))
-                                (slender--selection-chain (aref r 0)))))
-      (unless chain (user-error "No syntax here"))
-      (setq slender--selection (cl-remove-duplicates chain :test #'equal :from-end t))
-      (slender--select 0))))
+    (setq slender--selection (or (slender--syntax-chain) (user-error "No syntax here")))
+    (slender--select 0)))
 
 (defun slender-contract-selection ()
   "Undo one step of `slender-expand-selection'."
@@ -1238,6 +1241,29 @@ declaration the declaration.  Separators stay where they are."
 See `slender-move-down'."
   (interactive)
   (slender--move nil))
+
+(defun slender-raise ()
+  "Replace the syntax around the term at point with that term.
+With an active region, as `slender-expand-selection' leaves it, the
+region is what stays.  What goes is the next larger piece of syntax
+around it: in `f (g x)' with point on `x', first `g x', then the
+parentheses, then the call of `f'.  As paredit's raise for Lisp."
+  (interactive)
+  (let* ((chain (or (slender--syntax-chain) (user-error "No syntax here")))
+         (inner (if (use-region-p) (cons (region-beginning) (region-end)) (car chain)))
+         (outer (or (seq-find (lambda (c)
+                                (and (<= (car c) (car inner)) (>= (cdr c) (cdr inner))
+                                     (> (- (cdr c) (car c)) (- (cdr inner) (car inner)))))
+                              chain)
+                    (user-error "Nothing around this to replace")))
+         (text (buffer-substring (car inner) (cdr inner)))
+         (offset (max 0 (min (- (point) (car inner)) (length text)))))
+    (atomic-change-group
+      (goto-char (car outer))
+      (delete-region (car outer) (cdr outer))
+      (insert text))
+    (deactivate-mark)
+    (goto-char (+ (car outer) offset))))
 
 ;;; Minimize
 
