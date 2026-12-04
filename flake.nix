@@ -77,6 +77,8 @@
         pkgs.texinfo
         # Screenshots and the tour: the theme they are shown in, and what makes a film.
         pkgs.gifsicle
+        # The social preview: doc/social.svg to a PNG.
+        pkgs.librsvg
         pkgs.ffmpeg-headless
       ];
       shellEnv = {

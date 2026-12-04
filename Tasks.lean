@@ -903,6 +903,10 @@ def doomFlags (r : Report) (label : String) : IO Unit := do
   finally
     s.child.kill
 
+/-- Renders the social preview of the repository from its SVG source. -/
+def social (r : Report) : IO Unit :=
+  r.step "social preview" sh!"rsvg-convert --width 1280 --height 640 --output doc/img/social.png doc/social.svg"
+
 /-- Builds the Info manual from its Org source, and fails on whatever makeinfo rejects. -/
 def manual (r : Report) : IO Unit := do
   r.step "manual: export" <|
@@ -1065,6 +1069,8 @@ def root : Command where
         bench r clients settle ((p.flag? "source").getD "Lean/Meta/SynthInstance.lean") (p.flag? "file")
         r.finish },
     { name := "gen", help := "regenerate lisp/slender-keywords.el", run := fun _ => genKeywords },
+    { name := "social", help := "render doc/img/social.png from doc/social.svg",
+      run := fun _ => do let r ← Report.new; social r; r.finish },
     { name := "doom-setup", help := "build the Doom the doom tasks run in, pinned by the flake",
       run := fun _ => do let r ← Report.new; doomSetup r; r.finish },
     { name := "doom", help := "drive the Doom module in the Doom of doom-setup",
