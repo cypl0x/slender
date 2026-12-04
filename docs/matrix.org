@@ -117,7 +117,8 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Why a name is in scope                     | V, =slender-why-in-scope= |
 | Templates with fields for tactics, terms and declarations | V, =slender-snippet=, with or without yasnippet |
 | A value taken apart, part by part | V, =slender-inspect=, by reduction, no =Repr= needed |
-| Search and replace by syntax, with placeholders | V, =slender-search-structurally=, =slender-replace-structurally=, one file |
+| Search by syntax over the files of a project | V, =slender-search-project= |
+| Search and replace by syntax, with placeholders | V, =slender-search-structurally=, =slender-replace-structurally=; search over a project with =slender-search-project= |
 | Normal forms of an expression, every strength side by side | V, =slender-normalize=, in the goal with its hypotheses |
 | A first clause from a signature | V, =slender-add-clause= |
 | Linters of the environment, without Batteries | V, =slender-lint=: four linters |

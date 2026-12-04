@@ -496,6 +496,13 @@ def scenarios : List (String × List Step) := [
        "lint.lean:6:5:evenZero: no documentation",
        "lint.lean:8:9:plain: unused argument: h is used neither",
        "lint.lean:13:5:Shop.Shop.price: repeated namespace"]]),
+  -- The same search over the files of a directory, each checked by its server first.
+  ("searchproject", [settled, ctrl "c", ctrl "x", .type "P", .wait 800, .type "$a + 0", .key "Return", .wait 800,
+    .type "test/project", .key "Return",
+    .until_ "(get-buffer \"*slender-search*\")", .wait 800, .shot "j13-searchproject",
+    .expect "(with-current-buffer \"*slender-search*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["2 match(es) of $a + 0 in 2 of 2 file(s)", "one.lean:1:28:x + 0", "sub/two.lean:2:27:(y * z) + 0"],
+    .expect "(list (get-file-buffer \"test/project/one.lean\") (get-file-buffer \"test/project/sub/two.lean\"))" ["(nil nil)"]]),
   -- A value taken apart: a pair, a structure in it, a list in that, an element of the list.
   ("inspect", let buf := "(with-current-buffer \"*slender-inspect*\" (buffer-substring-no-properties (point-min) (point-max)))"
     [settled] ++ gotoLine 21 ++ [ctrl "c", ctrl "x", .type "j", .wait 800, .type "pair", .key "Return",
@@ -840,7 +847,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "lint" then "test/lint.lean"
     else if name == "clause" then "test/clause.lean"
     else if name == "normal" then "test/normal.lean"
-    else if name == "search" then "test/search.lean"
+    else if name == "search" || name == "searchproject" then "test/search.lean"
     else if name == "inspect" then "test/inspect.lean"
     else if name == "run" then "test/run.lean"
     else if name == "repair" then "test/tour.lean"

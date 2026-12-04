@@ -805,6 +805,7 @@ Key         Doom        Command
 ---------------------------------------------------------
 C-c C-c     SPC m b     ‘slender-lake-build’
 C-c C-x q   SPC m c q   ‘slender-replace-structurally’
+C-c C-x P   SPC m c P   ‘slender-search-project’
 C-c C-x Q   SPC m c Q   ‘slender-search-structurally’
 C-c C-x N   SPC m p n   ‘slender-normalize’
 C-c C-x c   SPC m p c   ‘slender-add-clause’
@@ -832,6 +833,12 @@ template too and asks for each match: with ‘$a + 0’ and ‘$a’, every ‘x
 where it is more than one token and not the whole template.  A pattern
 matches the syntax tree as Lean built it: ‘f $a’ is ‘f’ applied to one
 argument, not to two.
+
+   ‘slender-search-project’ runs the same search over the Lean files
+under a directory, by default the project.  Each file is checked by its
+server first, so a large project takes its time; any key stops the
+search and shows what was found so far, and files it opened are closed
+again.  Replacing stays one file at a time.
 
    ‘slender-normalize’ shows an expression normalised at every strength
 side by side: as written, with its head unfolded once, the head normal
@@ -1096,17 +1103,17 @@ Node: Semantic diff28001
 Node: Trust28859
 Node: Performance29574
 Node: Projects and files30693
-Node: Working with other packages35854
-Node: Completion and search36138
-Node: Diagnostics36477
-Node: Org36774
-Node: Doom Emacs (1)37058
-Node: AI agents37692
-Node: Customization38229
-Node: Troubleshooting41000
-Node: Developing slender42131
-Node: Limits42768
-Node: Index43477
+Node: Working with other packages36235
+Node: Completion and search36519
+Node: Diagnostics36858
+Node: Org37155
+Node: Doom Emacs (1)37439
+Node: AI agents38073
+Node: Customization38610
+Node: Troubleshooting41381
+Node: Developing slender42512
+Node: Limits43149
+Node: Index43858
 
 End Tag Table
 

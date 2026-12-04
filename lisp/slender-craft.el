@@ -2045,6 +2045,74 @@ matches are `next-error' targets."
       (goto-char (point-min)))
     (pop-to-buffer buffer)))
 
+(defun slender-search-project (pattern directory)
+  "List what matches PATTERN, by syntax, in the Lean files under DIRECTORY.
+PATTERN is as for `slender-search-structurally'; DIRECTORY defaults to
+the project.  Each file is checked by its server first, since a pattern
+is matched against syntax as Lean parses it with the notations in
+force, so a large project takes its time: any key stops the search and
+shows what was found so far.  Files this opens are closed again.  The
+matches are `next-error' targets; `slender-replace-structurally'
+replaces in one file at a time."
+  (interactive
+   (list (slender-search--read)
+         (read-directory-name "Search the Lean files under: " (slender--root) nil t)))
+  (let* ((directory (file-name-as-directory (expand-file-name directory)))
+         (files (cl-remove-if (lambda (f) (string-match-p "/\\.lake/\\|/\\.git/" f))
+                              (directory-files-recursively directory "\\.lean\\'")))
+         (total (length files)) (count 0) (searched 0) lines failed stopped)
+    (unless files (user-error "No Lean files under %s" directory))
+    (catch 'stopped
+      (dolist (file files)
+        (setq count (1+ count))
+        (message "Searching %d of %d: %s" count total (file-relative-name file directory))
+        (let* ((was (get-file-buffer file))
+               (buffer (or was (let ((inhibit-message t)) (find-file-noselect file t)))))
+          (unwind-protect
+              (with-current-buffer buffer
+                (condition-case err
+                    (let ((r (slender--call "Slender.search"
+                                            (list :position (slender-doc-position)
+                                                  :pattern pattern :template "")
+                                            300)))
+                      (unless (eq (plist-get r :ok) t)
+                        (user-error "%s" (string-trim (plist-get r :message))))
+                      (setq searched (1+ searched))
+                      (dolist (h (append (plist-get r :hits) nil))
+                        (save-excursion
+                          (goto-char (car (slender-doc-range (plist-get h :range))))
+                          (push (format "%s:%d:%d:%s\n" (file-relative-name file directory)
+                                        (line-number-at-pos) (1+ (current-column))
+                                        (replace-regexp-in-string
+                                         "[ \t]*\n[ \t]*" " " (plist-get h :text)))
+                                lines))))
+                  (user-error
+                   (if (string-match-p "cancelled by input" (error-message-string err))
+                       (progn (setq stopped t) (throw 'stopped nil))
+                     ;; A pattern that does not parse fails everywhere: say so once.
+                     (when (and (= count 1) (string-match-p "pattern" (error-message-string err)))
+                       (signal (car err) (cdr err)))
+                     (push (file-relative-name file directory) failed)))))
+            (unless was (kill-buffer buffer))))))
+    (when stopped (discard-input))
+    (let ((buffer (get-buffer-create "*slender-search*")))
+      (with-current-buffer buffer
+        (let ((inhibit-read-only t))
+          (erase-buffer)
+          (setq default-directory directory)
+          (insert (format "%d match(es) of %s in %d of %d file(s)%s\n"
+                          (length lines) pattern searched total
+                          (if stopped ", stopped by a key" ""))
+                  (if failed
+                      (format "Not searched, no server or an error: %s\n"
+                              (string-join (nreverse failed) ", "))
+                    "")
+                  "\n")
+          (mapc #'insert (nreverse lines)))
+        (grep-mode)
+        (goto-char (point-min)))
+      (pop-to-buffer buffer))))
+
 (defun slender-replace-structurally (pattern template)
   "Replace what matches PATTERN in this file with TEMPLATE, asking for each.
 PATTERN is as for `slender-search-structurally'.  TEMPLATE names its

@@ -189,6 +189,7 @@
          :desc "Lint declarations" "L" #'slender-lint
          :desc "Replace by syntax" "q" #'slender-replace-structurally
          :desc "Search by syntax" "Q" #'slender-search-structurally
+         :desc "Search project by syntax" "P" #'slender-search-project
          :desc "Time tactics"     "%" #'slender-profile))
 
   (map! :map slender-tests-mode-map
