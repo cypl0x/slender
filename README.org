@@ -122,32 +122,33 @@ author's setup: [[file:docs/bench.org][docs/bench.org]] has the method and the c
 
 On Mathlib, three runs each on a 12-core machine, 4 December 2026: two files of Mathlib =v4.35.0=
 with its prebuilt cache, Eglot and the stock server started with =lake serve=. The middle column is
-slender's client on Lean's stock server.
+slender's client on Lean's stock server. Eglot's runs came first; slender and the stock server were
+run again after slender's server start was cut by a second (one Lake call instead of two).
 
 =Mathlib/Analysis/SpecialFunctions/Gamma/Basic.lean=, 525 lines:
 
 | Measure                                     |   slender | stock server |   Eglot |
 |---------------------------------------------+-----------+--------------+---------|
-| First semantic token on screen, s           | 2.57-2.79 |    1.46-1.86 |    none |
-| Longest stall while the file opens, ms      |   403-420 |      357-366 | 470-485 |
+| First semantic token on screen, s           | 1.36-2.00 |    1.33-1.76 |    none |
+| Longest stall while the file opens, ms      |   385-455 |      333-363 | 470-485 |
 | Different semantic faces at the end of file |        16 |            3 |       0 |
-| Typing, stalls over 16 ms in 75 keys        |     19-25 |        12-18 |   27-30 |
-| Typing, longest stall, ms                   |     34-41 |        27-37 |   33-66 |
+| Typing, stalls over 16 ms in 75 keys        |     16-21 |        11-21 |   27-30 |
+| Typing, longest stall, ms                   |     34-39 |        26-35 |   33-66 |
 
 =Mathlib/Order/Filter/Basic.lean=, 1399 lines:
 
 | Measure                                     |   slender | stock server |     Eglot |
 |---------------------------------------------+-----------+--------------+-----------|
-| First semantic token on screen, s           | 2.56-2.82 |    1.35-1.54 | 4.77-5.29 |
-| Longest stall while the file opens, ms      |   384-394 |      330-358 |   461-505 |
+| First semantic token on screen, s           | 1.36-3.58 |    1.56-1.85 | 4.77-5.29 |
+| Longest stall while the file opens, ms      |   396-414 |      353-381 |   461-505 |
 | Different semantic faces at the end of file |        15 |            2 |         3 |
-| Typing, stalls over 16 ms in 75 keys        |     21-22 |        14-16 |     20-21 |
-| Typing, longest stall, ms                   |     33-36 |        30-38 |     32-34 |
+| Typing, stalls over 16 ms in 75 keys        |     21-24 |        14-15 |     20-21 |
+| Typing, longest stall, ms                   |     42-55 |        30-34 |     32-34 |
 
-slender's own server is about a second slower to its first token than the stock server it hosts,
-and stalls more often while typing: on these files it loses to the stock server, and on the second
-file ties with Eglot at best. Its highlighting is much richer. On the first file Eglot showed no
-semantic tokens until the typing began.
+slender's first token now comes about as soon as the stock server's, once in six runs two seconds
+later. It still stalls more often and longer while typing than the stock server it hosts, and on
+the second file longer than Eglot too. Its highlighting is much richer. On the first file Eglot
+showed no semantic tokens until the typing began.
 
 * Install
 
