@@ -23,6 +23,9 @@ structure Candidate where
   start : String.Pos.Raw
   stop : String.Pos.Raw
   newText : String
+  /-- A repair of a name or of syntax may leave the `sorry`s the text already had: it is not
+  there to finish the proof. Tactics that stand for a proof must leave none. -/
+  repair : Bool := false
 
 private def splice (src : String) (c : Candidate) : String :=
   (String.Pos.Raw.extract src 0 c.start) ++ c.newText ++
@@ -114,9 +117,9 @@ private def candidatesFor (env : Environment) (text : FileMap) (p : CodeActionPa
     let e := text.lspPosToUtf8Pos d.range.end
     if let some name := unknownIdent? d.message then
       for c in similarConstants env name do
-        out := out.push { title := c, start := s, stop := e, newText := c }
+        out := out.push { title := c, start := s, stop := e, newText := c, repair := true }
     if (d.message.splitOn "expected ").length > 1 && d.message.startsWith "unexpected" then
-      out := out ++ parseCandidates src cmdStart s d.message
+      out := out ++ (parseCandidates src cmdStart s d.message).map ({ · with repair := true })
     if d.message.startsWith "unsolved goals" then
       let line := d.range.end.line
       let eol := text.lspPosToUtf8Pos ⟨line, 100000⟩
@@ -141,7 +144,10 @@ def verified (before : Snapshots.Snapshot) (fileName src : String) (stop : Strin
       let delta : Int := c.newText.utf8ByteSize - (c.stop.byteIdx - c.start.byteIdx : Nat)
       let stop' : String.Pos.Raw := ⟨(stop.byteIdx + delta).toNat⟩
       let v ← Verify.check before (splice src c) fileName stop'
-      return if v.clean then some (concrete c v) else none
+      -- Lean warns of the `sorry`s a declaration writes itself, not of those it uses through
+      -- a lemma, so a repair that writes none adds none: what is warned of was there before.
+      let ok := v.clean || (c.repair && v.errors == 0 && !c.newText.contains "sorry")
+      return if ok then some (concrete c v) else none
   let mut out := #[]
   for t in tasks do
     if let .ok (some c) := (← IO.wait t) then out := out.push c

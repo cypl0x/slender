@@ -21,7 +21,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Go to definition, references                 | drive:nav, drive:lsp, drive:jump                          |
 | Completion through capf                      | drive:complete                                            |
 | Code actions                                 | drive:fix                                                 |
-| Verified fixes, zero bad suggestions         | drive:fix                                                 |
+| Verified fixes, zero bad suggestions         | drive:fix, drive:repair                                   |
 | Verified suggestions in panel                | drive:fixpanel, drive:query                               |
 | Local theorem search                         | drive:query                                               |
 | Timing per command, sorted, jump             | drive:query, ert:slender-timing-spans                     |

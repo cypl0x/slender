@@ -165,7 +165,7 @@ def tools : List Tool := [
         textDocument: {uri: $uri}, position: {line: $l, character: $col}}
       return if r.isNull then "no goal here" else str r "rendered" },
   { name := "lean_fixes"
-    description := "Fixes for the line. Each was elaborated first: none leaves an error or sorry."
+    description := "Fixes for the line. Each was elaborated first: none leaves an error or a new sorry."
     properties := [fileProp, lineProp, colProp]
     run := fun c a => do
       let uri ← c.sync (str a "file")

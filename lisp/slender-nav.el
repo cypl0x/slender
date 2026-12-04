@@ -287,7 +287,8 @@
 (defun slender-fix ()
   "Fix this line with a verified fix.
 One fix applies at once, several are offered in the minibuffer.  Every
-fix was elaborated first, so none leaves an error or `sorry' behind."
+fix was elaborated first, so none leaves an error, nor a `sorry' the
+text did not have."
   (interactive)
   (slender-require-server)
   (let* ((actions (slender--verified-actions))

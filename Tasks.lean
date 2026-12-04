@@ -358,6 +358,16 @@ def scenarios : List (String × List Step) := [
     ctrl "x", .type "o", .chord ["alt"] "<", .key "Tab", .key "Return", .wait 500,
     .expect "(with-current-buffer (window-buffer (selected-window)) (list (buffer-name) (line-number-at-pos)))"
       ["(\"proof.lean\" 3)"]]),
+  -- A typo in a proof that is not finished yet: the checked rename is still offered, first,
+  -- since it adds no sorry of its own.
+  ("repair", [settled] ++ gotoLine 3 ++ [ctrl "a", ctrl "s", .type "double n", .key "Return",
+    .chord ["alt"] "b", .chord ["alt"] "b", .chord ["alt"] "d", .type "doubel", .wait 2500,
+    ctrl "c", ctrl "a", .until_ "(and (active-minibuffer-window) t)", .wait 300, .shot "i6-repair",
+    .expect "(with-current-buffer (window-buffer (minibuffer-selected-window)) (buffer-name))" ["tour.lean"],
+    .expect "(substring-no-properties (minibuffer-prompt))" ["default ✓ double"],
+    .key "Return", .wait 2500,
+    .expect "(with-current-buffer \"tour.lean\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["theorem double_eq (n : Nat) : double n = 2 * n := by\\n  sorry"]]),
   -- Macro expansion step by step, as macrostep shows Lisp: a user macro, then the notation it
   -- makes.
   ("expand", [settled] ++ gotoLine 3 ++ [ctrl "e", ctrl "b", ctrl "c", ctrl "x", .type "e",
@@ -636,6 +646,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "indent" then "test/indent.lean"
     else if name == "lemmasteps" then "test/steps.lean"
     else if name == "expand" then "test/expand.lean"
+    else if name == "repair" then "test/tour.lean"
     else if name == "prose" then "test/prose.lean"
     else if name == "tracing" then "test/trace.lean"
     -- A project pinned to another Lean than this binary, with that Lean in its own flake.
