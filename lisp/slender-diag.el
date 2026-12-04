@@ -374,6 +374,34 @@ emoji, and a machine without an emoji font would draw it as a box."
 (defvar slender--progress-symbol nil
   "Chosen symbol of `slender-progress-symbols' per display, as (DISPLAY . SYMBOL).")
 
+(defcustom slender-symbol-fonts
+  '("DejaVu Sans Mono" "Noto Sans Symbols" "Symbola" "DejaVu Sans" "FreeSerif" "Unifont")
+  "Fonts for the symbols Lean prints that fonts often lack, first found wins.
+Lean marks inaccessible names with ✝.  Where the default font has no
+such glyph Emacs may pick a colour emoji font, and ✝ turns into a
+picture.  Set to nil to leave fontsets alone."
+  :type '(repeat string) :group 'slender)
+
+(defconst slender--text-symbols '(?✝)
+  "Characters Lean prints that should look like text, not emoji.")
+
+(defvar slender--symbol-fonts-done nil
+  "Non-nil once `slender-symbol-fonts' went into the default fontset.")
+
+(defun slender--symbol-fonts ()
+  "Prefer text fonts for `slender--text-symbols', once per session."
+  ;; A daemon may open Lean files before it has a graphic frame: then on the first one.
+  (unless (display-graphic-p)
+    (add-hook 'server-after-make-frame-hook #'slender--symbol-fonts))
+  (when (and slender-symbol-fonts (display-graphic-p) (not slender--symbol-fonts-done))
+    (setq slender--symbol-fonts-done t)
+    ;; Prepended in reverse, so that the first in the list comes first.  A font without the
+    ;; glyph is passed over by Emacs, which then tries the next.
+    (dolist (family (reverse slender-symbol-fonts))
+      (when (find-font (font-spec :family family))
+        (dolist (char slender--text-symbols)
+          (set-fontset-font t char family nil 'prepend))))))
+
 (defun slender--displayable-p (char)
   "Whether the selected frame has a glyph for CHAR.
 On a graphic frame this asks for the font that would draw it:

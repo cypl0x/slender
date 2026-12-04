@@ -821,30 +821,31 @@ File: slender.info,  Node: Customization,  Next: Troubleshooting,  Prev: Working
 
 All options are in the customize group ‘slender’.
 
-Option                            Default     Meaning
-----------------------------------------------------------------------------------------------
-‘slender-program’                 "slender"   The binary
-‘slender-server-command’          nil         Command list; nil selects automatically
-‘slender-start-server’            t           nil gives the lexer tier only
-‘slender-build-for-pinned-lean’   t           Build for a project's Lean
-‘slender-check-visible’           nil         Check only as far as shown
-‘slender-diagnostics-ui’          flymake     ‘flymake’, ‘flycheck’, or nil
-‘slender-progress-symbols’        ⏳ ◴ …      Checking mark; first one with a font is shown
-‘slender-live-imports’            t           Imports see unsaved text
-‘slender-live-delay’              1.0         Rest before compiling for that
-‘slender-panel-delay’             0.03        Rest before the panel follows
-‘slender-panel-auto-tools’        t           Search for suggestions
-‘slender-panel-auto-delay’        0.5         Rest before that search
-‘slender-panel-hide-instances’    nil         Hide instance hypotheses
-‘slender-panel-hide-types’        nil         Hide hypotheses that are types
-‘slender-panel-hide-values’       nil         Hide let values
-‘slender-watch-max-length’        4000        Longest value of a watch that is kept
-‘slender-panel-max-pieces’        2000        Most printed pieces that get semantic tokens
-‘slender-lens-width’              70          Longest goal in a lens
-‘slender-graph-limit’             150         Most declarations drawn
-‘slender-trace-seconds’           10          Longest recording
-‘slender-watch-history’           8           Values kept per watch
-‘slender-rpc-log-size’            0           Messages logged; 0 disables
+Option                            Default               Meaning
+-----------------------------------------------------------------------------------------------------------
+‘slender-program’                 "slender"             The binary
+‘slender-server-command’          nil                   Command list; nil selects automatically
+‘slender-start-server’            t                     nil gives the lexer tier only
+‘slender-build-for-pinned-lean’   t                     Build for a project's Lean
+‘slender-check-visible’           nil                   Check only as far as shown
+‘slender-diagnostics-ui’          flymake               ‘flymake’, ‘flycheck’, or nil
+‘slender-progress-symbols’        ⏳ ◴ …                Checking mark; first one with a font is shown
+‘slender-symbol-fonts’            DejaVu Sans Mono, …   Text fonts for ✝, so it is not drawn as an emoji
+‘slender-live-imports’            t                     Imports see unsaved text
+‘slender-live-delay’              1.0                   Rest before compiling for that
+‘slender-panel-delay’             0.03                  Rest before the panel follows
+‘slender-panel-auto-tools’        t                     Search for suggestions
+‘slender-panel-auto-delay’        0.5                   Rest before that search
+‘slender-panel-hide-instances’    nil                   Hide instance hypotheses
+‘slender-panel-hide-types’        nil                   Hide hypotheses that are types
+‘slender-panel-hide-values’       nil                   Hide let values
+‘slender-watch-max-length’        4000                  Longest value of a watch that is kept
+‘slender-panel-max-pieces’        2000                  Most printed pieces that get semantic tokens
+‘slender-lens-width’              70                    Longest goal in a lens
+‘slender-graph-limit’             150                   Most declarations drawn
+‘slender-trace-seconds’           10                    Longest recording
+‘slender-watch-history’           8                     Values kept per watch
+‘slender-rpc-log-size’            0                     Messages logged; 0 disables
 
 
 File: slender.info,  Node: Troubleshooting,  Next: Developing slender,  Prev: Customization,  Up: Top
@@ -954,10 +955,10 @@ Node: Org27984
 Node: Doom Emacs (1)28268
 Node: AI agents28902
 Node: Customization29439
-Node: Troubleshooting31520
-Node: Developing slender32651
-Node: Limits33288
-Node: Index33997
+Node: Troubleshooting31876
+Node: Developing slender33007
+Node: Limits33644
+Node: Index34353
 
 End Tag Table
 

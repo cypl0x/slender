@@ -56,8 +56,9 @@
   (flycheck-define-generic-checker 'slender
     "Lean diagnostics as they come from the language server."
     :start #'slender-flycheck--start
-    :modes '(slender-mode)
-    :predicate (lambda () (bound-and-true-p slender--attached)))
+    ;; No predicate: before the server is attached there is nothing to report, which is no
+    ;; reason for Flycheck to say that no checker can run, as it did under Doom.
+    :modes '(slender-mode))
   (add-to-list 'flycheck-checkers 'slender))
 
 (defun slender-flycheck--refresh ()

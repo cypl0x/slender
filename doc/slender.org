@@ -545,6 +545,7 @@ All options are in the customize group =slender=.
 | =slender-check-visible=           | nil         | Check only as far as shown                    |
 | =slender-diagnostics-ui=          | flymake     | =flymake=, =flycheck=, or nil                     |
 | =slender-progress-symbols=        | ⏳ ◴ …      | Checking mark; first one with a font is shown |
+| =slender-symbol-fonts=           | DejaVu Sans Mono, … | Text fonts for ✝, so it is not drawn as an emoji |
 | =slender-live-imports=            | t           | Imports see unsaved text                      |
 | =slender-live-delay=              | 1.0         | Rest before compiling for that                |
 | =slender-panel-delay=             | 0.03        | Rest before the panel follows                 |

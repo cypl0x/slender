@@ -509,6 +509,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
               outline-level #'slender--outline-level)
   (add-hook 'kill-buffer-hook #'slender--detach nil t)
   (add-hook 'change-major-mode-hook #'slender--detach nil t)
+  (slender--symbol-fonts)
   (condition-case err
       (slender-start)
     ;; The mode must outlive its server: syntax and keywords need neither.
