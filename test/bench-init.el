@@ -157,7 +157,8 @@
                   when (and name (not (memq name seen)))
                   do (push name seen)
                   (puthash name (+ count (gethash name totals 0)) totals))))
-     (profiler-profile-log profile))
+     ;; No samples leaves no log at all.
+     (or (profiler-profile-log profile) (make-hash-table)))
     (let (rows)
       (maphash (lambda (k v) (push (cons k v) rows)) totals)
       (format "total=%d\n%s" sum
