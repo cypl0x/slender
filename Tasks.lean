@@ -551,13 +551,16 @@ def scenarios : List (String × List Step) := [
     ctrl "c", ctrl "i", .wait 300] ++ gotoLine 15 ++ [.wait 1500, .shot "02-goal"])
 ]
 
-/-- What a desktop session has: no devShell, no Lake variables, no `lean` on the PATH. The PATH is
-that of a NixOS login: the user's profile, then the system's. -/
-def desktopEnv : IO (List String) := do
+/-- What a desktop session has: no devShell, no Lake variables, and the PATH of a NixOS login, the
+user's profile, then the system's. With `withLean`, also the `bin` of the Lean that built the
+server, where an elan install would put Lean: a server built with `lake build` finds Lean there. -/
+def desktopEnv (withLean := false) : IO (List String) := do
   let user := (← IO.getEnv "USER").getD "nobody"
+  let prefix_ ← IO.Process.output { cmd := "lean", args := #["--print-prefix"] }
+  let leanBin := if withLean then s!":{System.FilePath.mk prefix_.stdout.trimAscii.toString / "bin"}" else ""
   return ["env", "-u", "LEAN_SYSROOT", "-u", "LEAN_PATH", "-u", "LAKE", "-u", "LEAN_CC", "-u", "LEAN_AR",
    "-u", "ELAN_TOOLCHAIN", "-u", "LD_LIBRARY_PATH",
-   s!"PATH=/etc/profiles/per-user/{user}/bin:/run/current-system/sw/bin"]
+   s!"PATH=/etc/profiles/per-user/{user}/bin:/run/current-system/sw/bin{leanBin}"]
 
 def drive (r : Report) (name : String) : IO Unit := do
   let some (_, steps) := scenarios.find? (·.1 == name)
@@ -752,13 +755,16 @@ def multiFile (r : Report) : IO Unit := do
     s.child.kill
 
 def bench (r : Report) (clients : List String) (settleMs : Nat)
-    (source := "Lean/Meta/SynthInstance.lean") : IO Unit := do
+    (source := "Lean/Meta/SynthInstance.lean") (inPlace : Option String := none) : IO Unit := do
   -- Eglot and lsp-mode run compiled, so compare like with like.
   let files ← lispFiles
   discard <| sh!"emacs --batch -L lisp -f batch-byte-compile {files}".capture
   for client in clients do
     IO.println s!"── {client}"
-    let file ← benchFile source
+    -- A file of a Lake project, such as Mathlib, stays where it is, so its imports resolve.
+    let file ← match inPlace with
+      | some path => pure path
+      | none => benchFile source
     let off := (← IO.getEnv "BENCH_OFF").getD ""
     let s ← startSession "test/bench-init.el" file [("BENCH_CLIENT", client), ("BENCH_OFF", off)]
     try
@@ -872,7 +878,7 @@ def doomModule (r : Report) : IO Unit := do
     .key "Return", .wait 3500, .shot "d12-fixed",
     .observe (buf ++ "(list (buffer-substring-no-properties (point-min) (point-max)) (current-message) (mapcar (lambda (d) (truncate-string-to-width (plist-get d :message) 50)) slender-diag--items)))")]
   let s ← startSession "test/doom-module-init.el" "test/craft.lean"
-    env (bare := false) (extra := [s!"--init-directory={emacsDir}"]) (prefixCmd := (← desktopEnv))
+    env (bare := false) (extra := [s!"--init-directory={emacsDir}"]) (prefixCmd := (← desktopEnv (withLean := true)))
   try
     for st in steps do s.play r st
     let sock := (s.runtime / "emacs" / "drive").toString
@@ -886,7 +892,7 @@ def doomFlags (r : Report) (label : String) : IO Unit := do
   let some (env, emacsDir) ← doomEnv
     | r.fail "no Doom to test: run `lake exe tasks doom-setup`"
   let s ← startSession "test/doom-module-init.el" (if label == "nofile" then "README.org" else "test/sample.lean")
-    env (bare := false) (extra := [s!"--init-directory={emacsDir}"]) (prefixCmd := (← desktopEnv))
+    env (bare := false) (extra := [s!"--init-directory={emacsDir}"]) (prefixCmd := (← desktopEnv (withLean := true)))
   try
     for st in (if label == "nofile" then [Step.wait 12000,
         .observe "(list (featurep 'slender) (featurep 'slender-rpc) (featurep 'nael) doom-init-time)"] else []) ++ [Step.wait 14000,
@@ -1048,14 +1054,15 @@ def root : Command where
       run := fun _ => do let r ← Report.new; ledger r; r.finish },
     { name := "bench", help := "compare clients in a real headless frame",
       flags := [{ long := "settle-ms", value := some "ms", help := "time given to checking" },
-                { long := "source", value := some "path", help := "file below src/ of the Lean sources" }],
+                { long := "source", value := some "path", help := "file below src/ of the Lean sources" },
+                { long := "file", value := some "path", help := "absolute path of a file measured in place, inside its project" }],
       variadic := true,
       run := fun p => do
         let r ← Report.new
         let settle := ((p.flag? "settle-ms").bind String.toNat?).getD 30000
         let clients := if p.rest.isEmpty then
           ["slender", "slender-stock", "eglot", "lean4-mode"] else p.rest
-        bench r clients settle ((p.flag? "source").getD "Lean/Meta/SynthInstance.lean")
+        bench r clients settle ((p.flag? "source").getD "Lean/Meta/SynthInstance.lean") (p.flag? "file")
         r.finish },
     { name := "gen", help := "regenerate lisp/slender-keywords.el", run := fun _ => genKeywords },
     { name := "doom-setup", help := "build the Doom the doom tasks run in, pinned by the flake",

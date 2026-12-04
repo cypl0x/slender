@@ -67,11 +67,37 @@
           cp abbreviations.json $out/share/emacs/site-lisp/
         '';
       };
+
+      # Lean 4.35 expects leantar 0.1.20 in its prefix, nixpkgs ships 0.1.19, and Mathlib's
+      # `lake exe cache get` then fails on every archive. Only for measuring on Mathlib.
+      leantar = pkgs.stdenvNoCC.mkDerivation {
+        pname = "leantar";
+        version = "0.1.20";
+        src = pkgs.fetchurl {
+          url = "https://github.com/digama0/leangz/releases/download/v0.1.20/leantar-v0.1.20-x86_64-unknown-linux-musl.tar.gz";
+          hash = "sha256-F4mHhzHvvW61ZRXb5RH3g2VH3v3iN89eSynnjq7a64Y=";
+        };
+        installPhase = "install -Dm755 leantar $out/bin/leantar";
+      };
+      # Lean finds its prefix from where its executable lies, so the executables are copied,
+      # and the wrappers of nixpkgs, which name the original by path, are made again.
+      lean-mathlib = pkgs.runCommand "lean4-mathlib" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+        mkdir -p $out/bin
+        for f in ${pkgs.lean4}/*; do [ "$(basename $f)" = bin ] || ln -s $f $out/; done
+        cp -r ${pkgs.lean4}/bin/. $out/bin/
+        chmod -R u+w $out/bin
+        for w in $out/bin/.*-wrapped; do
+          n=$(basename $w); n=''${n#.}; n=''${n%-wrapped}
+          rm $out/bin/$n
+          makeWrapper $w $out/bin/$n --prefix PATH : ${pkgs.cadical}/bin
+        done
+        cp -f ${leantar}/bin/leantar $out/bin/leantar
+      '';
     in
     {
       packages.${system} = {
         default = slender;
-        inherit slender slender-el;
+        inherit slender slender-el lean-mathlib;
         # Doom with its modules where it looks for them, as its own git submodule would put them.
         doom = pkgs.runCommand "doom-emacs" { } ''
           cp -r ${inputs.doomemacs} $out
@@ -83,23 +109,29 @@
           (map (name: { name = lib.removePrefix "ref-" name; path = inputs.${name}; }) refNames);
       };
 
-      devShells.${system}.default = pkgs.mkShell {
-        packages = [
-          pkgs.lean4
-          # Real-frame verification: headless compositor, key injection, screenshots.
-          pkgs.cage
-          pkgs.wtype
-          pkgs.grim
-          # The manual.
-          pkgs.texinfo
-          # Screenshots and the tour: the theme they are shown in, and what makes a film.
-          pkgs.gifsicle
-          pkgs.ffmpeg-headless
-        ];
-        SLENDER_DOOM_THEMES = pkgs.emacsPackages.doom-themes;
-        # The font of the pictures and of the test Doom, on any machine.
-        FONTCONFIG_FILE = pkgs.makeFontsConf {
-          fontDirectories = [ pkgs.maple-mono.NF pkgs.dejavu_fonts pkgs.nerd-fonts.symbols-only ];
+      # For a Mathlib project: `nix develop .#mathlib`, then `lake exe cache get`.
+      devShells.${system} = {
+        # For a Mathlib project: `nix develop .#mathlib`, then `lake exe cache get`.
+        mathlib = pkgs.mkShell { packages = [ lean-mathlib ]; };
+
+        default = pkgs.mkShell {
+          packages = [
+            pkgs.lean4
+            # Real-frame verification: headless compositor, key injection, screenshots.
+            pkgs.cage
+            pkgs.wtype
+            pkgs.grim
+            # The manual.
+            pkgs.texinfo
+            # Screenshots and the tour: the theme they are shown in, and what makes a film.
+            pkgs.gifsicle
+            pkgs.ffmpeg-headless
+          ];
+          SLENDER_DOOM_THEMES = pkgs.emacsPackages.doom-themes;
+          # The font of the pictures and of the test Doom, on any machine.
+          FONTCONFIG_FILE = pkgs.makeFontsConf {
+            fontDirectories = [ pkgs.maple-mono.NF pkgs.dejavu_fonts pkgs.nerd-fonts.symbols-only ];
+          };
         };
       };
     };
