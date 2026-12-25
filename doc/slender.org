@@ -108,6 +108,11 @@ the server restarts by itself when the build is done. If the sources do not comp
 the build log is in =*slender-build*= and the stock server stays. This needs a checkout of
 slender, and =slender-build-for-pinned-lean= turns it off.
 
+** What opening a file runs
+
+Lean runs code of a file while it checks it: macros, tactics and =#eval=. slender starts the server when a
+Lean file opens, as other editors do, so open only files you would also build.
+
 * The first ten minutes
 :PROPERTIES:
 :CUSTOM_ID: tutorial
@@ -152,6 +157,13 @@ At the end of the file press =C-c C-x w=, clear the prompt, and enter =double 4=
 beside the code. Now change the body of =double= to =n + n + 1=. The watch follows and says =9=, and the
 =*slender-watch*= buffer keeps what it was. The proof of =double_eq= breaks, as it should. Clear the
 watch with =C-c C-x W=.
+
+To learn Lean itself, =slender-koans= has small files to finish, each about one idea. Each =sorry= is a
+blank. Lean checks while you type, and the header line says how many blanks or errors are left.
+=slender-koans-hint= (=C-c M-h=) gives a hint, and after the last one a solution. When a koan is
+solved, =slender-koans-next= (=C-c M-n=) opens the next one, and =slender-koans-reset= (=C-c M-r=) starts one
+over. With a prefix argument, =slender-koans= lets you choose. Your copies are in
+=slender-koans-directory=.
 
 That is the idea of slender-mode: the editor knows as much about your code as Lean does, and
 tells you while you work.
@@ -706,6 +718,7 @@ All options are in the customize group =slender=.
 | =slender-download-server=         | ask         | Offer the released server when there is none  |
 | =slender-release-url=             | GitHub      | Where the releases are                        |
 | =slender-build-for-pinned-lean=   | t           | Build for a project's Lean                    |
+| =slender-koans-directory=         | ~/slender-koans | Where your copies of the koans are        |
 | =slender-check-visible=           | nil         | Check only as far as shown                    |
 | =slender-diagnostics-ui=          | flymake     | =flymake=, =flycheck=, or nil                     |
 | =slender-progress-symbols=        | ⏳ ◴ …      | Checking mark; first one with a font is shown |

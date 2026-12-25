@@ -41,6 +41,7 @@ Installation
 * Doom Emacs::
 * The released server::
 * Which server a project gets::
+* What opening a file runs::
 
 How it works
 
@@ -128,6 +129,7 @@ File: slender.info,  Node: Installation,  Next: The first ten minutes,  Prev: In
 * Doom Emacs::
 * The released server::
 * Which server a project gets::
+* What opening a file runs::
 
 
 File: slender.info,  Node: Plain Emacs,  Next: Doom Emacs,  Up: Installation
@@ -198,7 +200,7 @@ the archive from the sources of the release, use the attestation: ‘gh
 attestation verify ARCHIVE -R cypl0x/slender’.
 
 
-File: slender.info,  Node: Which server a project gets,  Prev: The released server,  Up: Installation
+File: slender.info,  Node: Which server a project gets,  Next: What opening a file runs,  Prev: The released server,  Up: Installation
 
 2.4 Which server a project gets
 ===============================
@@ -222,6 +224,16 @@ and the server restarts by itself when the build is done.  If the
 sources do not compile on that Lean, the build log is in
 ‘*slender-build*’ and the stock server stays.  This needs a checkout of
 slender, and ‘slender-build-for-pinned-lean’ turns it off.
+
+
+File: slender.info,  Node: What opening a file runs,  Prev: Which server a project gets,  Up: Installation
+
+2.5 What opening a file runs
+============================
+
+Lean runs code of a file while it checks it: macros, tactics and
+‘#eval’.  slender starts the server when a Lean file opens, as other
+editors do, so open only files you would also build.
 
 
 File: slender.info,  Node: The first ten minutes,  Next: How it works,  Prev: Installation,  Up: Top
@@ -270,6 +282,15 @@ that.
 of ‘double’ to ‘n + n + 1’.  The watch follows and says ‘9’, and the
 ‘*slender-watch*’ buffer keeps what it was.  The proof of ‘double_eq’
 breaks, as it should.  Clear the watch with ‘C-c C-x W’.
+
+   To learn Lean itself, ‘slender-koans’ has small files to finish, each
+about one idea.  Each ‘sorry’ is a blank.  Lean checks while you type,
+and the header line says how many blanks or errors are left.
+‘slender-koans-hint’ (‘C-c M-h’) gives a hint, and after the last one a
+solution.  When a koan is solved, ‘slender-koans-next’ (‘C-c M-n’) opens
+the next one, and ‘slender-koans-reset’ (‘C-c M-r’) starts one over.
+With a prefix argument, ‘slender-koans’ lets you choose.  Your copies
+are in ‘slender-koans-directory’.
 
    That is the idea of slender-mode: the editor knows as much about your
 code as Lean does, and tells you while you work.
@@ -1031,6 +1052,7 @@ Option                            Default               Meaning
 ‘slender-download-server’         ask                   Offer the released server when there is none
 ‘slender-release-url’             GitHub                Where the releases are
 ‘slender-build-for-pinned-lean’   t                     Build for a project's Lean
+‘slender-koans-directory’         ~/slender-koans       Where your copies of the koans are
 ‘slender-check-visible’           nil                   Check only as far as shown
 ‘slender-diagnostics-ui’          flymake               ‘flymake’, ‘flycheck’, or nil
 ‘slender-progress-symbols’        ⏳ ◴ …                Checking mark; first one with a font is shown
@@ -1125,49 +1147,50 @@ File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
 
 Tag Table:
 Node: Top180
-Node: Introduction1311
-Node: Installation2858
-Node: Plain Emacs3090
-Node: Doom Emacs3837
-Node: The released server4304
-Node: Which server a project gets6000
-Node: The first ten minutes7279
-Node: How it works9513
-Node: What verified means9746
-Node: Checking10350
-Node: Tiers10886
-Node: Unsaved edits across files11322
-Node: Reading and navigating11793
-Node: Proving13934
-Node: Semantic tokens in the echo area and the panel15395
-Node: The goal panel16616
-Node: Writing proofs18294
-Node: Fixing errors23024
-Node: Is the statement any good?23895
-Node: Testing statements24362
-Node: Hardening proofs25704
-Node: Minimizing proofs26242
-Node: Running code26614
-Node: Evaluating27235
-Node: Watches27614
-Node: Recording a run28246
-Node: Logpoints29566
-Node: Reviewing changes29859
-Node: Semantic diff30312
-Node: Trust31170
-Node: Performance31885
-Node: Projects and files33004
-Node: Working with other packages38885
-Node: Completion and search39169
-Node: Diagnostics39508
-Node: Org39805
-Node: Doom Emacs (1)40089
-Node: AI agents40723
-Node: Customization41260
-Node: Troubleshooting44323
-Node: Developing slender45454
-Node: Limits46091
-Node: Index46807
+Node: Introduction1340
+Node: Installation2887
+Node: Plain Emacs3148
+Node: Doom Emacs3895
+Node: The released server4362
+Node: Which server a project gets6058
+Node: What opening a file runs7370
+Node: The first ten minutes7731
+Node: How it works10529
+Node: What verified means10762
+Node: Checking11366
+Node: Tiers11902
+Node: Unsaved edits across files12338
+Node: Reading and navigating12809
+Node: Proving14950
+Node: Semantic tokens in the echo area and the panel16411
+Node: The goal panel17632
+Node: Writing proofs19310
+Node: Fixing errors24040
+Node: Is the statement any good?24911
+Node: Testing statements25378
+Node: Hardening proofs26720
+Node: Minimizing proofs27258
+Node: Running code27630
+Node: Evaluating28251
+Node: Watches28630
+Node: Recording a run29262
+Node: Logpoints30582
+Node: Reviewing changes30875
+Node: Semantic diff31328
+Node: Trust32186
+Node: Performance32901
+Node: Projects and files34020
+Node: Working with other packages39901
+Node: Completion and search40185
+Node: Diagnostics40524
+Node: Org40821
+Node: Doom Emacs (1)41105
+Node: AI agents41739
+Node: Customization42276
+Node: Troubleshooting45434
+Node: Developing slender46565
+Node: Limits47202
+Node: Index47918
 
 End Tag Table
 

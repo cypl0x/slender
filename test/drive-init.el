@@ -36,6 +36,7 @@
                     (funcall then (if (string-suffix-p ".sha256" url)
                                       (secure-hash 'sha256 bytes)
                                     bytes)))))))
+(setq slender-koans-directory (make-temp-file "slender-koans" t))
 (setq inhibit-startup-screen t debug-on-error nil)
 (tool-bar-mode -1)
 (menu-bar-mode -1)

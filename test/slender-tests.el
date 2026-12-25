@@ -1103,3 +1103,23 @@ FETCHED collects the addresses asked for, SUM is what the sum file says."
           (set-buffer-modified-p nil)
           (kill-buffer))
       (delete-file file))))
+
+;;; Koans
+
+(ert-deftest slender-koans-are-exercises-with-a-solution ()
+  "Lean checks the solutions, in `tasks check'; here is what surrounds them."
+  (require 'slender-koans)
+  (should (> (length (slender-koans--names)) 9))
+  (dolist (name (slender-koans--names))
+    (let* ((source (slender-koans--read (expand-file-name name (slender-koans--source))))
+           (exercise (slender-koans--exercise source)) (solution (slender-koans--solution source)))
+      (ert-info (name)
+        (should (slender-koans--hints source))
+        (should-not (string-match-p "/-[(?)]" (concat exercise solution)))
+        (should (eq 'open (car (slender-koans--judge exercise source 0))))
+        (should (equal '(solved) (slender-koans--judge solution source 0)))
+        (should (eq 'wrong (car (slender-koans--judge solution source 1))))
+        ;; An answer to another question, or one that is taken for granted.
+        (should (equal '(changed) (slender-koans--judge
+                                   (concat solution "\naxiom it : False\n") source 0)))
+        (should (equal '(changed) (slender-koans--judge "theorem x : True := trivial" source 0)))))))

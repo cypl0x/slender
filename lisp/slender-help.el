@@ -202,6 +202,7 @@
     ("V" "Test the statements" slender-spec-check)
     ("H" "Pin simp and grind" slender-harden)
     ("M" "Read the manual" slender-manual)
+    ("F" "First steps: koans" slender-koans)
     ("=" "Semantic diff" slender-semantic-diff)
     ("%" "Time each tactic" slender-profile)
     ("E" "Watch an expression" slender-watch-add)

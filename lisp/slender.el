@@ -622,6 +622,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 (autoload 'slender-trace "slender-trace" nil t)
 (autoload 'slender-spec-check "slender-spec" nil t)
 (autoload 'slender-snippet "slender-snippet" nil t)
+(autoload 'slender-koans "slender-koans" nil t)
 (autoload 'slender-watch-add "slender-watch" nil t)
 (autoload 'slender-watch-clear "slender-watch" nil t)
 (define-key slender-mode-map (kbd "C-c C-x g") #'slender-graph)

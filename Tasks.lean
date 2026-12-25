@@ -136,6 +136,12 @@ def archiveCheck (r : Report) (source : String) : IO Unit := do
   r.step s!"a new user, archive from {source}" <|
     sh!"env -i HOME={home} XDG_DATA_HOME={home}/data PATH={path} LANG=C.UTF-8 {emacs} -Q --batch -l test/download.el {home}/project/one.lean {source}"
 
+/-- Every koan is a solved file: Lean must accept it, with nothing left out. -/
+def koans (r : Report) : IO Unit := do
+  let files := (← System.FilePath.readDir "koans").map (·.path.toString)
+  for f in files.qsort (· < ·) do
+    r.step f <| sh!"lean -DwarningAsError=true -Dlinter.all=false {f}"
+
 /-- A headless Wayland session with Emacs in it. -/
 structure Session where
   child : IO.Process.Child {}
@@ -800,6 +806,17 @@ def scenarios : List (String × List Step) := [
     -- TAB to the declarations and the link, RET to the source.
     .chord ["alt"] ">", .chord ["shift"] "Tab", .wait 200, .key "Return", .wait 500, .shot "v1-source",
     .expect "(with-selected-window (selected-window) (list (buffer-name) (buffer-substring-no-properties (pos-bol) (pos-eol))))" ["verso.lean", "theorem Pt.flip_twice"]]),
+  -- The first koan, answered wrongly and then rightly, and on to the second.
+  ("koans", [settled, .chord ["alt"] "x", .wait 300, .type "slender-koans", .key "Return",
+    .until_ "(with-current-buffer \"01-equality.lean\" (equal slender-koans--state '(open . 2)))", .wait 300, .shot "k0-koan",
+    .chord ["alt"] "d", .type "rfl", .until_ "(with-current-buffer \"01-equality.lean\" (equal slender-koans--state '(open . 1)))",
+    ctrl "s", .type "sorry", .key "Return", .chord ["alt"] "b", .chord ["alt"] "d", .type "5",
+    .until_ "(with-current-buffer \"01-equality.lean\" (equal (car slender-koans--state) 'wrong))", .shot "k1-wrong",
+    .expect "(with-current-buffer \"01-equality.lean\" (> (length (flymake-diagnostics)) 0))" ["t"],
+    ctrl "c", .chord ["alt"] "h", .wait 300, .shot "k2-hint",
+    .key "BackSpace", .type "4", .until_ "(with-current-buffer \"01-equality.lean\" (equal slender-koans--state '(solved)))", .wait 300, .shot "k3-solved",
+    ctrl "c", .chord ["alt"] "n", .until_ "(with-current-buffer \"02-functions.lean\" (car slender-koans--state))",
+    .expect "(list (buffer-name (window-buffer (selected-window))) (slender-koans--solved))" ["02-functions.lean", "01-equality.lean"]]),
   ("graph", [settled, ctrl "c", ctrl "x", .type "g", .until_ "(get-buffer \"*slender-graph*\")", .wait 300, .shot "e4-graph",
     .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))",
     -- The node of `magic`, as drawn in the screenshot above.
@@ -1552,6 +1569,7 @@ def allChecks : IO UInt32 := do
   lintProject r
   ert r
   leanTests r
+  koans r
   standalone r
   ledger r
   manual r

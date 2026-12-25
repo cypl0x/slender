@@ -221,6 +221,7 @@ Open a =.lean= file. Then:
 - =C-c C-i= opens the goal panel.
 - =C-c RET= opens a menu of every command.
 - =M-x slender-manual= opens the manual. Its tutorial takes a few minutes.
+- =M-x slender-koans= teaches Lean with small files to finish, and hints.
 - =M-x slender-doctor= checks the setup when something does not work.
 
 | Key       | Command                              |

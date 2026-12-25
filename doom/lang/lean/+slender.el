@@ -135,6 +135,7 @@
         :desc "Explain error"     "?" #'slender-explain
         :desc "Doctor"            "d" #'slender-doctor
         :desc "Manual"            "M" #'slender-manual
+        :desc "Learn Lean: koans" "L" #'slender-koans
         :desc "Goal panel"        "i" #'slender-panel-toggle
         :desc "Code action"       "a" #'slender-code-action
         :desc "Fix this line"     "f" #'slender-fix
