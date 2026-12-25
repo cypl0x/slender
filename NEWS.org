@@ -1,5 +1,15 @@
 #+title: slender: what each release brought
 
+* 0.2.1
+
+- Errors and warnings are underlined again. Newer versions of Flymake showed none of them in a file
+  that is not in =trusted-content=, which by default is every file.
+- Koans: =M-x slender-koans= teaches Lean with eleven small files to finish. Lean judges each answer
+  as it stands, and there are hints.
+- =slender-preview= shows Verso docstrings as Lean elaborated them, and each declaration leads to its source.
+- In the menu, REPL, the axiom audit and the trust diff can be reached: their keys stood for two
+  commands each. Stopping the check is now =C=, recording a run =U=, a watch =E=.
+
 * 0.2.0
 
 - The server comes prebuilt, for x86_64 and aarch64 Linux and for Apple silicon. When a Lean file

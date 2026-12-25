@@ -6,7 +6,7 @@
 ;; URL: https://github.com/cypl0x/slender
 ;; Keywords: languages, tools
 ;; Package-Requires: ((emacs "30.1"))
-;; Version: 0.2.0
+;; Version: 0.2.1
 
 ;;; Commentary:
 

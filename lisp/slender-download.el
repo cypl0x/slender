@@ -26,7 +26,7 @@
 (declare-function slender--lean-commit "slender")
 (declare-function slender--server-found "slender")
 
-(defconst slender-version "0.2.0"
+(defconst slender-version "0.2.1"
   "The version of this package, which names the release it downloads from.")
 
 (defconst slender-release-lean '("4.37.1" . "6be762c4573d467cf3159beda61a8e74cc269a36")
