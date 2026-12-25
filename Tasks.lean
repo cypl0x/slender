@@ -831,9 +831,12 @@ def desktopEnv (withLean := false) : IO (List String) := do
   let user := (← IO.getEnv "USER").getD "nobody"
   let prefix_ ← IO.Process.output { cmd := "lean", args := #["--print-prefix"] }
   let leanBin := if withLean then s!":{System.FilePath.mk prefix_.stdout.trimAscii.toString / "bin"}" else ""
+  -- The server of this checkout, not the one the profile may have.
+  let cwd ← IO.currentDir
+  let own := if withLean then s!"{cwd / ".lake" / "build" / "bin"}:" else ""
   return ["env", "-u", "LEAN_SYSROOT", "-u", "LEAN_PATH", "-u", "LAKE", "-u", "LEAN_CC", "-u", "LEAN_AR",
    "-u", "ELAN_TOOLCHAIN", "-u", "LD_LIBRARY_PATH",
-   s!"PATH=/etc/profiles/per-user/{user}/bin:/run/current-system/sw/bin{leanBin}"]
+   s!"PATH={own}/etc/profiles/per-user/{user}/bin:/run/current-system/sw/bin{leanBin}"]
 
 def drive (r : Report) (name : String) : IO Unit := do
   let some (_, steps) := scenarios.find? (·.1 == name)
@@ -1203,6 +1206,72 @@ def doomModule (r : Report) : IO Unit := do
   finally
     s.child.kill
 
+/-- The commands of the localleader and the motions the module binds, by the keys a Doom user
+presses, with what each must show. The scenarios check the same commands by their Emacs keys. -/
+def doomCommands (r : Report) : IO Unit := do
+  let some (env, emacsDir) ← doomEnv
+    | r.fail "no Doom to test: run `lake exe tasks doom-setup`"
+  let text (b : String) := s!"(with-current-buffer \"{b}\" (buffer-substring-no-properties (point-min) (point-max)))"
+  let edit (file : String) : List Step :=
+    [.key "Escape", .wait 300, .type s!":e {file}", .wait 300, .key "Return", .wait 6000]
+  -- The leader, then the keys below it, one at a time as they are typed.
+  let leader (keys : String) : List Step :=
+    [.key "Escape", .wait 300] ++ (" m" ++ keys).toList.flatMap fun c => [.type c.toString, .wait 250]
+  let answer (s : String) : List Step := [.wait 900, .type s, .wait 600, .key "Return"]
+  let steps : List Step := [
+    .wait 16000,
+    .expect "(with-current-buffer \"craft.lean\" (list slender--attached (slender-server-p)))" ["(t t)"]]
+    -- First, as `compile` in Doom saves every changed file.
+    ++ edit "run.lean" ++ leader "x" ++ [.wait 1000, .shot "dc0-run-prompt", .key "Return", .wait 9000, .shot "dc11-run",
+    .expect "(with-current-buffer (seq-find (lambda (b) (string-match-p \"compilation\\\\*\" (buffer-name b))) (buffer-list)) (buffer-substring-no-properties (point-min) (point-max)))"
+      ["ran from the file"]]
+    ++ edit "craft.lean" ++ [.type "19G", .wait 300, .type "$", .type "b"] ++ leader "K" ++ [.wait 2500, .shot "dc1-describe",
+    .expect (text "*slender-describe*") ["Demo.size_pos  theorem  in this file"], .type "q", .wait 500,
+    .type "19G", .wait 300, .type "$", .type "b"] ++ leader "y" ++ [.wait 1500,
+    .expect "(current-message)" ["Demo.size_pos, written size_pos: namespace Demo"]]
+    ++ leader "P" ++ [.wait 1500, .shot "dc2-peek",
+    .expect "(with-current-buffer \"craft.lean\" (substring-no-properties (or (overlay-get slender--peek-overlay 'display) \"\")))"
+      ["theorem size_pos (t : Tree) : size t > 0 := by"],
+    .key "Escape", .wait 200, .type "16G", .wait 200, .type "^", .wait 200, .chord ["alt"] "Up", .wait 1800,
+    .expect (text "craft.lean") ["by\\n  skip\\n  have h : 1 = 1 := rfl\\n  simp"],
+    .type "9G", .wait 200, .type "$", .type "b", .type "b", .type "b", .wait 200] ++ leader "^" ++ [.wait 1800,
+    .expect (text "craft.lean") ["| .node l r => l + size r"],
+    .type "G", .type "o", .wait 300] ++ leader "&" ++ answer "namespace" ++ [.wait 1000, .typeSlow "Foo", .wait 500,
+    .shot "dc3-snippet", .expect (text "craft.lean") ["namespace Foo\\n\\n\\n\\nend Foo"]]
+    ++ edit "holes.lean" ++ [.type "gg", .wait 200, .type "]o", .wait 1500,
+    .expect "(current-message)" ["Hole 1 of 3", "⊢ p"]] ++ leader "pi" ++ answer "exact hp" ++ [.wait 3000,
+    .expect (text "holes.lean") ["  · exact hp\\n  · sorry"]]
+    ++ leader "ph" ++ [.wait 2500, .shot "dc4-holes",
+    .expect (text "*slender-holes: holes.lean*") ["2 hole(s) in holes.lean", "⊢ q"], .type "q", .wait 500]
+    ++ edit "clause.lean" ++ [.type "4G"] ++ leader "pc" ++ [.wait 3000,
+    .expect (text "clause.lean") ["List Bool → Color\\n  | c, n, xs => sorry\\n"]]
+    ++ edit "normal.lean" ++ [.type "4G", .type "^"] ++ leader "pn" ++ answer "xs ++ []" ++ [.wait 3000, .shot "dc5-normal",
+    .expect (text "*slender-normal*") ["Read in the goal at line 4", "simp\\n  xs\\n"]]
+    ++ edit "inspect.lean" ++ [.type "G"] ++ leader "j" ++ answer "pair" ++ [.wait 3000, .key "Return", .wait 2000,
+    .expect (text "*slender-inspect*") ["pair › fst", "Is     Shape.mk"], .type "u", .wait 2000, .shot "dc6-inspect",
+    .expect (text "*slender-inspect*") ["pair\\n", "Is     Prod.mk"], .type "q", .wait 500]
+    ++ edit "lint.lean" ++ leader "cL" ++ [.wait 3500, .shot "dc7-lint",
+    .expect (text "*slender-lint*") ["6 finding(s) in lint.lean"], .type "q", .wait 500]
+    ++ edit "guards.lean" ++ leader "cT" ++ [.wait 2500, .shot "dc8-tests",
+    .expect (text "*slender-tests: guards.lean*") ["4 test(s), 2 failing"], .type "q", .wait 500]
+    ++ edit "expand.lean" ++ [.type "3G", .type "$"] ++ leader "X" ++ [.wait 2000,
+    .expect (text "*slender-expand*") ["2 + 2"]]
+    ++ edit "imports.lean" ++ [.wait 9000] ++ leader "ci" ++ [.wait 4000, .shot "dc9-imports",
+    .expect (text "*slender-imports: imports.lean*") ["4 import(s) in imports.lean"], .type "q", .wait 500]
+    ++ edit "search.lean" ++ leader "cQ" ++ answer "$a + 0" ++ [.wait 3000, .shot "dc10-search",
+    .expect (text "*slender-search*") ["4 match(es) of $a + 0"], .type "q", .wait 500]
+    ++ edit "search.lean" ++ leader "cq" ++ answer "$a + 0" ++ answer "$a" ++ [.wait 2500, .type "!", .wait 1500,
+    .expect (text "search.lean") ["(x * y) + (y)", "s ++ \\\"x + 0\\\""]]
+  let s ← startSession "test/doom-module-init.el" "test/craft.lean"
+    env (bare := false) (extra := [s!"--init-directory={emacsDir}"]) (prefixCmd := (← desktopEnv (withLean := true)))
+  try
+    for st in steps do s.play r st
+    let sock := (s.runtime / "emacs" / "drive").toString
+    let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval slender-rpc-errors").capture
+    if out.trimAscii.toString != "nil" then r.fail s!"handler errors: {out}"
+  finally
+    s.child.kill
+
 /-- A flag combination of the module, after `doom sync`: what it must and must not do. -/
 def doomFlags (r : Report) (label : String) : IO Unit := do
   let some (env, emacsDir) ← doomEnv
@@ -1347,6 +1416,7 @@ def suite (r : Report) : IO Unit := do
     suiteItem r t [t] 200
   if (← doomEnv).isSome then
     suiteItem r "doom" ["doom"] 280
+    suiteItem r "doom-commands" ["doom-commands"] 400
   else
     IO.println "skipped doom: run `lake exe tasks doom-setup` first"
 
@@ -1394,6 +1464,8 @@ def root : Command where
       run := fun _ => do let r ← Report.new; doomSetup r; r.finish },
     { name := "doom", help := "drive the Doom module in the Doom of doom-setup",
       run := fun _ => do let r ← Report.new; doomModule r; r.finish },
+    { name := "doom-commands", help := "drive the module's commands by their Doom keys",
+      run := fun _ => do let r ← Report.new; doomCommands r; r.finish },
     { name := "doom-flags", help := "observe one flag combination of the Doom module",
       args := [{ name := "label" }],
       run := fun p => do let r ← Report.new; doomFlags r ((p.arg? "label").getD "x"); r.finish },
