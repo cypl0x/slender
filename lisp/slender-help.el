@@ -56,7 +56,7 @@
             "set `slender-start-server'; in Doom add +lsp to :lang lean")
      (cl-list* (and version t)
             (format "binary %s: %s" (abbreviate-file-name slender-program) (or version "not found"))
-            "run `nix build .#slender' or `lake build' in the slender repository")
+            "M-x slender-download gets the released one; the manual says how to build it")
      (cl-list* (or (not pin) (not version) (string-suffix-p version pin)
                    (slender--pinned-command root))
             (format "toolchain of %s: %s" (abbreviate-file-name root) (or pin "none pinned"))

@@ -30,6 +30,107 @@ def leanTests (r : Report) : IO Unit :=
   for t in ["test/TokensTest.lean", "test/ShTest.lean"] do
     r.step t <| sh!"lake env lean {t}"
 
+/-- Lints the workflows, also for what an attacker could use, and the flake. -/
+def lintProject (r : Report) : IO Unit := do
+  r.step "actionlint" sh!"actionlint"
+  r.step "zizmor" sh!"zizmor --offline --quiet .github/workflows"
+  r.step "statix" sh!"statix check flake.nix"
+  r.step "deadnix" sh!"deadnix --fail flake.nix"
+
+/-! ## The archives of a release
+
+`archive` packs the server that Lake built with the official Lean of the `release` shell, and
+`archive-check` proves it as a new user would meet it. The release workflow runs both on every
+system and publishes only when all of them passed. -/
+
+/-- The text after `before` on the first line of `text` that starts with it, up to `stop`. -/
+def lineValue (text before stop : String) : Option String := do
+  let line ← (text.splitOn "\n").find? (·.startsWith before)
+  ((line.drop before.length).toString.splitOn stop).head?
+
+/-- What the archives call this system. -/
+def archiveSystem : IO String := do
+  let machine ← sh!"uname -m".text
+  let machine := if machine == "arm64" then "aarch64" else machine
+  return s!"{machine}-{if System.Platform.isOSX then "darwin" else "linux"}"
+
+/-- The section of `version` in NEWS.org as Markdown, or nothing. -/
+def releaseNotes (version : String) : IO String := do
+  let sections := (← IO.FS.readFile "NEWS.org").splitOn "\n* "
+  let some own := sections.find? (·.startsWith s!"{version}\n") | return ""
+  return ((own.drop version.length).toString.replace "=" "`").trimAscii.toString ++ "\n"
+
+/-- The version of slender, once everything that names it, or the Lean of the release, agrees. -/
+def releaseVersion (r : Report) (tag : Option String) : IO String := do
+  let version := (lineValue (← IO.FS.readFile "lisp/slender.el") ";; Version: " "\n").getD ""
+  let download ← IO.FS.readFile "lisp/slender-download.el"
+  let same (what : String) (found : Option String) (wanted : String) : IO Unit :=
+    unless found == some wanted do r.fail s!"{what} is {found.getD "missing"}, not {wanted}"
+  same "slender-version" (lineValue download "(defconst slender-version \"" "\"") version
+  if let some tag := tag then same "the tag" (some tag) s!"v{version}"
+  if (← releaseNotes version).isEmpty then
+    r.fail s!"NEWS.org has no section {version}"
+  same "slender-release-lean" (lineValue download "(defconst slender-release-lean '(\"" ")")
+    s!"{Lean.versionString}\" . \"{Lean.githash}\""
+  return version
+
+/-- Packs `dist/slender-VERSION-SYSTEM.tar.xz` and its sum. One commit gives the same bytes on
+every machine of a system: Lean's build repeats, and names, times and owners are fixed. -/
+def archive (r : Report) (tag : Option String) : IO Unit := do
+  let version ← releaseVersion r tag
+  let name := s!"slender-{version}-{← archiveSystem}"
+  let dist : System.FilePath := "dist"
+  if ← dist.pathExists then IO.FS.removeDirAll dist
+  let dir := dist / name
+  IO.FS.createDirAll (dir / "bin")
+  IO.FS.createDirAll (dir / "LICENSES")
+  IO.FS.writeFile (dist / "notes.md") (← releaseNotes version)
+  let program := dir / "bin" / "slender"
+  -- The symbols, a third of the file, are no use to anyone without a debugger. On macOS only the
+  -- local ones may go, and what was changed there has to be signed again.
+  if System.Platform.isOSX then
+    r.step "strip" sh!"/usr/bin/strip -x -o {program} .lake/build/bin/slender"
+    r.step "sign" sh!"/usr/bin/codesign --force --sign - {program}"
+    r.step "signature" sh!"/usr/bin/codesign --verify --strict {program}"
+  else
+    r.step "strip" sh!"strip -s -o {program} .lake/build/bin/slender"
+  let sysroot ← sh!"lean --print-prefix".text
+  for (source, target) in [("LICENSE", "LICENSE"), ("NOTICE", "NOTICE"),
+      ("LICENSES/Apache-2.0.txt", "LICENSES/Apache-2.0.txt"), (sysroot ++ "/LICENSES", "LICENSES/Lean.txt")] do
+    IO.FS.writeBinFile (dir / target) (← IO.FS.readBinFile source)
+  let commit ← sh!"git rev-parse HEAD".text
+  IO.FS.writeFile (dir / "README.txt") <|
+    s!"slender {version}, the Lean 4 language server of slender-mode for Emacs.\n\n" ++
+    s!"Built from https://github.com/cypl0x/slender at {commit}\n" ++
+    s!"with the official Lean {Lean.versionString}. It needs that Lean on the PATH, as elan installs it.\n\n" ++
+    "slender-mode downloads this archive by itself. To use one unpacked by hand:\n\n" ++
+    "  (setq slender-program \"/path/to/bin/slender\")\n\n" ++
+    "The server is linked with the libraries that come with Lean; their licences are in\n" ++
+    "LICENSES/Lean.txt.\n"
+  let time ← sh!"git log -1 --format=%ct HEAD".text
+  r.step "tar" (sh!"tar --sort=name --mtime=@{time} --owner=0 --group=0 --numeric-owner --mode=u+rwX,go+rX,go-w --format=gnu -cf {name}.tar {name}".inDir dist)
+  r.step "xz" (sh!"xz --threads=1 -6 {name}.tar".inDir dist)
+  r.step "sum" (sh!"sha256sum {name}.tar.xz > dist/{name}.tar.xz.sha256".inDir dist)
+  IO.FS.removeDirAll dir
+
+/-- A new user's Emacs gets the archive in `source`, or the published one when that is
+`released`, and works with its server. Nothing but Lean and the system is on the PATH. -/
+def archiveCheck (r : Report) (source : String) : IO Unit := do
+  let home := (← IO.currentDir) / "build" / "archive-check"
+  if ← home.pathExists then IO.FS.removeDirAll home
+  IO.FS.createDirAll (home / "project")
+  -- A lone file, beside a file that says which Lean, as elan's users have it.
+  IO.FS.writeFile (home / "project" / "lean-toolchain") s!"leanprover/lean4:v{Lean.versionString}\n"
+  IO.FS.writeFile (home / "project" / "one.lean") "def answer : Nat := 42\n#eval answer\n"
+  let lean := System.FilePath.mk (← sh!"lean --print-prefix".text) / "bin"
+  let place (tool : String) : IO String := do
+    let path ← (sh!"which {tool}").text
+    return ((System.FilePath.mk path).parent.getD "/").toString
+  let path := ":".intercalate [lean.toString, ← place "tar", ← place "xz", "/usr/bin", "/bin"]
+  let emacs ← sh!"which emacs".text
+  r.step s!"a new user, archive from {source}" <|
+    sh!"env -i HOME={home} XDG_DATA_HOME={home}/data PATH={path} LANG=C.UTF-8 {emacs} -Q --batch -l test/download.el {home}/project/one.lean {source}"
+
 /-- A headless Wayland session with Emacs in it. -/
 structure Session where
   child : IO.Process.Child {}
@@ -1423,6 +1524,7 @@ def suite (r : Report) : IO Unit := do
 def allChecks : IO UInt32 := do
   let r ← Report.new
   lint r
+  lintProject r
   ert r
   leanTests r
   standalone r
@@ -1435,6 +1537,18 @@ def root : Command where
   help := "slender project tasks"
   subcommands := [
     { name := "check", help := "byte-compile, ERT, Lean tests and the ledger", run := fun _ => allChecks },
+    { name := "archive", help := "pack the server for a release, in the `release` shell after `lake build slender`",
+      flags := [{ long := "tag", value := some "tag", help := "the release this is for, held to the version in the sources" }],
+      run := fun p => do
+        let r ← Report.new
+        archive r ((p.flag? "tag").filter (!·.isEmpty))
+        r.finish },
+    { name := "archive-check", help := "use the archive as a new user would",
+      args := [{ name := "source", help := "its directory, or `released` for the one on GitHub", required := false }],
+      run := fun p => do
+        let r ← Report.new
+        archiveCheck r ((p.arg? "source").getD "dist")
+        r.finish },
     { name := "suite", help := "run every scenario and task, with logs in build/logs",
       run := fun _ => do let r ← Report.new; suite r; r.finish },
     { name := "shots", help := "render the pictures of the documentation",

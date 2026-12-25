@@ -1,0 +1,25 @@
+#+title: slender: what each release brought
+
+* 0.2.0
+
+- The server comes prebuilt, for x86_64 and aarch64 Linux and for Apple silicon. When a Lean file
+  opens and there is no server, slender offers to download it, checks its SHA-256 sum and uses it,
+  while Lean's own server serves in the meantime. =M-x slender-download= does it at any time.
+- The archives carry a build attestation. =gh attestation verify ARCHIVE -R cypl0x/slender= checks
+  that the release workflow built one from the tagged commit.
+- A server built with an official Lean is no longer started on the files of another build of the
+  same version, which it cannot read.
+- Lean 4.37.1.
+- Search and replace by syntax, with placeholders, in a file and in a project.
+- Tests of a file, templates with fields, the main of a file and Lake targets run from Emacs.
+- Move a piece of syntax among its neighbours, or raise it over what is around it.
+- Holes, goals of a whole file, steps from a lemma, and a first clause from a signature.
+- Normal forms, macro expansion step by step, values taken apart, and the type of each step of a
+  growing selection.
+- Browse a namespace, peek at a definition, and ask why a name is in scope or what an import is for.
+- The linters of the environment, without Batteries.
+- A restart no longer loses the server, and nothing reaches a server before its handshake is done.
+
+* 0.1.0
+
+- The first version, as sources only.

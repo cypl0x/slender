@@ -39,6 +39,7 @@ Installation
 
 * Plain Emacs::
 * Doom Emacs::
+* The released server::
 * Which server a project gets::
 
 How it works
@@ -125,6 +126,7 @@ File: slender.info,  Node: Installation,  Next: The first ten minutes,  Prev: In
 
 * Plain Emacs::
 * Doom Emacs::
+* The released server::
 * Which server a project gets::
 
 
@@ -136,16 +138,18 @@ File: slender.info,  Node: Plain Emacs,  Next: Doom Emacs,  Up: Installation
      (add-to-list 'load-path "~/src/slender/lisp")
      (require 'slender)
 
-   Build the server with ‘nix build .#slender’ in the repository, and
-put the ‘slender’ binary on ‘exec-path’, or point ‘slender-program’ at
-it.  Files ending in ‘.lean’ then open in ‘slender-mode’.
+   Files ending in ‘.lean’ then open in ‘slender-mode’.  The first time,
+slender offers to download its server, see *note The released server:
+The released server.  To build it yourself, run ‘nix build .#slender’ or
+‘lake build’ in the repository, and put the ‘slender’ binary on
+‘exec-path’ or point ‘slender-program’ at it.
 
-   Without the binary the client still works, using ‘lake serve’ or
+   Without the server the client still works, using ‘lake serve’ or
 ‘lean --server’.  You then get the standard features of Lean's own
 server, without the richer highlighting or verified fixes.
 
 
-File: slender.info,  Node: Doom Emacs,  Next: Which server a project gets,  Prev: Plain Emacs,  Up: Installation
+File: slender.info,  Node: Doom Emacs,  Next: The released server,  Prev: Plain Emacs,  Up: Installation
 
 2.2 Doom Emacs
 ==============
@@ -159,17 +163,52 @@ Run ‘doom sync’ again after updating, because Doom loads compiled copies
 of the files.  See *note Doom Emacs: Doom Emacs (1).
 
 
-File: slender.info,  Node: Which server a project gets,  Prev: Doom Emacs,  Up: Installation
+File: slender.info,  Node: The released server,  Next: Which server a project gets,  Prev: Doom Emacs,  Up: Installation
 
-2.3 Which server a project gets
+2.3 The released server
+=======================
+
+Each release on GitHub has the server for x86_64 and aarch64 Linux and
+for Apple silicon.  When a Lean file opens and no server is found,
+slender offers the one of its own version.  ‘d’ downloads it and ‘n’
+leaves it for this session.  The command ‘slender-download’ gets it at
+any time.
+
+   The download runs in the background while Lean's own server serves.
+The archive has to match the SHA-256 sum published beside it, or nothing
+is installed.  It is unpacked under ‘~/.local/share/slender/servers’, or
+below ‘XDG_DATA_HOME’ if that is set, and open projects then switch to
+the new server.  Delete the directory of an older version there when you
+no longer need it.
+
+   ‘slender-download-server’ is ‘ask’ by default.  Set it to ‘t’ to
+download without the question, or to ‘nil’ never to be asked.
+‘slender-release-url’ is where the releases are, for a mirror; only
+HTTPS is accepted.
+
+   The server is built with the official Lean of one version, the one
+‘elan’ installs.  Official builds of Lean refuse the compiled files of
+every other build, even of the same version.  So the offer is made only
+if ‘lean --version’ in your project names that version and that commit.
+For another version, or for the Lean of nixpkgs, slender builds itself
+instead, as the next section says.
+
+   The sum shows that the download is whole.  To check that GitHub built
+the archive from the sources of the release, use the attestation: ‘gh
+attestation verify ARCHIVE -R cypl0x/slender’.
+
+
+File: slender.info,  Node: Which server a project gets,  Prev: The released server,  Up: Installation
+
+2.4 Which server a project gets
 ===============================
 
 Oleans do not transfer between Lean versions, so a project needs a
 server of its own version.  slender chooses the first that applies.
 
   1. ‘slender-server-command’, if you set it.
-  2. The ‘slender’ binary, if its Lean version matches the project's
-     ‘lean-toolchain’.
+  2. The ‘slender’ binary, yours or the downloaded one, if it was built
+     with the project's Lean.
   3. A ‘slender’ server built earlier for that Lean.
   4. ‘lake serve’ from the ‘PATH’, for a project with a lakefile.
   5. ‘lean --server’ from the ‘PATH’.
@@ -983,6 +1022,8 @@ Option                            Default               Meaning
 ‘slender-program’                 "slender"             The binary
 ‘slender-server-command’          nil                   Command list; nil selects automatically
 ‘slender-start-server’            t                     nil gives the lexer tier only
+‘slender-download-server’         ask                   Offer the released server when there is none
+‘slender-release-url’             GitHub                Where the releases are
 ‘slender-build-for-pinned-lean’   t                     Build for a project's Lean
 ‘slender-check-visible’           nil                   Check only as far as shown
 ‘slender-diagnostics-ui’          flymake               ‘flymake’, ‘flycheck’, or nil
@@ -1078,48 +1119,49 @@ File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
 
 Tag Table:
 Node: Top180
-Node: Introduction1287
-Node: Installation2834
-Node: Plain Emacs3042
-Node: Doom Emacs3658
-Node: Which server a project gets4133
-Node: The first ten minutes5397
-Node: How it works7631
-Node: What verified means7864
-Node: Checking8468
-Node: Tiers9004
-Node: Unsaved edits across files9440
-Node: Reading and navigating9911
-Node: Proving11623
-Node: Semantic tokens in the echo area and the panel13084
-Node: The goal panel14305
-Node: Writing proofs15983
-Node: Fixing errors20713
-Node: Is the statement any good?21584
-Node: Testing statements22051
-Node: Hardening proofs23393
-Node: Minimizing proofs23931
-Node: Running code24303
-Node: Evaluating24924
-Node: Watches25303
-Node: Recording a run25935
-Node: Logpoints27255
-Node: Reviewing changes27548
-Node: Semantic diff28001
-Node: Trust28859
-Node: Performance29574
-Node: Projects and files30693
-Node: Working with other packages36574
-Node: Completion and search36858
-Node: Diagnostics37197
-Node: Org37494
-Node: Doom Emacs (1)37778
-Node: AI agents38412
-Node: Customization38949
-Node: Troubleshooting41824
-Node: Developing slender42955
-Node: Limits43592
-Node: Index44308
+Node: Introduction1311
+Node: Installation2858
+Node: Plain Emacs3090
+Node: Doom Emacs3837
+Node: The released server4304
+Node: Which server a project gets6000
+Node: The first ten minutes7279
+Node: How it works9513
+Node: What verified means9746
+Node: Checking10350
+Node: Tiers10886
+Node: Unsaved edits across files11322
+Node: Reading and navigating11793
+Node: Proving13505
+Node: Semantic tokens in the echo area and the panel14966
+Node: The goal panel16187
+Node: Writing proofs17865
+Node: Fixing errors22595
+Node: Is the statement any good?23466
+Node: Testing statements23933
+Node: Hardening proofs25275
+Node: Minimizing proofs25813
+Node: Running code26185
+Node: Evaluating26806
+Node: Watches27185
+Node: Recording a run27817
+Node: Logpoints29137
+Node: Reviewing changes29430
+Node: Semantic diff29883
+Node: Trust30741
+Node: Performance31456
+Node: Projects and files32575
+Node: Working with other packages38456
+Node: Completion and search38740
+Node: Diagnostics39079
+Node: Org39376
+Node: Doom Emacs (1)39660
+Node: AI agents40294
+Node: Customization40831
+Node: Troubleshooting43894
+Node: Developing slender45025
+Node: Limits45662
+Node: Index46378
 
 End Tag Table
 

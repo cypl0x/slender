@@ -881,3 +881,157 @@
       (should (equal (reverse sent)
                      '("initialize" "initialized" "textDocument/didOpen"
                        "textDocument/semanticTokens/full" "$/lean/rpc/keepAlive"))))))
+
+;;; The released server
+
+(defvar url-http-response-status)
+(defvar url-redirect-buffer)
+
+(defmacro slender-tests--with-release (&rest body)
+  "Run BODY with a data directory ROOT and a small release archive in ARCHIVE.
+FETCHED collects the addresses asked for, SUM is what the sum file says."
+  `(let* ((root (file-name-as-directory (make-temp-file "slender-release" t)))
+          (process-environment (cons (concat "XDG_DATA_HOME=" root) process-environment))
+          (system-type 'gnu/linux) (system-configuration "x86_64-pc-linux-gnu")
+          (slender-version "0.0.9") (slender-program "no-such-slender")
+          (slender-download--running nil) (slender-download--asked nil)
+          (slender-release-url "https://example.org/download/")
+          (name "slender-0.0.9-x86_64-linux")
+          (source (expand-file-name "source" root))
+          (tarball (expand-file-name "it.tar.xz" root))
+          (program (expand-file-name (concat name "/bin/slender") source))
+          (installed (expand-file-name (concat "slender/servers/" name "/bin/slender") root))
+          archive sum fetched)
+     (unwind-protect
+         (progn
+           (make-directory (file-name-directory program) t)
+           (with-temp-file program (insert "#!/bin/sh\necho server\n"))
+           (set-file-modes program #o755)
+           (should (eql 0 (call-process "tar" nil nil nil "-cJf" tarball "-C" source name)))
+           (setq archive (with-temp-buffer (set-buffer-multibyte nil)
+                                           (insert-file-contents-literally tarball)
+                                           (buffer-string))
+                 sum (format "%s  %s.tar.xz\n" (secure-hash 'sha256 archive) name))
+           (cl-letf (((symbol-function 'slender-download--fetch)
+                      (lambda (url then)
+                        (push url fetched)
+                        (condition-case err
+                            (funcall then (if (string-suffix-p ".sha256" url) sum archive))
+                          (error (slender-download--fail "%s" (error-message-string err))))))
+                     ((symbol-function 'slender--server-found) #'ignore))
+             ,@body))
+       (delete-directory root t))))
+
+(defun slender-tests--downloaded ()
+  "Wait for the end of the download."
+  (let ((end (+ (float-time) 10)))
+    (while (and slender-download--running (< (float-time) end))
+      (accept-process-output nil 0.02))
+    (should-not slender-download--running)))
+
+(ert-deftest slender-download-checks-unpacks-and-uses-the-server ()
+  (skip-unless (and (executable-find "tar") (executable-find "xz")))
+  (slender-tests--with-release
+   (should-not (slender-download-program))
+   (slender-download)
+   (slender-tests--downloaded)
+   (let ((url (format "https://example.org/download/v0.0.9/%s.tar.xz" name)))
+     (should (equal (reverse fetched) (list (concat url ".sha256") url))))
+   (should (equal slender-program installed))
+   (should (equal (slender-download-program) installed))
+   ;; Nothing half done stays behind.
+   (should (equal (directory-files (slender-download--root) nil "[^.]") (list name)))))
+
+(ert-deftest slender-download-refuses-what-does-not-match-its-sum ()
+  (skip-unless (and (executable-find "tar") (executable-find "xz")))
+  (slender-tests--with-release
+   (dolist (bad (list (concat (make-string 64 ?0) "  x\n") "" "<html>"))
+     (setq sum bad)
+     (slender-download)
+     (slender-tests--downloaded)
+     (should (equal slender-program "no-such-slender"))
+     (should-not (slender-download-program)))))
+
+(ert-deftest slender-download-names-the-archive-of-each-system ()
+  (pcase-dolist (`(,type ,configuration ,system)
+                 '((gnu/linux "x86_64-pc-linux-gnu" "x86_64-linux")
+                   (gnu/linux "aarch64-unknown-linux-gnu" "aarch64-linux")
+                   (darwin "aarch64-apple-darwin25.1.0" "aarch64-darwin")
+                   (darwin "arm64-apple-darwin25.1.0" "aarch64-darwin")
+                   (darwin "x86_64-apple-darwin23.0.0" nil)
+                   (gnu/linux "riscv64-unknown-linux-gnu" nil)
+                   (windows-nt "x86_64-w64-mingw32" nil)))
+    (let ((system-type type) (system-configuration configuration))
+      (should (equal (slender-download--system) system)))))
+
+(ert-deftest slender-download-takes-only-a-whole-answer-over-https ()
+  (should-error (slender-download--fetch "http://example.org/x" #'ignore))
+  (cl-flet ((body (status code text)
+              (with-temp-buffer
+                (insert text)
+                (let ((url-http-response-status code))
+                  (slender-download--body status "https://example.org/x")))))
+    (should (equal (body nil 200 "HTTP/1.1 200 OK\r\nA: b\r\n\r\nbody") "body"))
+    (should-error (body nil 200 "HTTP/1.1 200 OK\r\n"))
+    (should-error (body nil 500 "HTTP/1.1 500\r\n\r\nx"))
+    (should-error (body '(:redirect "http://example.org/y") 200 "HTTP/1.1 200 OK\r\n\r\nx"))
+    (should (string-search "does not exist"
+                           (cadr (should-error (body '(:error (error http 404)) 404 "")))))))
+
+(ert-deftest slender-download-gives-up-when-nothing-comes ()
+  "Without a network `url-retrieve' may never call back, and one could never try again."
+  (let ((slender-download--patience 1) (slender-download--running t) buffer)
+    (cl-letf (((symbol-function 'url-retrieve)
+               (lambda (&rest _)
+                 (setq buffer (generate-new-buffer " *silent*"))
+                 (with-current-buffer buffer (setq-local url-redirect-buffer nil))
+                 buffer)))
+      (slender-download--fetch "https://example.org/x" #'ignore)
+      (slender-tests--downloaded)
+      (should-not (buffer-live-p buffer)))))
+
+(ert-deftest slender-download-fits-only-the-official-lean ()
+  "Nixpkgs builds the same version, and the released server could not read its files."
+  (skip-unless (file-executable-p "/bin/sh"))
+  (let* ((root (file-name-as-directory (make-temp-file "slender-lean" t)))
+         (lean (expand-file-name "bin/lean" root))
+         (process-environment (cons (concat "LEAN_SYSROOT=" root) process-environment))
+         (system-type 'gnu/linux) (system-configuration "x86_64-pc-linux-gnu"))
+    (cl-flet ((fits (says pin)
+                (clrhash slender--lean-commits)
+                (with-temp-file lean (insert "#!/bin/sh\necho 'Lean (version " says ", Release)'\n"))
+                (set-file-modes lean #o755)
+                (if pin (write-region pin nil (expand-file-name "lean-toolchain" root) nil 'silent)
+                  (delete-file (expand-file-name "lean-toolchain" root)))
+                (and (slender-download-fits-p root) t)))
+      (let* ((version (car slender-release-lean))
+             (official (format "%s, x86_64-unknown-linux-gnu, commit %s"
+                               version (cdr slender-release-lean))))
+        (unwind-protect
+            (progn
+              (make-directory (file-name-directory lean))
+              (should (fits official nil))
+              (should (fits official (format "leanprover/lean4:v%s\n" version)))
+              (should-not (fits official "leanprover/lean4:v4.30.0\n"))
+              (should-not (fits (concat version ", x86_64-unknown-linux-gnu") nil)))
+          (clrhash slender--lean-commits)
+          (delete-directory root t))))))
+
+(ert-deftest slender-download-is-offered-once ()
+  (let ((slender-download--asked nil) (slender-download--running nil) (built 0) (got 0) (answer ?n))
+    (cl-letf (((symbol-function 'run-with-idle-timer) (lambda (_s _r f) (funcall f)))
+              ((symbol-function 'read-multiple-choice) (lambda (&rest _) (list answer "")))
+              ((symbol-function 'slender-download) (lambda () (cl-incf got))))
+      (let ((slender-download-server 'ask) (build (lambda () (cl-incf built))))
+        (slender-download-offer build)
+        (should (equal (list got built) '(0 1)))
+        (setq slender-download--asked nil answer ?d)
+        (slender-download-offer build)
+        (should (equal (list got built) '(1 1)))
+        ;; Not a second time in a session.
+        (slender-download-offer build)
+        (should (equal (list got built) '(1 2)))))))
+
+(ert-deftest slender-version-is-that-of-the-package ()
+  (require 'lisp-mnt)
+  (should (equal slender-version (lm-version (locate-library "slender.el")))))

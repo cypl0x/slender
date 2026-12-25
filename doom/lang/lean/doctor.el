@@ -20,8 +20,9 @@
       (if (not (executable-find program))
           (progn
             (warn! "The slender binary is missing: rich tokens, verified fixes and proof tools are off")
-            (explain! "Lean files fall back to the stock server. Build the binary with\n"
-                      "`nix build .#slender' in the slender-mode repository, or `lake build'.")
+            (explain! "Until then Lean's own server is used. slender offers to download the binary\n"
+                      "when a Lean file opens, and `M-x slender-download' does it at any time.\n"
+                      "`nix build .#slender' or `lake build' in the slender repository builds it.")
             (unless (or (executable-find "lake") (executable-find "lean"))
               (error! "Neither lake nor lean is available, so there is no language server at all")))
         (with-temp-buffer

@@ -172,14 +172,28 @@ Or from a clone:
 
 ** The server
 
-Build it in a clone of this repository, then put the binary on =exec-path=:
+When you open a Lean file and there is no server yet, slender offers to download one from its
+[[https://github.com/cypl0x/slender/releases][release]]. It checks the archive against the SHA-256 sum published beside it, unpacks it under
+=~/.local/share/slender/servers= and switches to it. Until then you work with Lean's own server.
+=M-x slender-download= does the same at any time, and =slender-download-server= says whether it is
+offered (=ask=), fetched without asking (=t=) or neither (=nil=).
+
+- There are archives for x86_64 and aarch64 Linux and for Apple silicon.
+- The server is for Lean 4.37.1 as elan installs it. Lean refuses the compiled files of any other
+  build, so the offer is not made for another version, nor for the Lean of nixpkgs. slender builds
+  itself for these, see below.
+- To check who built an archive: =gh attestation verify ARCHIVE -R cypl0x/slender=.
+
+To build the server yourself, do it in a clone of this repository and put the binary on =exec-path=:
 
 #+begin_src sh
 lake build            # makes .lake/build/bin/slender
 nix build .#slender   # or with Nix, into result/bin/slender
 #+end_src
 
-=lake build= needs Lean 4.37 on the =PATH=; the Nix flake brings its own. A first build took under
+=lake build= needs Lean 4.37 on the =PATH=; the Nix flake brings its own. On Apple
+silicon, Nix finds that Lean prebuilt in the cache =vellumory.cachix.org= (=cachix use vellumory=) and
+otherwise builds it for an hour. A first build took under
 seven minutes on an 8-core laptop. A project pinned to another Lean version starts on that version's
 stock server, while slender builds itself for it into =~/.cache/slender= and takes over when done.
 Builds for Lean 4.30 were tested, older versions were not. Set =slender-build-for-pinned-lean= to

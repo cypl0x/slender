@@ -1,21 +1,58 @@
-# Byte-compiles the Emacs Lisp strictly, runs the ERT tests and the Lean tests, and builds
-# the manual. The scenarios that drive a real Emacs frame need a compositor and run locally.
+# What a push has to pass. Everything here runs locally with the same commands, so it should
+# have passed before the push:
+#
+#   nix develop .#ci -c lake build slender tasks
+#   nix develop .#ci -c lake exe tasks check
+#
+# The scenarios that drive a real Emacs frame need a compositor and run locally only.
 name: check
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   check:
+    name: Linux
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - name: Build the server and the task runner
+        run: nix develop .#ci -c lake build slender tasks
+      - name: Check
+        run: nix develop .#ci -c lake exe tasks check
+
+  macos:
+    name: macOS (Apple silicon)
+    # By hand only. A push often gets no macOS runner, which would mark its whole run as failed.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      # Lean 4.37 for Apple silicon, which cache.nixos.org lacks, from the public cache of a
+      # sister project. Only read, so there is no secret here.
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        with:
+          name: vellumory
+          skipPush: true
+      # Rather no result than an hour of building Lean on a scarce runner.
+      - name: Lean comes from the cache
+        run: nix build .#slender.lean4 --max-jobs 0 --no-link --print-out-paths
+      - name: Build the package
+        run: nix build .#slender --print-build-logs
       - name: Build the server and the task runner
         run: nix develop .#ci -c lake build slender tasks
       - name: Check

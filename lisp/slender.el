@@ -6,7 +6,7 @@
 ;; URL: https://github.com/cypl0x/slender
 ;; Keywords: languages, tools
 ;; Package-Requires: ((emacs "30.1"))
-;; Version: 0.1.0
+;; Version: 0.2.0
 
 ;;; Commentary:
 
@@ -21,6 +21,7 @@
 (require 'slender-rpc)
 (require 'slender-doc)
 (require 'slender-tokens)
+(require 'slender-download)
 
 (defvar slender-progress)
 (declare-function slender-diag-enable "slender-diag")
@@ -41,7 +42,8 @@ inside a Lake project, then `lean --server'."
   :group 'slender)
 
 (defcustom slender-program "slender"
-  "The `slender' binary: a name on `exec-path' or an absolute file."
+  "The `slender' binary: a name on `exec-path' or an absolute file.
+When there is no such file, the one `slender-download' got takes its place."
   :type 'string :group 'slender)
 
 (defcustom slender-start-server t
@@ -80,22 +82,64 @@ that jumped there: one more server for it would know nothing of that."
                    slender--root-markers)))
        default-directory)))
 
-(defvar slender--binary-version nil "Lean version of the `slender' binary.")
+(defvar slender--binary-lean nil
+  "The Lean of the `slender' binary, as (PROGRAM VERSION COMMIT).")
+
+(defun slender--binary-lean ()
+  "Return version and commit of the Lean the `slender' binary was built with.
+The commit is empty when that Lean reads the oleans of every build of its
+version."
+  (unless (equal (car slender--binary-lean) slender-program)
+    (setq slender--binary-lean
+          (cons slender-program
+                (mapcar (lambda (question)
+                          (with-temp-buffer
+                            (call-process slender-program nil '(t nil) nil question)
+                            (string-trim (buffer-string))))
+                        '("lean-version" "lean-commit")))))
+  (cdr slender--binary-lean))
+
+(defvar slender--lean-commits (make-hash-table :test #'equal)
+  "Answers of `slender--lean-commit'.")
+
+(defun slender--lean-commit (root)
+  "Return the commit the Lean of ROOT was built from, or nil if it names none.
+Only official builds do.  The Lean is the one a `slender' binary finds.
+It gets three seconds, for elan may have to download it first."
+  (when-let* ((sysroot (or (getenv "LEAN_SYSROOT") ""))
+              (lean (if (string-empty-p sysroot) (executable-find "lean")
+                      (expand-file-name "bin/lean" sysroot)))
+              (key (list root lean (slender--pin-of root))))
+    (let ((known (gethash key slender--lean-commits 'unknown)))
+      (if (not (eq known 'unknown)) known
+        (with-temp-buffer
+          (setq default-directory (file-name-as-directory root))
+          (let ((process (ignore-errors
+                           (make-process :name "slender-lean-version" :noquery t
+                                         :buffer (current-buffer) :sentinel #'ignore
+                                         :command (list lean "--version"))))
+                (end (+ (float-time) 3)))
+            (when process
+              (while (and (< (float-time) end)
+                          (or (accept-process-output process 0.05) (process-live-p process))))
+              (unless (process-live-p process)
+                (goto-char (point-min))
+                (puthash key (and (re-search-forward "commit \\([0-9a-f]\\{40\\}\\)" nil t)
+                                  (match-string 1))
+                         slender--lean-commits)))))))))
 
 (defun slender--binary-matches-p (root)
   "Return non-nil when the `slender' binary can read the oleans of ROOT.
 A project pinning another toolchain needs its own Lean: oleans are not
-portable across versions."
+portable across versions, and an official Lean refuses even those of
+another build of the same version."
   (let ((file (expand-file-name "lean-toolchain" root)))
-    (or (not (file-exists-p file))
-        (let ((pin (with-temp-buffer (insert-file-contents file)
-                                     (string-trim (buffer-string))))
-              (ver (or slender--binary-version
-                       (setq slender--binary-version
-                             (with-temp-buffer
-                               (call-process slender-program nil t nil "lean-version")
-                               (string-trim (buffer-string)))))))
-          (string-suffix-p ver pin)))))
+    (pcase-let ((`(,version ,commit) (slender--binary-lean)))
+      (and (or (not (file-exists-p file))
+               (string-suffix-p version (with-temp-buffer (insert-file-contents file)
+                                                          (string-trim (buffer-string)))))
+           (or (string-empty-p commit)
+               (equal commit (slender--lean-commit root)))))))
 
 (defun slender-manual ()
   "Read the manual of slender-mode."
@@ -210,6 +254,33 @@ A project that pins its own Lean usually brings it in a flake."
                    (unless (process-live-p process)
                      (remhash dir slender--pin-builds)
                      (slender--pin-finished root process)))))))
+
+(defun slender--provide-server (root)
+  "See that there is a `slender' server for ROOT, now or in a while.
+A downloaded one is found, or else offered where it would fit, or else
+the server is built."
+  (unless (executable-find slender-program)
+    (when-let* ((file (slender-download-program)))
+      (setq slender-program file)))
+  (let ((build (lambda () (slender--pin-build root))))
+    (if (and slender-download-server (not noninteractive) (not slender-server-command)
+             (not (executable-find slender-program))
+             (not (slender--pinned-command root))
+             (slender-download-fits-p root))
+        (slender-download-offer build)
+      (funcall build))))
+
+(defun slender--server-found ()
+  "Let every open project that `slender-program' fits use it."
+  (let (done)
+    (dolist (b (buffer-list))
+      (when (and (eq (buffer-local-value 'major-mode b) 'slender-mode) (buffer-file-name b))
+        (with-current-buffer b
+          (let ((root (slender--root)))
+            (unless (member root done)
+              (push root done)
+              (when (and (not slender-server-command) (slender--binary-matches-p root))
+                (slender-restart-server)))))))))
 
 (defun slender--server-command (root)
   "Return the server command for ROOT."
@@ -417,7 +488,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
   (interactive)
   (when (and slender-start-server
              (or buffer-file-name (not (string-prefix-p " " (buffer-name)))))
-    (slender--pin-build (slender--root))
+    (slender--provide-server (slender--root))
     (let ((conn (slender--connect (slender--root))))
       (setq slender--conn conn
             slender--uri (concat "file://"

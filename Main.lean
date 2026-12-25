@@ -26,6 +26,10 @@ unsafe def main (args : List String) : IO UInt32 := do
   | ["lean-version"] =>
     IO.println Lean.versionString
     return 0
+  | ["lean-commit"] =>
+    -- Empty for a Lean that reads the .olean files of every build of its version.
+    IO.println Lean.githash
+    return 0
   | _ =>
     IO.eprintln "usage: slender serve"
     return 2

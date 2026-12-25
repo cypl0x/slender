@@ -45,10 +45,11 @@ lists everything, and =slender-manual=, on =C-c C-x m=, opens this manual.
 (require 'slender)
 #+end_src
 
-Build the server with =nix build .#slender= in the repository, and put the =slender= binary on
-=exec-path=, or point =slender-program= at it. Files ending in =.lean= then open in =slender-mode=.
+Files ending in =.lean= then open in =slender-mode=. The first time, slender offers to download its
+server, see [[#released-server][The released server]]. To build it yourself, run =nix build .#slender= or =lake build= in the
+repository, and put the =slender= binary on =exec-path= or point =slender-program= at it.
 
-Without the binary the client still works, using =lake serve= or =lean --server=. You then get the
+Without the server the client still works, using =lake serve= or =lean --server=. You then get the
 standard features of Lean's own server, without the richer highlighting or verified fixes.
 
 ** Doom Emacs
@@ -62,13 +63,39 @@ Before the =doom!= block in =init.el=:
 Then enable =(lean +slender +lsp)= under =:lang= and run =doom sync=. Run =doom sync= again after
 updating, because Doom loads compiled copies of the files. See [[#doom][Doom Emacs]].
 
+** The released server
+:PROPERTIES:
+:CUSTOM_ID: released-server
+:END:
+
+Each release on GitHub has the server for x86_64 and aarch64 Linux and for Apple silicon. When a
+Lean file opens and no server is found, slender offers the one of its own version. =d= downloads it
+and =n= leaves it for this session. The command =slender-download= gets it at any time.
+
+The download runs in the background while Lean's own server serves. The archive has to match the
+SHA-256 sum published beside it, or nothing is installed. It is unpacked under
+=~/.local/share/slender/servers=, or below =XDG_DATA_HOME= if that is set, and open projects then
+switch to the new server. Delete the directory of an older version there when you no longer need it.
+
+=slender-download-server= is =ask= by default. Set it to =t= to download without the question, or to
+=nil= never to be asked. =slender-release-url= is where the releases are, for a mirror; only HTTPS is
+accepted.
+
+The server is built with the official Lean of one version, the one =elan= installs. Official builds
+of Lean refuse the compiled files of every other build, even of the same version. So the offer is
+made only if =lean --version= in your project names that version and that commit. For another
+version, or for the Lean of nixpkgs, slender builds itself instead, as the next section says.
+
+The sum shows that the download is whole. To check that GitHub built the archive from the sources of
+the release, use the attestation: =gh attestation verify ARCHIVE -R cypl0x/slender=.
+
 ** Which server a project gets
 
 Oleans do not transfer between Lean versions, so a project needs a server of its own version.
 slender chooses the first that applies.
 
 1. =slender-server-command=, if you set it.
-2. The =slender= binary, if its Lean version matches the project's =lean-toolchain=.
+2. The =slender= binary, yours or the downloaded one, if it was built with the project's Lean.
 3. A =slender= server built earlier for that Lean.
 4. =lake serve= from the =PATH=, for a project with a lakefile.
 5. =lean --server= from the =PATH=.
@@ -672,6 +699,8 @@ All options are in the customize group =slender=.
 | =slender-program=                 | "slender"   | The binary                                    |
 | =slender-server-command=          | nil         | Command list; nil selects automatically       |
 | =slender-start-server=            | t           | nil gives the lexer tier only                 |
+| =slender-download-server=         | ask         | Offer the released server when there is none  |
+| =slender-release-url=             | GitHub      | Where the releases are                        |
 | =slender-build-for-pinned-lean=   | t           | Build for a project's Lean                    |
 | =slender-check-visible=           | nil         | Check only as far as shown                    |
 | =slender-diagnostics-ui=          | flymake     | =flymake=, =flycheck=, or nil                     |
