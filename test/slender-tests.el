@@ -1068,3 +1068,38 @@ FETCHED collects the addresses asked for, SUM is what the sum file says."
     (should (equal (slender-preview--local)
                    '((:line 0 :code "" :doc "# Top") (:line 3 :code "def a := 1" :doc "One.")
                      (:line 8 :code "x : Nat" :doc "Two\nlines."))))))
+
+(ert-deftest slender-menu-has-each-key-once ()
+  "Of two entries with one key, transient reaches only one."
+  (with-temp-buffer
+    (insert-file-contents (locate-library "slender-help.el"))
+    (search-forward "(transient-define-prefix slender-menu")
+    (goto-char (match-beginning 0))
+    (let (keys)
+      (named-let walk ((form (read (current-buffer))))
+        (cond ((vectorp form) (mapc #'walk form))
+              ((and (consp form) (stringp (car form)) (stringp (car-safe (cdr-safe form))))
+               (push (car form) keys))
+              ((proper-list-p form) (mapc #'walk form))))
+      (should (> (length keys) 50))
+      (should (equal (sort (copy-sequence keys) #'string<)
+                     (sort (delete-dups keys) #'string<))))))
+
+(ert-deftest slender-diagnostics-show-in-a-file-nobody-trusts ()
+  "Flymake asks for trust, and `trusted-content' is nil by default."
+  (let ((file (make-temp-file "slender" nil ".lean" "def x := y\n"))
+        (trusted-content nil))
+    (unwind-protect
+        (with-current-buffer (find-file-noselect file)
+          (let ((slender-diagnostics-ui 'flymake)
+                (slender-diag--items
+                 (list (list :severity 1 :message "no y"
+                             :range '(:start (:line 0 :character 9) :end (:line 0 :character 10))))))
+            (flymake-mode -1)
+            (slender-diag-enable)
+            (flymake-start)
+            (should (equal '("no y") (mapcar (lambda (d) (string-trim (flymake-diagnostic-text d)))
+                                                 (flymake-diagnostics)))))
+          (set-buffer-modified-p nil)
+          (kill-buffer))
+      (delete-file file))))

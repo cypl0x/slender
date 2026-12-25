@@ -69,6 +69,10 @@
   (setq slender-diag--report report-fn)
   (slender-diag--report-now))
 
+;; Newer versions of Flymake run a backend in an untrusted file only when it is marked safe, and
+;; no file is trusted by default.  This one runs nothing: it shows what the server has sent.
+(put 'slender-diag-backend 'flymake-always-safe t)
+
 (defun slender-diag--add-marks (items)
   "Show fringe checkmarks for the finished proofs among ITEMS."
   (dolist (d items)
