@@ -257,11 +257,20 @@ def encode (text : FileMap) (toks : Array Tok) : Array Nat := Id.run do
     lastCol := s.character
   return data
 
+/-- Where a token of Lean's own stands. Lean 4.37 records the range, versions before it the syntax;
+slender is built for the Lean of each project, so both have to compile. -/
+private def rangeOf (t : LeanSemanticToken) : Option Syntax.Range := by
+  first
+  | exact some t.range
+  | exact t.stx.getRange?
+
 /-- All tokens of one command, overlaps resolved. -/
 def commandTokens (text : FileMap) (s : Snapshots.Snapshot) : Array Tok := Id.run do
   let mut toks : Array Tok := #[]
   for t in collectSyntaxBasedSemanticTokens text s.stx do
-    toks := push? toks (Tok.ofStx? t.stx t.type.toNat 0 t.priority)
+    if let some r := rangeOf t then
+      toks := toks.push { start := r.start.byteIdx, stop := r.stop.byteIdx
+                          type := t.type.toNat, mods := 0, prio := t.priority }
   toks := syntaxTokens s.stx toks
   toks := infoTokens s.infoTree toks
   return resolveOverlaps toks

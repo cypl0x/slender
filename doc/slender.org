@@ -737,7 +737,7 @@ What slender does not do, so that you need not find out the hard way.
 - JavaScript widgets appear as text.
 - Lean's interpreter limits what a recording or watch can see across files.
 - Verified means accepted by the elaborator within a budget. See [[#verified][What verified means]].
-- It was developed and tested on Linux with Lean 4.35. Mathlib has not been tested. Large files were
+- It was developed and tested on Linux with Lean 4.35 to 4.37. Mathlib has not been tested. Large files were
   measured on core Lean sources of up to 5427 lines.
 
 * Index

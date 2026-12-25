@@ -6,7 +6,8 @@ toolchain) unless tagged. [U] = unverified, from memory or a thin secondary sour
 
 * Environment
 - Emacs 32.0.50 pgtk, native-comp, native JSON, threads, tree-sitter. Doom with Vertico and Corfu.
-- Lean 4.35.0 (latest stable on 2026-11-05, 4.36.0-rc2 is pre-release) from nixpkgs.
+- Lean 4.37.1 (latest stable on 2026-12-25, 4.38.0-rc2 is pre-release) from nixpkgs. The findings
+  below were read from 4.35.0.
   The upstream flake exposes dev shells only ("Not intended for end users"), no packages.
 
 * Findings

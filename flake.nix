@@ -4,9 +4,13 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    # Lean alone comes from here: nixos-unstable is behind, and this revision of nixpkgs has
+    # Lean 4.37.1 prebuilt in cache.nixos.org. Drop the input once the channel has caught up.
+    nixpkgs-lean.url = "github:NixOS/nixpkgs/623fa923d2dd99177c30c5e256ca54cceb82f32e";
+
     # Reference sources for research. Pinned by flake.lock, never built.
-    # Tag must match pkgs.lean4.version so that source reading matches the binary.
-    ref-lean4 = { url = "github:leanprover/lean4/v4.35.0"; flake = false; };
+    # Tag must match lean4.version so that source reading matches the binary.
+    ref-lean4 = { url = "github:leanprover/lean4/v4.37.1"; flake = false; };
     ref-vscode-lean4 = { url = "github:leanprover/vscode-lean4"; flake = false; };
     ref-lean4-mode = { url = "github:leanprover-community/lean4-mode"; flake = false; };
     ref-nael = { url = "git+https://codeberg.org/mekeor/nael"; flake = false; };
@@ -25,6 +29,7 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       lib = nixpkgs.lib;
+      lean4 = inputs.nixpkgs-lean.legacyPackages.${system}.lean4;
 
       refNames = lib.filter (lib.hasPrefix "ref-") (lib.attrNames inputs);
 
@@ -41,7 +46,7 @@
             ./Slender
           ];
         };
-        nativeBuildInputs = [ pkgs.lean4 pkgs.makeWrapper ];
+        nativeBuildInputs = [ lean4 pkgs.makeWrapper ];
         buildPhase = ''
           export HOME=$TMPDIR
           lake build slender
@@ -49,8 +54,8 @@
         installPhase = ''
           install -Dm755 .lake/build/bin/slender $out/bin/slender
           wrapProgram $out/bin/slender \
-            --set-default LEAN_SYSROOT ${pkgs.lean4} \
-            --prefix PATH : ${pkgs.lean4}/bin
+            --set-default LEAN_SYSROOT ${lean4} \
+            --prefix PATH : ${lean4}/bin
         '';
         # Lean's own runtime paths live in the binary and must stay.
         dontStrip = true;
@@ -108,12 +113,12 @@
       };
 
       devShells.${system} = {
-        default = pkgs.mkShell ({ packages = [ pkgs.lean4 ] ++ tools; } // shellEnv);
+        default = pkgs.mkShell ({ packages = [ lean4 ] ++ tools; } // shellEnv);
         # The official toolchain through elan, for Mathlib: Lean refuses .olean files written by
         # another build of Lean, and Mathlib's prebuilt files come from the official one.
         mathlib = pkgs.mkShell ({ packages = [ pkgs.elan ] ++ tools; } // shellEnv);
         # For CI, which has no Emacs of its own: `lake exe tasks check`.
-        ci = pkgs.mkShell { packages = [ pkgs.lean4 pkgs.emacs-nox pkgs.texinfo ]; };
+        ci = pkgs.mkShell { packages = [ lean4 pkgs.emacs-nox pkgs.texinfo ]; };
       };
     };
 }

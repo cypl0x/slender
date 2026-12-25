@@ -61,7 +61,7 @@ def search (env : Environment) (q : String) (limit := 60) : Array (Name × Const
       | .inType t => mentions c.type t || nameHas n.toString t.toString.toLower
       | .inName s => nameHas n.toString s
   let mut hits : Array (Name × ConstantInfo) := #[]
-  for (n, c) in env.constants.map₁.toList do
+  for (n, c) in env.constants.map₁ do
     if matches? n c then hits := hits.push (n, c)
   for (n, c) in env.constants.map₂.toList do
     if matches? n c then hits := hits.push (n, c)

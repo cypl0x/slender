@@ -84,7 +84,7 @@ private def fieldsOf (env : Environment) (n : Name) : MetaM (Array String) := do
 
 private def instancesOf (env : Environment) (n : Name) : Array Name :=
   if !isClass env n then #[] else
-  (instanceExtension.getState env).instanceNames.foldl (init := #[]) fun (acc : Array Name) name (entry : InstanceEntry) =>
+  (instanceExtension.getState env).instanceNames.toList.foldl (init := #[]) fun (acc : Array Name) ((name, entry) : Name × InstanceEntry) =>
     match entry.keys[0]? with
     | some (DiscrTree.Key.const c _) => if c == n then acc.push name else acc
     | _ => acc

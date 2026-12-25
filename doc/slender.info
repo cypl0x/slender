@@ -1065,9 +1065,9 @@ What slender does not do, so that you need not find out the hard way.
      files.
    • Verified means accepted by the elaborator within a budget.  See
      *note What verified means: What verified means.
-   • It was developed and tested on Linux with Lean 4.35.  Mathlib has
-     not been tested.  Large files were measured on core Lean sources of
-     up to 5427 lines.
+   • It was developed and tested on Linux with Lean 4.35 to 4.37.
+     Mathlib has not been tested.  Large files were measured on core
+     Lean sources of up to 5427 lines.
 
 
 File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
@@ -1119,7 +1119,7 @@ Node: Customization38949
 Node: Troubleshooting41824
 Node: Developing slender42955
 Node: Limits43592
-Node: Index44301
+Node: Index44308
 
 End Tag Table
 

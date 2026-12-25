@@ -179,7 +179,7 @@ lake build            # makes .lake/build/bin/slender
 nix build .#slender   # or with Nix, into result/bin/slender
 #+end_src
 
-=lake build= needs Lean 4.35 on the =PATH=; the Nix flake brings its own. A first build took under
+=lake build= needs Lean 4.37 on the =PATH=; the Nix flake brings its own. A first build took under
 seven minutes on an 8-core laptop. A project pinned to another Lean version starts on that version's
 stock server, while slender builds itself for it into =~/.cache/slender= and takes over when done.
 Builds for Lean 4.30 were tested, older versions were not. Set =slender-build-for-pinned-lean= to
@@ -235,7 +235,7 @@ The manual lists every key, command and option.
 :END:
 
 - *New.* Written in the autumn of 2026. It has been used by one person, on Linux, with a development
-  build of Emacs 32 and Lean 4.35. Emacs 30.2 passes the byte-compiler and the unit tests, but has
+  build of Emacs 32 and Lean 4.35 to 4.37. Emacs 30.2 passes the byte-compiler and the unit tests, but has
   not been used day to day. macOS and Windows are untested.
 - *Measured on two Mathlib files only*, three runs each, see [[*Measurements]]. Larger Mathlib
   files and slower machines are untried.

@@ -38,7 +38,7 @@ def similarConstants (env : Environment) (name : String) (max := 6) : Array Stri
   let last := (name.splitOn ".").getLast!
   let limit := if last.length ≤ 3 then 1 else 2
   let mut hits : Array (Nat × String) := #[]
-  for (n, _) in env.constants.map₁.toList do
+  for (n, _) in env.constants.map₁ do
     if n.isInternal then continue
     if let .str _ s := n then
       let d := distance last s limit
