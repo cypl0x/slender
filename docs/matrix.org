@@ -42,7 +42,7 @@ Only vscode-lean4 has user widgets, by running JavaScript. Emacs cannot, short o
 | PIDE feature                        | slender                                      |
 |-------------------------------------+----------------------------------------------|
 | Continuous checking                 | V, from Lean's own worker                    |
-| Parallel, incremental               | V, =Elab.async=, =Language.Lean.process=      |
+| Parallel, incremental               | V, =Elab.async=, =Language.Lean.process=; four proofs of 1.5 s take 1.5 s, an edit after such a step 0.2 s |
 | Checking state in the text          | V, dimming, =slender-progress=                |
 | State panel, several, frozen        | V                                            |
 | Output panel                        | V, in the goal panel                         |

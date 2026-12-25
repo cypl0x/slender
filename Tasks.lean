@@ -27,9 +27,11 @@ def lint (r : Report) : IO Unit := do
 def ert (r : Report) : IO Unit :=
   r.step "ert" <| sh!"emacs --batch -L lisp -l test/slender-tests.el -f ert-run-tests-batch-and-exit"
 
-def leanTests (r : Report) : IO Unit :=
+def leanTests (r : Report) : IO Unit := do
   for t in ["test/TokensTest.lean", "test/ShTest.lean"] do
     r.step t <| sh!"lake env lean {t}"
+  let t := "test/ParallelTest.lean"
+  r.step t <| sh!"lake env lean --run {t}"
 
 /-- Lints the workflows, also for what an attacker could use, and the flake. -/
 def lintProject (r : Report) : IO Unit := do

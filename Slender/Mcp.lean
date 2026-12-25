@@ -16,6 +16,8 @@ open Lean Lsp JsonRpc
 structure Client where
   stdin : IO.FS.Stream
   stdout : IO.FS.Stream
+  /-- Ends the server. -/
+  kill : IO Unit
   nextId : IO.Ref Nat
   /-- Latest diagnostics per URI. -/
   diagnostics : IO.Ref (Std.HashMap String (Array Json))
@@ -252,13 +254,12 @@ private def answer (c : Client) (method : String) (params : Json) : IO (Option J
   | "tools/call" => return some (← callTool c params)
   | _ => return none
 
-/-- Serves MCP on stdin and stdout for the project in the working directory. -/
-partial def run : IO UInt32 := do
-  let self ← IO.appPath
+/-- Starts the server `cmd` for the project in the working directory. -/
+def connect (cmd : String) : IO Client := do
   let child ← IO.Process.spawn {
-    cmd := self.toString, args := #["serve"], stdin := .piped, stdout := .piped, stderr := .inherit }
+    cmd, args := #["serve"], stdin := .piped, stdout := .piped, stderr := .inherit }
   let client : Client := {
-    stdin := .ofHandle child.stdin, stdout := .ofHandle child.stdout
+    stdin := .ofHandle child.stdin, stdout := .ofHandle child.stdout, kill := child.kill
     nextId := ← IO.mkRef 1, diagnostics := ← IO.mkRef {}, docs := ← IO.mkRef {} }
   let root := (← IO.currentDir).toString
   discard <| client.request "initialize" <| json% {
@@ -266,6 +267,11 @@ partial def run : IO UInt32 := do
     capabilities: {lean: {silentDiagnosticSupport: false}},
     initializationOptions: {hasWidgets: false}}
   client.notify "initialized" (json% {})
+  return client
+
+/-- Serves MCP on stdin and stdout for the project in the working directory. -/
+partial def run : IO UInt32 := do
+  let client ← connect (← IO.appPath).toString
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   repeat
@@ -282,7 +288,7 @@ partial def run : IO UInt32 := do
             ("error", json% {code: -32601, message: "method not found"})]
       stdout.putStrLn reply.compress
       stdout.flush
-  child.kill
+  client.kill
   return 0
 
 end Slender.Mcp

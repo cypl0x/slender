@@ -33,7 +33,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Lazy trace expansion                         | drive:proof2                                              |
 | User widgets (JS)                            | drive:proof2                                              |
 | Continuous checking                          | drive:basic                                               |
-| Parallel, incremental                        | task:bench                                                |
+| Parallel, incremental                        | task:check, task:bench                                    |
 | Checking state in the text                   | ert:slender-progress-overlay-lifecycle                    |
 | State panel, several, frozen                 | drive:nav                                                 |
 | Output panel                                 | drive:proof2                                              |
