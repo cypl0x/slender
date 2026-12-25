@@ -45,6 +45,8 @@
 
 ;;; RPC session
 
+(defvar-local slender-rpc-last-id nil "Id of the newest RPC call.")
+
 (defun slender-server-p ()
   "Return non-nil when this buffer talks to `slender serve'.
 The stock Lean server answers everything standard; only `slender serve'
@@ -127,7 +129,6 @@ nothing: it would quit."
                           (slender-rpc-call method params pos on-ok on-err t)))
                        (on-err (funcall on-err e)))))))))))))
 
-(defvar-local slender-rpc-last-id nil "Id of the newest RPC call.")
 
 ;;; Tagged text
 

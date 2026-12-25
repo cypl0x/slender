@@ -14,12 +14,13 @@ def lispFiles : IO (List String) := do
   let entries ← System.FilePath.readDir "lisp"
   return (entries.toList.map (·.path.toString)).filter (·.endsWith ".el")
 
-/-- Byte-compiles all Lisp with warnings as failures. -/
+/-- Byte-compiles all Lisp with warnings as failures. Each file gets an Emacs of its own, as in a
+package manager: in a common one, what a file forgot to declare may come from one before it, in an
+order that differs between systems. -/
 def lint (r : Report) : IO Unit := do
-  let files ← lispFiles
-  r.step "byte-compile" <|
-    sh!"emacs --batch -L lisp --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile {files}"
-  for f in files do
+  for f in (← lispFiles).mergeSort do
+    r.step s!"byte-compile {f}" <|
+      sh!"emacs --batch -L lisp --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile {f}"
     let elc := f ++ "c"
     if ← System.FilePath.pathExists elc then IO.FS.removeFile elc
 
