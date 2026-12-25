@@ -24,6 +24,7 @@
 (require 'slender-diag)
 
 (declare-function slender--source-root "slender")
+(declare-function slender--code "slender-craft")
 
 (defcustom slender-koans-directory "~/slender-koans/"
   "Where your copies of the exercises are."
@@ -283,9 +284,10 @@ With a prefix argument, CHOOSE the koan.  Your copies are kept in
            (setq slender-koans--hint (1+ n))
            (message "Hint %d of %d: %s" (1+ n) (length hints) (nth n hints)))
           ((y-or-n-p "There are no more hints.  Show a solution? ")
+           (require 'slender-craft)
            (let ((text (slender-koans--solution source)))
              (with-current-buffer (get-buffer-create "*slender-koan-solution*")
-               (let ((inhibit-read-only t)) (erase-buffer) (insert text))
+               (let ((inhibit-read-only t)) (erase-buffer) (insert (slender--code text)))
                (goto-char (point-min))
                (special-mode)
                (display-buffer (current-buffer)))))

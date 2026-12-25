@@ -817,6 +817,20 @@ def scenarios : List (String × List Step) := [
     .key "BackSpace", .type "4", .until_ "(with-current-buffer \"01-equality.lean\" (equal slender-koans--state '(solved)))", .wait 300, .shot "k3-solved",
     ctrl "c", .chord ["alt"] "n", .until_ "(with-current-buffer \"02-functions.lean\" (car slender-koans--state))",
     .expect "(list (buffer-name (window-buffer (selected-window))) (slender-koans--solved))" ["02-functions.lean", "01-equality.lean"]]),
+  -- Every other koan, solved as one who gives up: all hints, then the solution copied over.
+  ("koansall",
+    let koan (name : String) (hints : Nat) : List Step :=
+      let state (s : String) := .until_ s!"(with-current-buffer \"{name}.lean\" {s})"
+      [state "(eq 'open (car slender-koans--state))"]
+      ++ (List.replicate (hints + 1) [ctrl "c", .chord ["alt"] "h", .wait 200]).flatten
+      ++ [.type "y", .until_ "(get-buffer-window \"*slender-koan-solution*\")", .wait 200, .shot s!"k-{name}",
+        ctrl "x", .type "o", ctrl "x", .type "h", .chord ["alt"] "w", ctrl "x", .type "o", ctrl "x", .type "h", .key "BackSpace", ctrl "y",
+        state "(equal slender-koans--state '(solved))", ctrl "x", .type "1", ctrl "c", .chord ["alt"] "n", .wait 300]
+    [settled, .chord ["alt"] "x", .wait 300, .type "slender-koans", .key "Return"]
+    ++ koan "01-equality" 2 ++ koan "02-functions" 2 ++ koan "03-cases" 2 ++ koan "04-recursion" 2
+    ++ koan "05-implication" 2 ++ koan "06-and-or" 2 ++ koan "07-exists" 2 ++ koan "08-rewriting" 3
+    ++ koan "09-induction" 3 ++ koan "10-automation" 1 ++ koan "11-together" 2
+    ++ [.expect "(list (length (slender-koans--solved)) (current-message))" ["11 ", "All 11 koans are solved"], .shot "k4-all"]),
   ("graph", [settled, ctrl "c", ctrl "x", .type "g", .until_ "(get-buffer \"*slender-graph*\")", .wait 300, .shot "e4-graph",
     .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))",
     -- The node of `magic`, as drawn in the screenshot above.
@@ -1405,6 +1419,13 @@ def doomCommands (r : Report) : IO Unit := do
     .expect (text "*slender-search*") ["4 match(es) of $a + 0"], .type "q", .wait 500]
     ++ edit "search.lean" ++ leader "cq" ++ answer "$a + 0" ++ answer "$a" ++ [.wait 2500, .type "!", .wait 1500,
     .expect (text "search.lean") ["(x * y) + (y)", "s ++ \\\"x + 0\\\""]]
+    -- Last, as `:e' is relative to the file shown.
+    ++ leader "L" ++ [.until_ "(with-current-buffer \"01-equality.lean\" (equal slender-koans--state '(open . 2)))", .wait 500, .shot "dc12-koan",
+    .type "cwrfl", .key "Escape", .until_ "(with-current-buffer \"01-equality.lean\" (equal slender-koans--state '(open . 1)))",
+    .type "/sorry", .key "Return", .type "cw4", .key "Escape",
+    .until_ "(with-current-buffer \"01-equality.lean\" (equal slender-koans--state '(solved)))", .wait 300, .shot "dc13-solved",
+    ctrl "c", .chord ["alt"] "n", .until_ "(with-current-buffer \"02-functions.lean\" (equal slender-koans--state '(open . 2)))",
+    .expect "(buffer-name (window-buffer (selected-window)))" ["02-functions.lean"]]
   let s ← startSession "test/doom-module-init.el" "test/craft.lean"
     env (bare := false) (extra := [s!"--init-directory={emacsDir}"]) (prefixCmd := (← desktopEnv (withLean := true)))
   try

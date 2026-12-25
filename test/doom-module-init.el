@@ -3,6 +3,7 @@
 ;; SPDX-License-Identifier: MIT
 
 ;; Loaded after Doom's own init.  It adds nothing to the configuration under test.
+(setq slender-koans-directory (make-temp-file "slender-koans" t))
 (require 'server)
 (setq server-name "drive")
 (server-start)

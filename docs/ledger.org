@@ -49,7 +49,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Unsaved edits through imports                | task:multi                                                |
 | Visibility-driven checking                   | task:visible, ert:slender-doc-visible-limit               |
 | Prover-language debugger                     | drive:trace, drive:tracing, drive:log, ert:slender-trace-splits-steps-from-output |
-| Koans                                        | drive:koans, ert:slender-koans-are-exercises-with-a-solution |
+| Koans                                        | drive:koans, drive:koansall, ert:slender-koans-are-exercises-with-a-solution |
 | Document preview                             | drive:eval, drive:verso, ert:slender-preview-reads-the-text-without-a-server                                             |
 | Semantic selection                           | ert:slender-selection-chain                               |
 | Live "checking here" colouring               | ert:slender-progress-overlay-lifecycle                    |
