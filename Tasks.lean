@@ -791,6 +791,15 @@ def scenarios : List (String × List Step) := [
     .chord ["alt"] "x", .wait 300, .type "slender-download", .key "Return",
     .until_ "(with-current-buffer \"sample.lean\" (and slender--attached (slender-server-p)))", settled, .wait 500, .shot "o1-server",
     .expect "(prin1-to-string (list slender-program (process-command (slender-conn-process (buffer-local-value 'slender--conn (get-buffer \"sample.lean\"))))))" ["slender/servers/slender-", "serve"]]),
+  ("verso", [settled, ctrl "c", ctrl "o", .until_ "(get-buffer \"*slender-preview*\")", .wait 700, .shot "v0-verso",
+    .expect "(with-current-buffer \"*slender-preview*\" (buffer-substring-no-properties (point-min) (point-max)))"
+      ["Points of a plane", "documented in Verso, with strong words, a link and", "• Pt is the type", "Pt.y (self : Pt) : Nat", "How far up; see Nat.succ.",
+       "Mirrors p at the diagonal. A 2 * 3 is no emphasis.", "example : Nat := 1 + 1", "A second part", "Pt.flip ⟨1, 2⟩ evaluates"],
+    -- Semantic colours, in signatures and in what the text quotes.
+    .expect "(with-current-buffer \"*slender-preview*\" (goto-char (point-min)) (search-forward \"Pt.flip (\") (prin1-to-string (get-text-property (match-beginning 0) 'face)))" ["slender-"],
+    -- TAB to the declarations and the link, RET to the source.
+    .chord ["alt"] ">", .chord ["shift"] "Tab", .wait 200, .key "Return", .wait 500, .shot "v1-source",
+    .expect "(with-selected-window (selected-window) (list (buffer-name) (buffer-substring-no-properties (pos-bol) (pos-eol))))" ["verso.lean", "theorem Pt.flip_twice"]]),
   ("graph", [settled, ctrl "c", ctrl "x", .type "g", .until_ "(get-buffer \"*slender-graph*\")", .wait 300, .shot "e4-graph",
     .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))",
     -- The node of `magic`, as drawn in the screenshot above.
@@ -972,6 +981,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "holes" then "test/holes.lean"
     else if name == "imports" then "test/imports.lean"
     else if name == "lint" then "test/lint.lean"
+    else if name == "verso" then "test/verso.lean"
     else if name == "clause" then "test/clause.lean"
     else if name == "normal" then "test/normal.lean"
     else if name == "search" || name == "searchproject" || name == "replaceproject" then "test/search.lean"

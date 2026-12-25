@@ -14,7 +14,9 @@
 
 (require 'cl-lib)
 (require 'comint)
+(require 'text-property-search)
 (require 'slender-panel)
+(require 'slender-hover)
 
 (declare-function slender--dependents "slender")
 (declare-function slender-lake-command "slender-craft")
@@ -236,51 +238,98 @@ buffer is not changed: the lines exist only in a private copy."
 (defface slender-preview-decl '((t :inherit (fixed-pitch font-lock-function-name-face)))
   "Declarations in the preview." :group 'slender-faces)
 
+(define-button-type 'slender-preview-source
+  ;; Only for what has no colour of its own: a face given here would hide the tokens.
+  'face 'default 'follow-link t 'help-echo "RET: go to the source")
+
+(defvar-keymap slender-preview-mode-map
+  :parent (make-composed-keymap button-buffer-map special-mode-map))
+
+(define-derived-mode slender-preview-mode special-mode "Preview"
+  "The documentation of a Lean file.  TAB goes to the next declaration or link."
+  (setq-local word-wrap t truncate-lines nil))
+
 (defun slender-preview--strip (text)
   "Remove the comment delimiters of doc comment TEXT."
   (string-trim (replace-regexp-in-string "\\`/-[-!]\\|-/\\'" "" text)))
 
-(defun slender-preview--heading (line)
-  "Return LINE with a Markdown heading rendered, or as it is."
-  (if (string-match "\\`\\(#+\\) +\\(.*\\)" line)
-      (let ((level (length (match-string 1 line))))
-        (propertize (match-string 2 line)
-                    'face (list :inherit 'bold :height (max 1.0 (- 1.5 (* 0.15 level))))))
-    line))
+(defun slender-preview--local ()
+  "Return what this buffer documents, read from its text, as the server would.
+Nothing is resolved in it, and Verso stays as it is written."
+  (let (items)
+    (save-excursion
+      (goto-char (point-min))
+      (while (re-search-forward "^[ \t]*\\(/-[-!]\\)" nil t)
+        (let* ((beg (match-beginning 1))
+               (module (eq (char-before) ?!))
+               (end (progn (search-forward "-/" nil t) (point))))
+          (unless module (forward-line 1))
+          (push (list :line (1- (line-number-at-pos (if module beg nil) t))
+                      :code (if module ""
+                              (string-trim (buffer-substring-no-properties (pos-bol) (pos-eol))))
+                      :doc (slender-preview--strip (buffer-substring-no-properties beg end)))
+                items))))
+    (nreverse items)))
+
+(defun slender-preview--dress ()
+  "Size the headings of the buffer and make its links buttons."
+  (goto-char (point-min))
+  (while-let ((m (text-property-search-forward 'slender-heading)))
+    (let ((size (max 1.0 (- 1.6 (* 0.15 (prop-match-value m))))))
+      (add-face-text-property (prop-match-beginning m) (prop-match-end m) (list :height size))))
+  (goto-char (point-min))
+  (while-let ((m (text-property-search-forward 'slender-url)))
+    (let ((url (prop-match-value m)))
+      (make-text-button (prop-match-beginning m) (prop-match-end m)
+                        'face 'link 'follow-link t 'help-echo url
+                        'action (lambda (_) (browse-url url))))))
+
+(defun slender-preview--show (source items decoder)
+  "Show ITEMS, the documentation of the buffer SOURCE, with faces from DECODER."
+  (with-current-buffer (get-buffer-create "*slender-preview*")
+    (let ((inhibit-read-only t))
+      (erase-buffer)
+      (dolist (item items)
+        (let ((line (plist-get item :line)) (code (plist-get item :code)))
+          (unless (string-empty-p code)
+            (let ((beg (point)))
+              (insert (slender-hover-render
+                       (list :code code :spans (plist-get item :spans)) decoder))
+              (unless (plist-get item :spans)
+                (add-face-text-property beg (point) 'slender-preview-decl))
+              (make-text-button beg (point) 'type 'slender-preview-source
+                                'action (lambda (_)
+                                          (pop-to-buffer source)
+                                          (goto-char (point-min))
+                                          (forward-line line))))
+            (insert "\n")))
+        (insert (slender-hover-render
+                 (list :doc (plist-get item :doc) :docSpans (plist-get item :docSpans)) decoder)
+                "\n\n"))
+      (when (null items) (insert "Nothing in this file is documented.\n"))
+      (slender-preview--dress)
+      (goto-char (point-min)))
+    (slender-preview-mode)
+    (pop-to-buffer (current-buffer))))
 
 (defun slender-preview ()
   "Show the documentation of this file as a document.
-RET on a declaration jumps to it."
+The server gives it as Lean elaborated it, Verso included, with every
+documented field and constructor.  TAB moves to the next declaration or
+link and RET follows it.  With a stock server the text of the comments is
+shown."
   (interactive)
-  (let ((source (current-buffer)) (items nil))
-    (save-excursion
-      (goto-char (point-min))
-      (while (re-search-forward "^/-[-!]" nil t)
-        (let* ((beg (match-beginning 0))
-               (module (eq (char-before) ?!))
-               (end (progn (search-forward "-/" nil t) (point)))
-               (decl (unless module
-                       (save-excursion
-                         (forward-line 1)
-                         (cons (point) (buffer-substring-no-properties (point) (pos-eol)))))))
-          (push (list (slender-preview--strip (buffer-substring-no-properties beg end)) decl)
-                items))))
-    (with-current-buffer (get-buffer-create "*slender-preview*")
-      (let ((inhibit-read-only t))
-        (erase-buffer)
-        (pcase-dolist (`(,text ,decl) (nreverse items))
-          (when decl
-            (insert-text-button (cdr decl) 'face 'slender-preview-decl 'follow-link t
-                                'action (let ((pos (car decl)))
-                                          (lambda (_)
-                                            (pop-to-buffer source)
-                                            (goto-char pos))))
-            (insert "\n"))
-          (insert (mapconcat #'slender-preview--heading (split-string text "\n") "\n") "\n\n"))
-        (goto-char (point-min)))
-      (special-mode)
-      (setq-local word-wrap t truncate-lines nil)
-      (pop-to-buffer (current-buffer)))))
+  (let* ((source (current-buffer))
+         (local (lambda () (slender-preview--show source (with-current-buffer source
+                                                           (slender-preview--local))
+                                                  nil))))
+    (if (not (and slender--attached (slender-server-p)))
+        (funcall local)
+      (let ((decoder (slender-tok--decoder slender--conn)) (pos (slender-doc-position)))
+        (slender-doc-flush)
+        (slender-rpc-call "Slender.document" (list :position pos) pos
+                          (lambda (items) (slender-preview--show source (append items nil) decoder))
+                          (lambda (_) (funcall local)))))))
 
 (provide 'slender-live)
 ;;; slender-live.el ends here

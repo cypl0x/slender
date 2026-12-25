@@ -1045,3 +1045,26 @@ FETCHED collects the addresses asked for, SUM is what the sum file says."
 (ert-deftest slender-version-is-that-of-the-package ()
   (require 'lisp-mnt)
   (should (equal slender-version (lm-version (locate-library "slender.el")))))
+
+(defun slender-tests--markdown (text)
+  "Return TEXT rendered as documentation."
+  (slender-hover-render (list :doc text) nil))
+
+(ert-deftest slender-hover-markdown-keeps-literals-and-code ()
+  (pcase-dolist (`(,text ,shown)
+                 '(("2 \\* 3 \\* 4" "2 * 3 * 4") ("a `x \\* y` b" "a x \\* y b")
+                   ("`a *b* c`" "a *b* c") ("*em* and **bold**" "em and bold")
+                   ("# Head *it*" "Head it") ("* one\n* two" "• one\n• two")
+                   ("a * b * c" "a * b * c") ("[it](https://x.org) is" "it is")
+                   ("```lean\n# x *y*\n```" "# x *y*") ("snake\\_case" "snake_case")))
+    (should (equal (substring-no-properties (slender-tests--markdown text)) shown)))
+  (should (equal (get-text-property 0 'slender-url (slender-tests--markdown "[it](https://x.org)"))
+                 "https://x.org"))
+  (should (eql (get-text-property 0 'slender-heading (slender-tests--markdown "## Head")) 2)))
+
+(ert-deftest slender-preview-reads-the-text-without-a-server ()
+  (with-temp-buffer
+    (insert "/-! # Top -/\n\n/-- One. -/\ndef a := 1\n\nstructure S where\n  /-- Two\nlines. -/\n  x : Nat\n")
+    (should (equal (slender-preview--local)
+                   '((:line 0 :code "" :doc "# Top") (:line 3 :code "def a := 1" :doc "One.")
+                     (:line 8 :code "x : Nat" :doc "Two\nlines."))))))

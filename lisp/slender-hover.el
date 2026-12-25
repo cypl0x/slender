@@ -48,17 +48,69 @@ background of a diff mark stays, while the colour of an error gives way."
              (add-face-text-property beg end face)))))
      spans)))
 
+(defface slender-hover-heading '((t :inherit bold))
+  "Headings in documentation."
+  :group 'slender-faces)
+
+(defun slender-hover--literal-p (pos)
+  "Return non-nil when the character at POS is text, whatever Markdown makes of it."
+  (or (get-text-property pos 'slender-literal)
+      (let ((face (get-text-property pos 'face)))
+        (memq 'slender-hover-code (if (listp face) face (list face))))))
+
+(defun slender-hover--mark (regexp eol face)
+  "Give the text that REGEXP marks up to EOL its FACE, and delete the marks.
+Group 1 is the text with its marks and group 2 the text.  A group 3 is
+the address of a link."
+  (save-excursion
+    (while (re-search-forward regexp eol t)
+      (if (slender-hover--literal-p (match-beginning 1))
+          (goto-char (1+ (match-beginning 1)))
+        (let ((beg (match-beginning 1)) (from (match-beginning 2))
+              (to (copy-marker (match-end 2))) (end (match-end 1))
+              (url (match-string-no-properties 3)))
+          (add-face-text-property from to face t)
+          (when url (put-text-property from to 'slender-url url))
+          (delete-region to end)
+          (delete-region beg from)
+          (goto-char to))))))
+
+(defun slender-hover--line (eol)
+  "Render the Markdown between point and the marker EOL."
+  (cond
+   ((looking-at "\\(#+\\) +")
+    (let ((level (- (match-end 1) (match-beginning 1))))
+      (replace-match "")
+      (add-face-text-property (point) eol 'slender-hover-heading t)
+      (put-text-property (point) eol 'slender-heading level)))
+   ((looking-at " *\\([*-]\\) +[^ \n]")
+    (replace-match "•" t t nil 1)))
+  (goto-char (pos-bol))
+  ;; Code first, then what is escaped: nothing in either is a mark.
+  (slender-hover--mark "\\(`\\([^`\n]+\\)`\\)" eol 'slender-hover-code)
+  (save-excursion
+    (while (re-search-forward "\\\\[][!-/:-@\\^_`{-~]" eol t)
+      (unless (slender-hover--literal-p (match-beginning 0))
+        (delete-region (match-beginning 0) (1+ (match-beginning 0)))
+        (put-text-property (1- (point)) (point) 'slender-literal t))))
+  (slender-hover--mark "\\(\\[\\([^]\n]+\\)\\](\\([^) \n]+\\))\\)" eol 'link)
+  (slender-hover--mark "\\(\\*\\*\\([^\n]+?\\)\\*\\*\\)" eol 'bold)
+  (slender-hover--mark "\\(?:^\\|[^[:alnum:]*]\\)\\(\\*\\([^* \n][^*\n]*\\)\\*\\)" eol 'italic))
+
 (defun slender-hover--markdown (beg)
   "Render the Markdown of the docstring from BEG to the end of the buffer.
 Faces are on characters, so tokens painted earlier survive deleting markers."
   (goto-char beg)
-  (let ((fenced nil))
+  (let ((fence nil))
     (while (not (eobp))
       (cond
-       ((looking-at "^```[[:alnum:]]*$")
-        (setq fenced (not fenced))
+       ((and (looking-at " *\\(```+\\)[^`\n]*$")
+             (or (not fence) (equal fence (match-string 1))))
+        (setq fence (unless fence (match-string 1)))
         (delete-region (pos-bol) (min (point-max) (1+ (pos-eol)))))
-       (fenced (forward-line 1))
+       (fence
+        (add-face-text-property (pos-bol) (pos-eol) 'slender-hover-code t)
+        (forward-line 1))
        ((looking-at "^\\*\\*\\*$")
         (replace-match (propertize (make-string 40 ?─) 'face 'slender-hover-rule))
         (forward-line 1))
@@ -67,20 +119,7 @@ Faces are on characters, so tokens painted earlier survive deleting markers."
         (forward-line 1))
        (t
         (let ((eol (copy-marker (pos-eol))))
-          (dolist (mark '(("`\\([^`\n]+\\)`" slender-hover-code)
-                          ("\\*\\*\\([^*\n]+\\)\\*\\*" bold)
-                          ("\\(?:^\\|[ (]\\)\\(\\*\\([^* \n][^*\n]*\\)\\*\\)" italic)))
-            (save-excursion
-              (while (re-search-forward (car mark) eol t)
-                (let ((group (if (match-beginning 2) 2 1))
-                      (outer (if (match-beginning 2) 1 0)))
-                  (add-face-text-property (match-beginning group) (match-end group)
-                                          (cadr mark) t)
-                  (let ((text-end (copy-marker (match-end group))) (close (match-end outer)))
-                    (delete-region text-end close)
-                    (delete-region (if (= outer 1) (match-beginning 1) (match-beginning 0))
-                                   (match-beginning group))
-                    (goto-char text-end))))))
+          (slender-hover--line eol)
           (goto-char eol)
           (forward-line 1)))))))
 

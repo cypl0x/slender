@@ -228,8 +228,12 @@ does for OCaml.
 
 =slender-input-show= says how to type the character at point.
 
-=slender-preview= shows the documentation of the file as a document. It shows docstrings, and
-does not render Verso.
+=slender-preview= shows the documentation of the file as a document: module documentation, and
+every documented declaration, field and constructor with its signature. The server takes it from
+Lean, so docstrings in Verso appear as Lean elaborated them, and code has its semantic colours.
+=TAB= moves to the next declaration or link, and =RET= follows it. With a stock server the text of the
+comments is shown, and Verso stays as it is written. Documents written with the Verso library
+itself, as a manual or a blog, are not rendered.
 
 =slender-rename= (=C-c C-r=) renames a symbol throughout the project.
 

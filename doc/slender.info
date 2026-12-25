@@ -376,8 +376,14 @@ merlin does for OCaml.
 
    ‘slender-input-show’ says how to type the character at point.
 
-   ‘slender-preview’ shows the documentation of the file as a document.
-It shows docstrings, and does not render Verso.
+   ‘slender-preview’ shows the documentation of the file as a document:
+module documentation, and every documented declaration, field and
+constructor with its signature.  The server takes it from Lean, so
+docstrings in Verso appear as Lean elaborated them, and code has its
+semantic colours.  ‘TAB’ moves to the next declaration or link, and
+‘RET’ follows it.  With a stock server the text of the comments is
+shown, and Verso stays as it is written.  Documents written with the
+Verso library itself, as a manual or a blog, are not rendered.
 
    ‘slender-rename’ (‘C-c C-r’) renames a symbol throughout the project.
 
@@ -1132,36 +1138,36 @@ Node: Checking10350
 Node: Tiers10886
 Node: Unsaved edits across files11322
 Node: Reading and navigating11793
-Node: Proving13505
-Node: Semantic tokens in the echo area and the panel14966
-Node: The goal panel16187
-Node: Writing proofs17865
-Node: Fixing errors22595
-Node: Is the statement any good?23466
-Node: Testing statements23933
-Node: Hardening proofs25275
-Node: Minimizing proofs25813
-Node: Running code26185
-Node: Evaluating26806
-Node: Watches27185
-Node: Recording a run27817
-Node: Logpoints29137
-Node: Reviewing changes29430
-Node: Semantic diff29883
-Node: Trust30741
-Node: Performance31456
-Node: Projects and files32575
-Node: Working with other packages38456
-Node: Completion and search38740
-Node: Diagnostics39079
-Node: Org39376
-Node: Doom Emacs (1)39660
-Node: AI agents40294
-Node: Customization40831
-Node: Troubleshooting43894
-Node: Developing slender45025
-Node: Limits45662
-Node: Index46378
+Node: Proving13934
+Node: Semantic tokens in the echo area and the panel15395
+Node: The goal panel16616
+Node: Writing proofs18294
+Node: Fixing errors23024
+Node: Is the statement any good?23895
+Node: Testing statements24362
+Node: Hardening proofs25704
+Node: Minimizing proofs26242
+Node: Running code26614
+Node: Evaluating27235
+Node: Watches27614
+Node: Recording a run28246
+Node: Logpoints29566
+Node: Reviewing changes29859
+Node: Semantic diff30312
+Node: Trust31170
+Node: Performance31885
+Node: Projects and files33004
+Node: Working with other packages38885
+Node: Completion and search39169
+Node: Diagnostics39508
+Node: Org39805
+Node: Doom Emacs (1)40089
+Node: AI agents40723
+Node: Customization41260
+Node: Troubleshooting44323
+Node: Developing slender45454
+Node: Limits46091
+Node: Index46807
 
 End Tag Table
 

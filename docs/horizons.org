@@ -46,7 +46,7 @@ Status: *-* missing, *partly* some of it exists.
 | Describe buffer: docs, source, uses, instances in one | helpful.el              | V, =slender-describe= | yes      |
 | Enlighten: locals of a running function shown inline | CIDER                   | partly: logpoints, trace | IO only |
 | Debugger with restarts                            | SLIME, SLY                 | -       | no                |
-| Literate documents rendered (Verso)               | Agda literate, Org         | partly: docstrings | yes, Verso |
+| Literate documents rendered (Verso)               | Agda literate, Org         | docstrings, Verso ones too | yes, Verso |
 | Linters of the environment (=#lint=)              | checkdoc, package-lint     | V, =slender-lint=: four linters of its own; simp normal form is not among them | Batteries only    |
 
 * Suggested order
