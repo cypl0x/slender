@@ -864,7 +864,7 @@ def scenarios : List (String × List Step) := [
     -- The engine under all of this must reject what is wrong, whatever command comes after.
     let verdict (text : String) :=
       "(with-current-buffer \"harden.lean\" (save-excursion (goto-char (point-min)) (forward-line 6) (let ((pos (slender-doc-position)) got) (slender-rpc-call \"Slender.eval\" (list :position pos :text \"#check 1\" :logpoints (vector (list :line 6 :text \"" ++ text ++ "\")))  pos (lambda (r) (setq got (list :verdict (plist-get r :ok))))) (while (not got) (accept-process-output nil 0.05)) got)))"
-    [.wait 3500, .expect (verdict "  no_such_tactic") [":verdict nil"],
+    [settled, .expect (verdict "  no_such_tactic") [":verdict nil"],
      .expect (verdict "  [apply] simp") [":verdict nil"],
      .expect (verdict "  have _x : 1 = 1 := rfl") [":verdict t"]]
     ++ run 7 ++ run 10 ++ run 14 ++ run 17 ++ [.wait 2500, .shot "g4-harden",
