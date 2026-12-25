@@ -1069,7 +1069,7 @@ def benchSteps (client : String) (settleMs lastLine : Nat) : List Step :=
         .observe "(bench-profile-report)"]
 
 /-- Tasks that test something on their own, for the ledger. -/
-def ledgerTasks : List String := ["bench", "archive-check", "multi", "visible", "mcp", "mcp-agent"]
+def ledgerTasks : List String := ["check", "bench", "archive-check", "multi", "visible", "mcp", "mcp-agent"]
 
 /-- The cells of each row of the Org tables in `text`, without rules and blank first cells. -/
 def tableRows (text : String) : List (List String) :=
