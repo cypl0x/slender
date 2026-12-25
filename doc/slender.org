@@ -69,7 +69,7 @@ updating, because Doom loads compiled copies of the files. See [[#doom][Doom Ema
 :END:
 
 Each release on GitHub has the server for x86_64 and aarch64 Linux and for Apple silicon. When a
-Lean file opens and no server is found, slender offers the one of its own version. =d= downloads it
+Lean file opens and no server is found, slender offers the one of its own version. =y= downloads it
 and =n= leaves it for this session. The command =slender-download= gets it at any time.
 
 The download runs in the background while Lean's own server serves. The archive has to match the

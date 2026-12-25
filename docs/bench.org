@@ -15,7 +15,33 @@ client. All clients byte-compiled. Theme modus-vivendi.
 | eglot          | lean --server |
 | lean4-mode     | lean --server, via lsp-mode, =lsp-semantic-tokens-enable= t |
 
-* Results, range over three runs
+* Lean 4.37.1, 25 December 2026, on a busy machine
+
+The same three runs per client with Lean 4.37.1. Other work kept 5 to 8 of the 8 cores busy, and
+=SynthInstance.lean= has grown to 1477 lines, so compare the columns with each other and not with
+the older table below.
+
+| Metric                                  | slender   | slender-stock | eglot     | lean4-mode |
+|-----------------------------------------+-----------+---------------+-----------+------------|
+| First semantic token on screen, s       | 0.48-0.67 | 0.36-0.55     | 3.92-4.67 | 17.0-18.6 [1] |
+| Longest stall during startup, ms        | 480-667   | 365-552       | 678-1067  | 1884-2392  |
+| Distinct semantic faces at EOF          | 12        | 2             | 0 [2]     | 1          |
+| Semantic chars in window at EOF         | 817       | 199           | 0 [2]     | 118        |
+| Stalls over 16 ms on the way to EOF     | 39-50     | 4-6           | 1-4       | 81-121     |
+| Typing: stalls over 16 ms, of 75 keys   | 9-24      | 10-19         | 22-28     | 32-124     |
+| Typing: longest stall, ms               | 44-48     | 36-65         | 50-66     | 76-176     |
+| Typing: command time p50, ms            | 0.3-0.5   | 0.3-0.4       | 0.1       | 0.3-0.4    |
+| Typing: command time max, ms            | 4-23      | 11-20         | 4-37      | 31-167     |
+
+The stalls on the way to the end of the file looked like a regression, with 4 on Lean 4.35 earlier
+in the month. slender of before the update, on Lean 4.35 and in the same hour, had 33 and 165 of
+them, against 92 and 52 for the new one. In three more pairs of runs, with the order turned round,
+slender had 36, 4 and 11, and the stock server 12, 14 and 3. One build differs from itself by more
+than the two servers do, and stalls came just as often while nothing happened at all. So this
+measures the load of the machine and shows no regression. It does not show that there is none:
+that takes a machine at rest.
+
+* Lean 4.35, results, range over three runs
 
 | Metric                                  | slender   | slender-stock | eglot      | lean4-mode |
 |-----------------------------------------+-----------+---------------+------------+------------|

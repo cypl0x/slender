@@ -106,6 +106,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Scratch buffers, without a file            | V      |
 | Library source, in the project's server    | V      |
 | Projects pinned to another Lean            | V, slender builds itself for that Lean in the background; stock server until then |
+| Prebuilt server, downloaded on request     | V, for x86_64 and aarch64 Linux and Apple silicon, checked against its SHA-256 sum, attested |
 | Stock Lean server as a fallback            | V      |
 | Doctor, error explanations, menu           | V      |
 | Type of each step of a growing selection    | V, =slender-expand-selection= |

@@ -170,7 +170,7 @@ File: slender.info,  Node: The released server,  Next: Which server a project ge
 
 Each release on GitHub has the server for x86_64 and aarch64 Linux and
 for Apple silicon.  When a Lean file opens and no server is found,
-slender offers the one of its own version.  ‘d’ downloads it and ‘n’
+slender offers the one of its own version.  ‘y’ downloads it and ‘n’
 leaves it for this session.  The command ‘slender-download’ gets it at
 any time.
 

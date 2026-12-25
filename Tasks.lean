@@ -94,6 +94,10 @@ def archive (r : Report) (tag : Option String) : IO Unit := do
     r.step "signature" sh!"/usr/bin/codesign --verify --strict {program}"
   else
     r.step "strip" sh!"strip -s -o {program} .lake/build/bin/slender"
+  -- The machine that packs has a Nix store and would not miss what a user's lacks.
+  let links ← if System.Platform.isOSX then sh!"/usr/bin/otool -L {program}".text
+    else sh!"readelf -d {program}".text
+  if (links.splitOn "/nix/store").length > 1 then r.fail s!"{program} needs the Nix store: {links}"
   let sysroot ← sh!"lean --print-prefix".text
   for (source, target) in [("LICENSE", "LICENSE"), ("NOTICE", "NOTICE"),
       ("LICENSES/Apache-2.0.txt", "LICENSES/Apache-2.0.txt"), (sysroot ++ "/LICENSES", "LICENSES/Lean.txt")] do
@@ -777,6 +781,15 @@ def scenarios : List (String × List Step) := [
     .observe "(with-current-buffer (window-buffer (frame-first-window)) (list (buffer-name) (line-number-at-pos) buffer-read-only slender--attached (slender-conn-root slender--conn) (seq-count (lambda (d) (eql 1 (plist-get d :severity))) slender-diag--items) slender-tok-stats (hash-table-count slender--connections)))"]),
   ("pinned", [.wait 45000, .shot "f1-pinned",
     .observe "(with-current-buffer (window-buffer (frame-first-window)) (list major-mode slender--attached slender-tok-stats (and slender--conn (process-command (slender-conn-process slender--conn))) (with-current-buffer \" *slender-stderr*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 700)) (point-max)))))"]),
+  -- No server is there; the archive of a release is, in place of GitHub. Declined, then taken.
+  ("offer", [.wait 3000, .shot "o0-offer",
+    .expect "(prin1-to-string (slender--server-command (slender--root)))" ["lake", "serve"],
+    -- Whoever goes on typing agrees to nothing.
+    .type "de", .wait 300, .expect "(prin1-to-string (list slender-download--asked slender-download--running))" ["(t nil)"],
+    .type "n", .wait 500, .expect "(prin1-to-string (slender-download-program))" ["nil"],
+    .chord ["alt"] "x", .wait 300, .type "slender-download", .key "Return",
+    .until_ "(with-current-buffer \"sample.lean\" (and slender--attached (slender-server-p)))", settled, .wait 500, .shot "o1-server",
+    .expect "(prin1-to-string (list slender-program (process-command (slender-conn-process (buffer-local-value 'slender--conn (get-buffer \"sample.lean\"))))))" ["slender/servers/slender-", "serve"]]),
   ("graph", [settled, ctrl "c", ctrl "x", .type "g", .until_ "(get-buffer \"*slender-graph*\")", .wait 300, .shot "e4-graph",
     .observe "(with-current-buffer \"*slender-graph*\" (buffer-substring-no-properties (point-min) (point-max)))",
     -- The node of `magic`, as drawn in the screenshot above.
@@ -973,6 +986,7 @@ def drive (r : Report) (name : String) : IO Unit := do
   let s ← startSession "test/drive-init.el" file
     (env := if name == "stock" then [("SLENDER_STOCK", "1")]
       else if name == "film" || name == "echo" then [("SLENDER_SHOTS", "1")]
+      else if name == "offer" then [("SLENDER_OFFER", "1")]
       else if name == "pinned" then [("SLENDER_FIND_SERVER", "1")] else [])
     (prefixCmd := if name == "pinned" then desktop else [])
   try
@@ -1011,7 +1025,7 @@ def benchSteps (client : String) (settleMs lastLine : Nat) : List Step :=
         .observe "(bench-profile-report)"]
 
 /-- Tasks that test something on their own, for the ledger. -/
-def ledgerTasks : List String := ["bench", "multi", "visible", "mcp", "mcp-agent"]
+def ledgerTasks : List String := ["bench", "archive-check", "multi", "visible", "mcp", "mcp-agent"]
 
 /-- The cells of each row of the Org tables in `text`, without rules and blank first cells. -/
 def tableRows (text : String) : List (List String) :=

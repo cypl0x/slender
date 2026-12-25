@@ -235,6 +235,17 @@ SHA-256 sum published beside it, and is kept in
        (member (slender--pin-of root) (list nil (car slender-release-lean)))
        (equal (slender--lean-commit root) (cdr slender-release-lean))))
 
+(defun slender-download--ask ()
+  "Ask whether to download the server, in the echo area."
+  ;; A question of a timer would open a dialog, which holds all of Emacs.  The key is `y', since
+  ;; whoever goes on typing begins with `def' or `theorem', and must not agree by that.
+  (let ((use-dialog-box nil))
+    (eq ?y (car (read-multiple-choice
+                 (format "There is no slender server yet.  Download %s from GitHub?"
+                         (slender-download--name))
+                 '((?y "yes" "Download it, check its SHA-256 sum and use it")
+                   (?n "not now" "Stay without it; M-x slender-download does it later")))))))
+
 (defun slender-download-offer (otherwise)
   "Offer to download the server, or call OTHERWISE when that is declined.
 `slender-download-server' may answer for the user."
@@ -246,17 +257,20 @@ SHA-256 sum published beside it, and is kept in
         (slender-download--asked (funcall otherwise))
         (t
          (setq slender-download--asked t)
-         ;; Opening a file does not wait for the answer.
-         (run-with-idle-timer
-          0.3 nil
-          (lambda ()
-            (if (eq ?d (car (read-multiple-choice
-                             (format "There is no slender server yet.  Download %s from GitHub?"
-                                     (slender-download--name))
-                             '((?d "download" "Download it, check its SHA-256 sum and use it")
-                               (?n "not now" "Stay without it; M-x slender-download does it later")))))
-                (slender-download)
-              (funcall otherwise)))))))
+         ;; Opening a file does not wait for the answer, and a file nobody sees asks nothing.
+         (let ((buffer (current-buffer)) timer)
+           (setq timer
+                 (run-with-idle-timer
+                  0.3 t
+                  (lambda ()
+                    (cond ((not (buffer-live-p buffer))
+                           (cancel-timer timer)
+                           (setq slender-download--asked nil))
+                          ((and (get-buffer-window buffer 'visible)
+                                (not (active-minibuffer-window)))
+                           (cancel-timer timer)
+                           (if (slender-download--ask) (slender-download)
+                             (funcall otherwise)))))))))))
 
 (provide 'slender-download)
 ;;; slender-download.el ends here

@@ -104,5 +104,6 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Scratch buffers, without a file              | drive:scratch                                             |
 | Library source, in the project's server      | drive:jump, ert:slender-library-files-join-the-project    |
 | Projects pinned to another Lean              | drive:pinned, ert:slender-pin-rebuilds-for-new-sources    |
+| Prebuilt server, downloaded on request       | drive:offer, task:archive-check, ert:slender-download-checks-unpacks-and-uses-the-server |
 | Stock Lean server as a fallback              | drive:stock                                               |
 | Doctor, error explanations, menu             | drive:help                                                |

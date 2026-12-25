@@ -178,7 +178,8 @@ When you open a Lean file and there is no server yet, slender offers to download
 =M-x slender-download= does the same at any time, and =slender-download-server= says whether it is
 offered (=ask=), fetched without asking (=t=) or neither (=nil=).
 
-- There are archives for x86_64 and aarch64 Linux and for Apple silicon.
+- There are archives for x86_64 and aarch64 Linux with glibc 2.27 or later, and for Apple silicon
+  with macOS 14 or later.
 - The server is for Lean 4.37.1 as elan installs it. Lean refuses the compiled files of any other
   build, so the offer is not made for another version, nor for the Lean of nixpkgs. slender builds
   itself for these, see below.
