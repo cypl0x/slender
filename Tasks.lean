@@ -17,15 +17,15 @@ def lispFiles : IO (List String) := do
 /-- Byte-compiles all Lisp with warnings as failures. Each file gets an Emacs of its own, as in a
 package manager: in a common one, what a file forgot to declare may come from one before it, in an
 order that differs between systems. -/
-def lint (r : Report) : IO Unit := do
+def lint (r : Report) (emacs : String := "emacs") : IO Unit := do
   for f in (← lispFiles).mergeSort do
     r.step s!"byte-compile {f}" <|
-      sh!"emacs --batch -L lisp --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile {f}"
+      sh!"{emacs} --batch -L lisp --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile {f}"
     let elc := f ++ "c"
     if ← System.FilePath.pathExists elc then IO.FS.removeFile elc
 
-def ert (r : Report) : IO Unit :=
-  r.step "ert" <| sh!"emacs --batch -L lisp -l test/slender-tests.el -f ert-run-tests-batch-and-exit"
+def ert (r : Report) (emacs : String := "emacs") : IO Unit :=
+  r.step "ert" <| sh!"{emacs} --batch -L lisp -l test/slender-tests.el -f ert-run-tests-batch-and-exit"
 
 def leanTests (r : Report) : IO Unit := do
   for t in ["test/TokensTest.lean", "test/ShTest.lean"] do
@@ -1134,13 +1134,13 @@ def visibleCheck (r : Report) : IO Unit := do
     s.child.kill
 
 /-- A file outside any project, with a server started as an editor starts it: no Lake variables. -/
-def standalone (r : Report) : IO Unit := do
+def standalone (r : Report) (emacs : String := "emacs") : IO Unit := do
   let dir : System.FilePath := "build/standalone-probe"
   IO.FS.removeDirAll dir <|> pure ()
   IO.FS.createDirAll dir
   IO.FS.writeFile (dir / "lean-toolchain") ""
   IO.FS.writeFile (dir / "one.lean") "def standalone : Nat := 1\n#eval standalone\n"
-  let cmd := (sh!"env -u LEAN_SYSROOT -u LEAN_PATH -u LAKE emacs --batch -l test/standalone.el").argv
+  let cmd := (sh!"env -u LEAN_SYSROOT -u LEAN_PATH -u LAKE {emacs} --batch -l test/standalone.el").argv
     [(dir / "one.lean").toString]
   r.step "standalone file" cmd
 
@@ -1596,6 +1596,14 @@ def allChecks : IO UInt32 := do
   standalone r
   ledger r
   manual r
+  -- The oldest Emacs supported, which the `ci` shell names.
+  match ← IO.getEnv "SLENDER_OLDEST_EMACS" with
+  | some emacs =>
+    r.step "oldest Emacs" <| sh!"{emacs} --version"
+    lint r emacs
+    ert r emacs
+    standalone r emacs
+  | none => IO.println "skipped the oldest Emacs: only in `nix develop .#ci`"
   r.finish
 
 def root : Command where

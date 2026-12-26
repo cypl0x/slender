@@ -9,6 +9,9 @@
     # Drop the input once the channel has caught up.
     nixpkgs-lean.url = "github:NixOS/nixpkgs/623fa923d2dd99177c30c5e256ca54cceb82f32e";
 
+    # The last channel with Emacs 30, the oldest series slender supports.
+    nixpkgs-emacs30.url = "github:NixOS/nixpkgs/nixos-25.11";
+
     # Reference sources for research. Pinned by flake.lock, never built.
     # Tag must match lean4.version so that source reading matches the binary.
     ref-lean4 = { url = "github:leanprover/lean4/v4.37.1"; flake = false; };
@@ -158,7 +161,11 @@
             # another build of Lean, and Mathlib's prebuilt files come from the official one.
             mathlib = pkgs.mkShell ({ packages = [ pkgs.elan ] ++ tools; } // shellEnv);
             # For CI, which has no Emacs of its own: `lake exe tasks check`.
-            ci = pkgs.mkShell { packages = [ lean4 pkgs.emacs-nox ] ++ checkTools; };
+            # It repeats what concerns Emacs with the oldest one supported.
+            ci = pkgs.mkShell {
+              packages = [ lean4 pkgs.emacs-nox ] ++ checkTools;
+              SLENDER_OLDEST_EMACS = lib.getExe' inputs.nixpkgs-emacs30.legacyPackages.${system}.emacs30-nox "emacs";
+            };
             # For the archives of a release: `lake exe tasks archive`, in a clean checkout. No C
             # compiler: the official Lean links with its own, against an old glibc.
             release = pkgs.mkShellNoCC {
