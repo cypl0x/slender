@@ -85,7 +85,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Macro and notation expansion, step by step   | drive:expand                                              |
 | Tests of a file, with output accepted        | drive:guards                                              |
 | Per-line verification gutter                 | drive:craft, ert:slender-marks-reconcile                  |
-| Counterexamples                              | drive:proof2                                              |
+| Counterexamples                              | drive:refute, drive:proof2                                              |
 | Binding-aware fontification                  | drive:basic                                               |
 | Fixes elaborated before they are offered     | drive:fix                                                 |
 | Next step search, each with its result goal  | drive:step                                                |

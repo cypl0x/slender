@@ -525,6 +525,16 @@ seconds at a ‘sorry’ or an error the panel searches for a way to finish,
 among ‘simp_all’, ‘omega’, ‘grind’, ‘exact?’ and others.  For arithmetic
 goals it can also show a counterexample.
 
+   A theorem that is false is marked before you try to prove it: when
+checking is done and you pause, slender tries small values for the
+variables of each theorem whose proof is missing or broken, and writes
+‘✗ false for a = 0, b = 1’ behind its first line.  Lean's kernel has
+checked each one, so what is marked is false.  No mark says nothing: the
+statement must be decidable for the values tried, so most about real
+numbers or with ‘∃’ are out of reach, and ‘example’ is not looked at.
+The search takes at most half a second for each theorem, in the server.
+‘slender-refute’ set to nil turns it off.
+
 
 File: slender.info,  Node: Writing proofs,  Prev: The goal panel,  Up: Proving
 
@@ -1125,6 +1135,8 @@ Option                            Default               Meaning
 ‘slender-watch-max-length’        4000                  Longest value of a watch that is kept
 ‘slender-panel-max-pieces’        2000                  Most printed pieces that get semantic tokens
 ‘slender-lens-width’              70                    Longest goal in a lens
+‘slender-refute’                  t                     Mark theorems with a counterexample
+‘slender-refute-delay’            0.8                   Seconds of rest before they are looked for
 ‘slender-graph-limit’             150                   Most declarations drawn
 ‘slender-query-timeout’           15                    Seconds to wait for a theorem search
 ‘slender-trace-seconds’           10                    Longest recording
@@ -1226,34 +1238,34 @@ Node: Reading and navigating12857
 Node: Proving16256
 Node: Semantic tokens in the echo area and the panel17717
 Node: The goal panel18938
-Node: Writing proofs20616
-Node: Fixing errors25346
-Node: Is the statement any good?26217
-Node: Testing statements26684
-Node: Hardening proofs28026
-Node: Minimizing proofs28564
-Node: Running code28936
-Node: Evaluating29557
-Node: Watches29936
-Node: Recording a run30568
-Node: Logpoints31888
-Node: Reviewing changes32181
-Node: Semantic diff32703
-Node: Trust33561
-Node: The whole project34302
-Node: Performance35624
-Node: Projects and files36743
-Node: Working with other packages42624
-Node: Completion and search42908
-Node: Diagnostics43247
-Node: Org43544
-Node: Doom Emacs (1)43828
-Node: AI agents44462
-Node: Customization44999
-Node: Troubleshooting48367
-Node: Developing slender49979
-Node: Limits50616
-Node: Index51369
+Node: Writing proofs21240
+Node: Fixing errors25970
+Node: Is the statement any good?26841
+Node: Testing statements27308
+Node: Hardening proofs28650
+Node: Minimizing proofs29188
+Node: Running code29560
+Node: Evaluating30181
+Node: Watches30560
+Node: Recording a run31192
+Node: Logpoints32512
+Node: Reviewing changes32805
+Node: Semantic diff33327
+Node: Trust34185
+Node: The whole project34926
+Node: Performance36248
+Node: Projects and files37367
+Node: Working with other packages43248
+Node: Completion and search43532
+Node: Diagnostics43871
+Node: Org44168
+Node: Doom Emacs (1)44452
+Node: AI agents45086
+Node: Customization45623
+Node: Troubleshooting49190
+Node: Developing slender50802
+Node: Limits51439
+Node: Index52192
 
 End Tag Table
 

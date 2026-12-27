@@ -21,6 +21,7 @@ import Slender.Server.Tree
 import Slender.Server.Eval
 import Slender.Server.Trace
 import Slender.Server.Spec
+import Slender.Server.Refute
 import Slender.Server.Hover
 import Slender.Server.Structure
 import Slender.Server.Refactor

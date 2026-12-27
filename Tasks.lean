@@ -875,6 +875,21 @@ def scenarios : List (String × List Step) := [
        "stronger oneSide", "echo     echo", "known    known", "Nat.add_comm", "Nat.le_antisymm"],
     .expect "(with-current-buffer \"*slender-spec*\" (string-search \"unfinished\" (buffer-string)))" ["nil"],
     .type "q", .wait 200]),
+  -- By itself: a false statement is marked while its proof is open, and no longer once it is right.
+  ("refute",
+    let shown := "(with-current-buffer \"refute.lean\" (mapcar (lambda (o) (cons (line-number-at-pos (overlay-start o)) (substring-no-properties (overlay-get o 'after-string)))) (seq-filter (lambda (o) (overlay-get o 'after-string)) slender-refute--overlays)))"
+    [settled, .until_ shown, .wait 300, .shot "rf-0-found",
+     .expect shown ["(3 . \"  ✗ false for a = 0, b = 1\")", "(6 . \"  ✗ false for α = Nat, xs = [0], ys = [0, 1]\")",
+       "(15 . \"  ✗ false for t = Tree.leaf\")"],
+     -- What is true or proved, or cannot be evaluated, has no mark.
+     .expect s!"(length {shown})" ["3"]]
+    -- An edit takes the mark away at once; the new statement is false too, and then it is true.
+    ++ gotoLine 3 ++ [ctrl "s", .type "a - b", .key "Return", .key "BackSpace", .wait 100,
+     .expect s!"(list (assq 3 {shown}))" ["(nil)"], .type "a", .until_ s!"(assq 3 {shown})", .wait 300, .shot "rf-1-edited",
+     .expect shown ["(3 . \"  ✗ false for a = 0, b = 1\")", "(6 . ", "(15 . "],
+     ctrl "e"] ++ gotoLine 3 ++ [ctrl "s", .type "= a", .key "Return", .key "BackSpace", .type "b",
+     .until_ "(with-current-buffer \"refute.lean\" (eql slender-refute--done (buffer-chars-modified-tick)))", .wait 300,
+     .expect s!"(list (assq 3 {shown}))" ["(nil)"], .shot "rf-2-true"]),
   ("harden", let text := "(with-current-buffer \"harden.lean\" (buffer-string))"
     let run (line : Nat) : List Step := gotoLine line ++ [ctrl "c", ctrl "x", .type "h", .wait 2500]
     -- The engine under all of this must reject what is wrong, whatever command comes after.
@@ -1061,6 +1076,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
     else if name == "roles" then "test/roles.lean"
+    else if name == "refute" then "test/refute.lean"
     else if name == "imports" then "test/imports.lean"
     else if name == "lint" then "test/lint.lean"
     else if name == "verso" then "test/verso.lean"

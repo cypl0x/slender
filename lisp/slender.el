@@ -651,6 +651,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 (define-key slender-mode-map (kbd "C-c C-k") #'slender-input-show)
 (require 'slender-proof)
 (require 'slender-live)
+(require 'slender-refute)
 (require 'slender-craft)
 (autoload 'slender-menu "slender-help" nil t)
 (autoload 'slender-graph "slender-graph" nil t)
