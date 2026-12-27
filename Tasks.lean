@@ -1252,6 +1252,10 @@ def commandLine (r : Report) : IO Unit := do
   ask #["----help"] 0 ["usage: slender"]
   ask #["---version"] 0 [s!"slender {version}"]
   for typo in [#["--hepl"], #["--", "helpsl"]] do ask typo 2 ["Did you mean: slender --help"]
+  for command in ["serve", "mcp", "audit", "lake", "lean", "keywords", "lean-version", "lean-commit", "version"] do
+    ask #["help", command] 0 [s!"usage: slender {command}"]
+    ask #[command, "--help"] 0 [match command with
+      | "lean" => "--run" | "lake" => "USAGE" | _ => s!"usage: slender {command}"]
   ask #["audit"] 2 ["Did you mean: slender audit FILE"]
   ask #["nonsense"] 2 ["cannot make sense of: nonsense", "usage: slender"]
 

@@ -808,7 +808,7 @@ All options are in the customize group =slender=.
 :CUSTOM_ID: troubleshooting
 :END:
 
-Start with =M-x slender-doctor=. It reports the binary (in a shell =slender --version= does too), the toolchain, what is running, and what to
+Start with =M-x slender-doctor=. It reports the binary (in a shell =slender --version= does too, and =slender --help= lists the commands), the toolchain, what is running, and what to
 do about each. Where slender can put it right, there is a button: download the server, restart it, show
 diagnostics again. In the report, =g= checks again and =w= (=slender-doctor-copy=) copies it for a bug report. It names
 directories, so read it before you post it.

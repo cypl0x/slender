@@ -8,6 +8,9 @@ import Slender.Version
 import Lean.Util.LakePath
 
 unsafe def main (args : List String) : IO UInt32 := do
+  if let some text := Slender.helpAsked args then
+    IO.println text
+    return 0
   match args with
   | "--worker" :: _ => Slender.Server.runWorker
   | "serve" :: rest => Slender.Server.runWatchdog rest
@@ -34,7 +37,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   | ["version"] | ["--version"] | ["-version"] | ["-V"] =>
     IO.println (← Slender.describeVersion)
     return 0
-  | ["help"] | ["--help"] | ["-help"] | ["-h"] =>
+  | ["help"] | ["help", "help"] | ["--help"] | ["-help"] | ["-h"] =>
     IO.println Slender.usage
     return 0
   | [] =>

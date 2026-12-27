@@ -40,8 +40,72 @@ commands:
   lean-commit         the commit of its Lean
   version, --version  which slender this is
   help, --help        this text
+  help COMMAND        more about one command, as does slender COMMAND --help
 
 M-x slender-doctor in Emacs says which slender runs there."
+
+/-- More about one command. -/
+def helpFor : String → Option String
+  | "serve" => some "\
+usage: slender serve
+
+The language server, speaking LSP over stdin and stdout. An editor starts it in the directory of
+the project; typed in a shell it waits for messages. slender-mode starts it by itself."
+  | "mcp" => some "\
+usage: slender mcp
+
+An MCP server over stdin and stdout, for the Lean project in this directory. Agents get checking,
+goals, verified fixes, search, evaluation and the audit as tools.
+
+example:
+  claude mcp add lean -- slender mcp"
+  | "audit" => some "\
+usage: slender audit FILE
+
+Elaborates FILE and prints one line for each declaration, its fields separated by tabs:
+  name, kind, axioms, hash of the statement, hash of the body,
+  the declarations of FILE it mentions, the statement
+The axiom sorryAx means that a proof is missing, here or in something it uses.
+The exit code is 1 when the imports cannot be loaded; a sorry does not change it.
+
+example, in a project whose imports are built:
+  lake env slender audit Foo.lean"
+  | "lake" => some "\
+usage: slender lake ARGS
+
+Runs the Lake this slender belongs to. slender lake --help is the help of Lake itself."
+  | "lean" => some "\
+usage: slender lean ARGS
+
+Runs the Lean this slender belongs to. slender lean --help is the help of Lean itself."
+  | "keywords" => some "\
+usage: slender keywords
+
+Prints the keywords and tactics of Lean, one on each line. slender-mode highlights with them."
+  | "lean-version" => some "\
+usage: slender lean-version
+
+Prints the version of the Lean this slender was built with."
+  | "lean-commit" => some "\
+usage: slender lean-commit
+
+Prints the commit of the Lean this slender was built with, or an empty line for a Lean that
+reads the .olean files of every build of its version."
+  | "version" => some "\
+usage: slender version
+
+Prints the version of slender and where it was built, the version of its Lean, and its path.
+Also: --version, -version, -V."
+  | _ => none
+
+/-- The help asked for about one command. Lean and Lake answer `--help` themselves. -/
+def helpAsked : List String → Option String
+  | ["help", command] => helpFor command
+  | [command, flag] =>
+    if ["--help", "-help", "-h"].contains flag && !["lean", "lake"].contains command then
+      helpFor command
+    else none
+  | _ => none
 
 /-- The first word of what was typed, without the dashes before it: `help` for `----help`. -/
 def askedWord (args : List String) : String :=
