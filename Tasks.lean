@@ -1303,7 +1303,7 @@ def overviewFile (r : Report) : IO Unit := do
         .expect list ["1 of 4 fine, 1 sorry", "not built Lib/After.lean", "not built Lib/Bad.lean",
           "checked Lib/Base.lean", "built 1 Lib/Hole.lean"],
         -- Bad is the second row.
-        .type "n", .type "c", .until_ (has "errors 1 Lib/Bad.lean"), .shot "ov-1-checked",
+        .type "n", .type "c", .until_ (has "errors 2 Lib/Bad.lean"), .shot "ov-1-checked",
         .expect "(buffer-name (window-buffer (selected-window)))" ["*slender-overview: overview*"],
         .type "f", .wait 300, .expect s!"(list {has "Lib/Base.lean"} (natnump {has "Lib/Hole.lean"}))" ["(nil t)"],
         .type "f", .wait 300,
