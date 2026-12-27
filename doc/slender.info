@@ -73,6 +73,7 @@ Reviewing changes
 
 * Semantic diff::
 * Trust::
+* The whole file::
 * The whole project::
 
 Working with other packages
@@ -817,11 +818,13 @@ C-c C-x t   SPC m c d   ‘slender-trust-diff’
 C-c C-d     SPC m c a   ‘slender-audit’
 C-c C-x g   SPC m c g   ‘slender-graph’
 C-c C-x O   SPC m O     ‘slender-overview’
+C-c C-x M   SPC m c m   ‘slender-map-mode’
 
 * Menu:
 
 * Semantic diff::
 * Trust::
+* The whole file::
 * The whole project::
 
 
@@ -851,7 +854,7 @@ proof changed
 one file: a change in an imported file does not count.
 
 
-File: slender.info,  Node: Trust,  Next: The whole project,  Prev: Semantic diff,  Up: Reviewing changes
+File: slender.info,  Node: Trust,  Next: The whole file,  Prev: Semantic diff,  Up: Reviewing changes
 
 10.2 Trust
 ==========
@@ -868,9 +871,23 @@ everything that inherits it.  Click a node, or press ‘RET’ and name it,
 to go to its source.  ‘slender-graph-limit’ bounds what is drawn.
 
 
-File: slender.info,  Node: The whole project,  Prev: Trust,  Up: Reviewing changes
+File: slender.info,  Node: The whole file,  Next: The whole project,  Prev: Trust,  Up: Reviewing changes
 
-10.3 The whole project
+10.3 The whole file
+===================
+
+‘slender-map-mode’ draws the file as a strip above the text, from its
+first line on the left to its last on the right.  Errors, warnings and
+‘sorry=s are marks in their colours, and the part on screen and what is
+still being checked are filled. A click (=slender-map-click’) goes
+there.  To have it always:
+
+     (add-hook 'slender-mode-hook #'slender-map-mode)
+
+
+File: slender.info,  Node: The whole project,  Prev: The whole file,  Up: Reviewing changes
+
+10.4 The whole project
 ======================
 
 ‘slender-overview’ lists every Lean file of the project with its errors,
@@ -1221,51 +1238,52 @@ File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
 
 Tag Table:
 Node: Top180
-Node: Introduction1362
-Node: Installation2935
-Node: Plain Emacs3196
-Node: Doom Emacs3943
-Node: The released server4410
-Node: Which server a project gets6106
-Node: What opening a file runs7418
-Node: The first ten minutes7779
-Node: How it works10577
-Node: What verified means10810
-Node: Checking11414
-Node: Tiers11950
-Node: Unsaved edits across files12386
-Node: Reading and navigating12857
-Node: Proving16256
-Node: Semantic tokens in the echo area and the panel17717
-Node: The goal panel18938
-Node: Writing proofs21240
-Node: Fixing errors25970
-Node: Is the statement any good?26841
-Node: Testing statements27308
-Node: Hardening proofs28650
-Node: Minimizing proofs29188
-Node: Running code29560
-Node: Evaluating30181
-Node: Watches30560
-Node: Recording a run31192
-Node: Logpoints32512
-Node: Reviewing changes32805
-Node: Semantic diff33327
-Node: Trust34185
-Node: The whole project34926
-Node: Performance36248
-Node: Projects and files37367
-Node: Working with other packages43248
-Node: Completion and search43532
-Node: Diagnostics43871
-Node: Org44168
-Node: Doom Emacs (1)44452
-Node: AI agents45086
-Node: Customization45623
-Node: Troubleshooting49190
-Node: Developing slender50802
-Node: Limits51439
-Node: Index52192
+Node: Introduction1381
+Node: Installation2954
+Node: Plain Emacs3215
+Node: Doom Emacs3962
+Node: The released server4429
+Node: Which server a project gets6125
+Node: What opening a file runs7437
+Node: The first ten minutes7798
+Node: How it works10596
+Node: What verified means10829
+Node: Checking11433
+Node: Tiers11969
+Node: Unsaved edits across files12405
+Node: Reading and navigating12876
+Node: Proving16275
+Node: Semantic tokens in the echo area and the panel17736
+Node: The goal panel18957
+Node: Writing proofs21259
+Node: Fixing errors25989
+Node: Is the statement any good?26860
+Node: Testing statements27327
+Node: Hardening proofs28669
+Node: Minimizing proofs29207
+Node: Running code29579
+Node: Evaluating30200
+Node: Watches30579
+Node: Recording a run31211
+Node: Logpoints32531
+Node: Reviewing changes32824
+Node: Semantic diff33412
+Node: Trust34270
+Node: The whole file35008
+Node: The whole project35529
+Node: Performance36860
+Node: Projects and files37979
+Node: Working with other packages43860
+Node: Completion and search44144
+Node: Diagnostics44483
+Node: Org44780
+Node: Doom Emacs (1)45064
+Node: AI agents45698
+Node: Customization46235
+Node: Troubleshooting49802
+Node: Developing slender51414
+Node: Limits52051
+Node: Index52804
 
 End Tag Table
 

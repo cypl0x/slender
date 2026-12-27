@@ -57,7 +57,8 @@ Only theorems whose proof is missing or has an error are looked at."
               (whole (make-overlay (or (slender-doc--command-start (point)) (line-beginning-position))
                                    (or (slender-doc--boundary (point)) (point-max)) nil nil t)))
          (overlay-put text 'after-string
-                      (propertize (format "  ✗ false for %s" (plist-get f :values))
+                      (propertize (if (equal (plist-get f :values) "") "  ✗ false"
+                                    (format "  ✗ false for %s" (plist-get f :values)))
                                   'face 'slender-refuted 'cursor t))
          (overlay-put whole 'slender-refute-text text)
          (overlay-put whole 'modification-hooks '(slender-refute--edited))

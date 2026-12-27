@@ -875,6 +875,20 @@ def scenarios : List (String × List Step) := [
        "stronger oneSide", "echo     echo", "known    known", "Nat.add_comm", "Nat.le_antisymm"],
     .expect "(with-current-buffer \"*slender-spec*\" (string-search \"unfinished\" (buffer-string)))" ["nil"],
     .type "q", .wait 200]),
+  -- The strip above the text: marks where the problems are, and a click that goes to one. There
+  -- is no pointer here (see `graph`), so what is bound at that place is called with the event.
+  ("map",
+    let runs := "(with-selected-window (frame-first-window) (delq nil (mapcar #'cdr (slender-map--runs 100 (buffer-size) (cons (window-start) (window-end)) nil slender-map--marks 1))))"
+    let click (percent : Nat) := .observe s!"(let ((posn (posn-at-x-y (/ (* {percent} (window-body-width (frame-first-window) t)) 100) 4 (selected-frame)))) (funcall-interactively (key-binding (vector 'header-line (list 'mouse-1 posn)) nil nil posn) (list 'mouse-1 posn)))"
+    let line := "(with-selected-window (frame-first-window) (line-number-at-pos))"
+    [settled, ctrl "c", ctrl "x", .type "M", .wait 800, .shot "map-0-top",
+     -- A false statement without variables has no values to name.
+     .until_ "(with-current-buffer \"map.lean\" (seq-some (lambda (o) (equal (overlay-get o 'after-string) \"  ✗ false\")) slender-refute--overlays))",
+     .expect runs ["(slender-map-visible error slender-sorry warning)"],
+     click 33, .wait 600, .shot "map-1-error", .expect line ["81"],
+     click 65, .wait 600, .expect line ["161"],
+     .chord ["alt"] ">", .wait 400, .shot "map-2-end", .expect runs ["(error slender-sorry "],
+     ctrl "c", ctrl "x", .type "M", .wait 300, .expect "(with-current-buffer \"map.lean\" (list header-line-format))" ["(nil)"]]),
   -- By itself: a false statement is marked while its proof is open, and no longer once it is right.
   ("refute",
     let shown := "(with-current-buffer \"refute.lean\" (mapcar (lambda (o) (cons (line-number-at-pos (overlay-start o)) (substring-no-properties (overlay-get o 'after-string)))) (seq-filter (lambda (o) (overlay-get o 'after-string)) slender-refute--overlays)))"
@@ -1077,6 +1091,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
     else if name == "roles" then "test/roles.lean"
+    else if name == "map" then "test/map.lean"
     else if name == "refute" then "test/refute.lean"
     else if name == "imports" then "test/imports.lean"
     else if name == "lint" then "test/lint.lean"

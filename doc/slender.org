@@ -549,6 +549,7 @@ in =slender-eval= below that line. The lines exist only on a private copy.
 | C-c C-d   | SPC m c a   | =slender-audit=                       |
 | C-c C-x g | SPC m c g   | =slender-graph=                       |
 | C-c C-x O | SPC m O     | =slender-overview=                    |
+| C-c C-x M | SPC m c m   | =slender-map-mode=                    |
 
 ** Semantic diff
 :PROPERTIES:
@@ -577,6 +578,16 @@ through a lemma stands out. =slender audit FILE= gives the same data in the shel
 =slender-graph= draws the declarations of the file by dependency, coloured by what they rest on, so a
 =sorry= shows as a red path to everything that inherits it. Click a node, or press =RET= and name it, to
 go to its source. =slender-graph-limit= bounds what is drawn.
+
+** The whole file
+
+=slender-map-mode= draws the file as a strip above the text, from its first line on the left to its
+last on the right. Errors, warnings and =sorry=s are marks in their colours, and the part on screen and
+what is still being checked are filled. A click (=slender-map-click=) goes there. To have it always:
+
+#+begin_src emacs-lisp
+(add-hook 'slender-mode-hook #'slender-map-mode)
+#+end_src
 
 ** The whole project
 

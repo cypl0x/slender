@@ -238,6 +238,7 @@ Where slender can put it right, a button does."
     ("l" "Lemma from goal" slender-extract-lemma)
     ("m" "Minimize" slender-minimize)
     ("v" "Lens" slender-lens-mode)
+    ("Z" "Map of the file" slender-map-mode)
     ("G" "Goals of the file" slender-document-goals)
     ("t" "Proof tree" slender-proof-tree)]
    ["Code"

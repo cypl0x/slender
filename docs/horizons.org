@@ -64,7 +64,7 @@ From the manual's source (=JEdit.thy=, read 27 December 2026) beside [[file:matr
 | Document panel: PDF of the session, BibTeX citations       | - docstrings only                                   |
 | Debugger with breakpoints                                  | declined, recording instead                         |
 | Sledgehammer with external provers                         | declined                                            |
-| Overview of messages beside the scroll bar                 | -                                                   |
+| Overview of messages beside the scroll bar                 | V, =slender-map-mode=, a strip above the text        |
 
 * Suggested order
 

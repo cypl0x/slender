@@ -130,6 +130,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Run the main of a file or a Lake target | V, =slender-run=, =slender-rerun= |
 | What each import is there for, with removal | V, =slender-imports= |
 | State of every file of the project, open or not | V, =slender-overview= |
+| Overview of the messages of a file | V, =slender-map-mode= |
 | Theorems by pattern, conclusion, type, role for the goal, and exclusion | V, =slender-query= |
 | Move a piece of syntax among its neighbours, raise a term | V, =slender-move-up=, =slender-move-down=, =slender-raise= |
 | Macro and notation expansion, step by step | V, =slender-macro-expand= |

@@ -92,6 +92,16 @@
   (should (member "syntax" slender-keywords-list))
   (should (> (length slender-keywords-list) 100)))
 
+(ert-deftest slender-map-runs ()
+  (require 'slender-map)
+  ;; Ten cells for a hundred characters: the worst problem covers the others in its cell.
+  (should (equal (slender-map--runs 10 100 '(1 . 20) nil '((55 . warning) (56 . error)) 1)
+                 '((2 . slender-map-visible) (3) (1 . error) (4))))
+  ;; A mark at the very end stays whole, and an empty file divides nothing by zero.
+  (should (equal (slender-map--runs 10 100 '(1 . 1) '((41 . 60)) '((101 . error)) 4)
+                 '((1 . slender-map-visible) (3) (2 . slender-checking) (4 . error))))
+  (should (= 4 (cl-loop for (n . _) in (slender-map--runs 4 0 '(1 . 1) nil nil 1) sum n))))
+
 (ert-deftest slender-timing-spans ()
   (with-temp-buffer
     (insert "def a := 1\ndef b := 2\n")
