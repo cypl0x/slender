@@ -94,6 +94,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Trust diff against HEAD                      | drive:trust, ert:slender-trust-diff-ranks-worst-first     |
 | Dependency graph coloured by trust           | drive:graph, ert:slender-graph-depths-order-users-after-used |
 | Goal lens beside each tactic                 | drive:craft                                               |
+| State of every file of the project, open or not | task:overview                                          |
 | Logpoints on a private copy                  | drive:log                                                 |
 | Unsaved text through imports for Lean        | task:multi                                                |
 | MCP server exposing verified tools to agents | task:mcp, task:mcp-agent                                  |

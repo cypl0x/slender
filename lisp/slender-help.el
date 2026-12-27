@@ -251,6 +251,7 @@ Where slender can put it right, a button does."
     ("/" "Find theorem" slender-query)]
    ["Project"
     ("c" "Lake build" slender-lake-build)
+    ("*" "Every file of the project" slender-overview)
     ("N" "Template with fields" slender-snippet)
     ("J" "Inspect a value" slender-inspect)
     ("#" "Lint the declarations" slender-lint)

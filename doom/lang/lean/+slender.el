@@ -143,6 +143,7 @@
         :desc "Evaluate"          "e" #'slender-eval
         :desc "Find theorem"      "/" #'+lean/search
         :desc "Lake build"        "b" #'slender-lake-build
+        :desc "Project overview"  "O" #'slender-overview
         :desc "Rename"            "r" #'slender-rename
         :desc "Document preview"  "o" #'slender-preview
         :desc "How to type this"  "k" #'slender-input-show
@@ -207,6 +208,15 @@
         :n "u"   #'slender-inspect-up
         :n "^"   #'slender-inspect-up
         :n "gr"  #'slender-inspect-refresh
+        :n "q"   #'quit-window)
+
+  (map! :map slender-overview-mode-map
+        :n "RET" #'slender-overview-visit
+        :n "c"   #'slender-overview-check
+        :n "C"   #'slender-overview-check-all
+        :n "b"   #'slender-overview-build
+        :n "f"   #'slender-overview-filter
+        :n "gr"  #'revert-buffer
         :n "q"   #'quit-window)
 
   (map! :map slender-imports-mode-map

@@ -522,6 +522,7 @@ in =slender-eval= below that line. The lines exist only on a private copy.
 | C-c C-x t | SPC m c d   | =slender-trust-diff=                  |
 | C-c C-d   | SPC m c a   | =slender-audit=                       |
 | C-c C-x g | SPC m c g   | =slender-graph=                       |
+| C-c C-x O | SPC m O     | =slender-overview=                    |
 
 ** Semantic diff
 :PROPERTIES:
@@ -550,6 +551,24 @@ through a lemma stands out. =slender audit FILE= gives the same data in the shel
 =slender-graph= draws the declarations of the file by dependency, coloured by what they rest on, so a
 =sorry= shows as a red path to everything that inherits it. Click a node, or press =RET= and name it, to
 go to its source. =slender-graph-limit= bounds what is drawn.
+
+** The whole project
+
+=slender-overview= lists every Lean file of the project with its errors, warnings and =sorry=s. Files
+open in Emacs are live: =checking=, =errors= or =checked=, unsaved text included. Of the others it tells
+what Lake's last build left, without running anything:
+
+- built :: Built, and neither the file nor anything of the project it imports was saved since.
+- changed, import changed :: Saved after that build. Lake compares contents, so a file saved without
+  a change shows here too, until the next build.
+- not built :: There is no build, because it was never tried or because it failed. Lake keeps nothing
+  that tells the two apart.
+
+=RET= (=slender-overview-visit=) goes to the file. =c= (=slender-overview-check=) has the server check it
+in the background, which makes it live, and =C= (=slender-overview-check-all=) does so for every file
+listed that is not built or out of date; each takes a Lean process. =b= (=slender-overview-build=) runs
+=lake build= and reads the result, =f= (=slender-overview-filter=) hides files with nothing left to do,
+and =g= (=gr= in Doom) reads everything again.
 
 * Performance
 :PROPERTIES:

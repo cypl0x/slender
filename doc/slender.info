@@ -73,6 +73,7 @@ Reviewing changes
 
 * Semantic diff::
 * Trust::
+* The whole project::
 
 Working with other packages
 
@@ -785,11 +786,13 @@ C-c C-x =   SPC m c =   ‘slender-semantic-diff’
 C-c C-x t   SPC m c d   ‘slender-trust-diff’
 C-c C-d     SPC m c a   ‘slender-audit’
 C-c C-x g   SPC m c g   ‘slender-graph’
+C-c C-x O   SPC m O     ‘slender-overview’
 
 * Menu:
 
 * Semantic diff::
 * Trust::
+* The whole project::
 
 
 File: slender.info,  Node: Semantic diff,  Next: Trust,  Up: Reviewing changes
@@ -818,7 +821,7 @@ proof changed
 one file: a change in an imported file does not count.
 
 
-File: slender.info,  Node: Trust,  Prev: Semantic diff,  Up: Reviewing changes
+File: slender.info,  Node: Trust,  Next: The whole project,  Prev: Semantic diff,  Up: Reviewing changes
 
 10.2 Trust
 ==========
@@ -833,6 +836,35 @@ shell, for CI.
 coloured by what they rest on, so a ‘sorry’ shows as a red path to
 everything that inherits it.  Click a node, or press ‘RET’ and name it,
 to go to its source.  ‘slender-graph-limit’ bounds what is drawn.
+
+
+File: slender.info,  Node: The whole project,  Prev: Trust,  Up: Reviewing changes
+
+10.3 The whole project
+======================
+
+‘slender-overview’ lists every Lean file of the project with its errors,
+warnings and ‘sorry=s. Files open in Emacs are live: =checking’,
+‘errors’ or ‘checked’, unsaved text included.  Of the others it tells
+what Lake's last build left, without running anything:
+
+built
+     Built, and neither the file nor anything of the project it imports
+     was saved since.
+changed, import changed
+     Saved after that build.  Lake compares contents, so a file saved
+     without a change shows here too, until the next build.
+not built
+     There is no build, because it was never tried or because it failed.
+     Lake keeps nothing that tells the two apart.
+
+   ‘RET’ (‘slender-overview-visit’) goes to the file.  ‘c’
+(‘slender-overview-check’) has the server check it in the background,
+which makes it live, and ‘C’ (‘slender-overview-check-all’) does so for
+every file listed that is not built or out of date; each takes a Lean
+process.  ‘b’ (‘slender-overview-build’) runs ‘lake build’ and reads the
+result, ‘f’ (‘slender-overview-filter’) hides files with nothing left to
+do, and ‘g’ (‘gr’ in Doom) reads everything again.
 
 
 File: slender.info,  Node: Performance,  Next: Projects and files,  Prev: Reviewing changes,  Up: Top
@@ -1156,50 +1188,51 @@ File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
 
 Tag Table:
 Node: Top180
-Node: Introduction1340
-Node: Installation2913
-Node: Plain Emacs3174
-Node: Doom Emacs3921
-Node: The released server4388
-Node: Which server a project gets6084
-Node: What opening a file runs7396
-Node: The first ten minutes7757
-Node: How it works10555
-Node: What verified means10788
-Node: Checking11392
-Node: Tiers11928
-Node: Unsaved edits across files12364
-Node: Reading and navigating12835
-Node: Proving14976
-Node: Semantic tokens in the echo area and the panel16437
-Node: The goal panel17658
-Node: Writing proofs19336
-Node: Fixing errors24066
-Node: Is the statement any good?24937
-Node: Testing statements25404
-Node: Hardening proofs26746
-Node: Minimizing proofs27284
-Node: Running code27656
-Node: Evaluating28277
-Node: Watches28656
-Node: Recording a run29288
-Node: Logpoints30608
-Node: Reviewing changes30901
-Node: Semantic diff31354
-Node: Trust32212
-Node: Performance32927
-Node: Projects and files34046
-Node: Working with other packages39927
-Node: Completion and search40211
-Node: Diagnostics40550
-Node: Org40847
-Node: Doom Emacs (1)41131
-Node: AI agents41765
-Node: Customization42302
-Node: Troubleshooting45573
-Node: Developing slender47185
-Node: Limits47822
-Node: Index48575
+Node: Introduction1362
+Node: Installation2935
+Node: Plain Emacs3196
+Node: Doom Emacs3943
+Node: The released server4410
+Node: Which server a project gets6106
+Node: What opening a file runs7418
+Node: The first ten minutes7779
+Node: How it works10577
+Node: What verified means10810
+Node: Checking11414
+Node: Tiers11950
+Node: Unsaved edits across files12386
+Node: Reading and navigating12857
+Node: Proving14998
+Node: Semantic tokens in the echo area and the panel16459
+Node: The goal panel17680
+Node: Writing proofs19358
+Node: Fixing errors24088
+Node: Is the statement any good?24959
+Node: Testing statements25426
+Node: Hardening proofs26768
+Node: Minimizing proofs27306
+Node: Running code27678
+Node: Evaluating28299
+Node: Watches28678
+Node: Recording a run29310
+Node: Logpoints30630
+Node: Reviewing changes30923
+Node: Semantic diff31445
+Node: Trust32303
+Node: The whole project33044
+Node: Performance34366
+Node: Projects and files35485
+Node: Working with other packages41366
+Node: Completion and search41650
+Node: Diagnostics41989
+Node: Org42286
+Node: Doom Emacs (1)42570
+Node: AI agents43204
+Node: Customization43741
+Node: Troubleshooting47012
+Node: Developing slender48624
+Node: Limits49261
+Node: Index50014
 
 End Tag Table
 

@@ -1098,7 +1098,7 @@ def benchSteps (client : String) (settleMs lastLine : Nat) : List Step :=
         .observe "(bench-profile-report)"]
 
 /-- Tasks that test something on their own, for the ledger. -/
-def ledgerTasks : List String := ["check", "bench", "archive-check", "multi", "visible", "mcp", "mcp-agent"]
+def ledgerTasks : List String := ["check", "bench", "archive-check", "multi", "overview", "visible", "mcp", "mcp-agent"]
 
 /-- The cells of each row of the Org tables in `text`, without rules and blank first cells. -/
 def tableRows (text : String) : List (List String) :=
@@ -1254,6 +1254,46 @@ def multiFile (r : Report) : IO Unit := do
          -- Saving for real ends the shadow.
          .key "BackSpace", .type "2", ctrl "x", ctrl "s", .wait 6000, .observe diags,
          .observe "(file-exists-p \".lake/slender-shadow/Dep.olean\")"] do
+      s.play r st
+    let sock := (s.runtime / "emacs" / "drive").toString
+    let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval slender-rpc-errors").capture
+    if out.trimAscii.toString != "nil" then r.fail s!"handler errors: {out}"
+  finally
+    s.child.kill
+
+/-- The overview of a project whose files are open, built, failed and dependent on the failed one:
+checked in the background, repaired and built, all with keys. -/
+def overviewFile (r : Report) : IO Unit := do
+  let dir : System.FilePath := "build/overview"
+  IO.FS.removeDirAll dir <|> pure ()
+  IO.FS.createDirAll (dir / "Lib")
+  IO.FS.writeFile (dir / "lakefile.toml")
+    "name = \"overview\"\ndefaultTargets = [\"Lib\"]\n[[lean_lib]]\nname = \"Lib\"\nglobs = [\"Lib.+\"]\n"
+  IO.FS.writeFile (dir / "Lib" / "Base.lean") "def a : Nat := 1\n"
+  IO.FS.writeFile (dir / "Lib" / "Hole.lean") "import Lib.Base\n\ntheorem t : a = 1 := sorry\n"
+  IO.FS.writeFile (dir / "Lib" / "Bad.lean") "import Lib.Base\n\ntheorem u : a = 2 := rfl\n"
+  IO.FS.writeFile (dir / "Lib" / "After.lean") "import Lib.Bad\n\ntheorem v : a = 2 := u\n"
+  -- It fails, as it should: Bad is wrong.
+  if (← (sh!"lake build").inDir dir |>.status) == 0 then r.fail "the broken project builds"
+  let s ← startSession "test/drive-init.el" (dir / "Lib" / "Base.lean").toString
+  let list := "(with-current-buffer \"*slender-overview: overview*\" (concat mode-line-process \"\\n\" (replace-regexp-in-string \" +\" \" \" (buffer-substring-no-properties (point-min) (point-max)))))"
+  let has (row : String) := s!"(string-search \"{row}\" {list})"
+  try
+    for st in [settled, ctrl "c", ctrl "x", .type "O", .until_ (has "of 4 fine"), .wait 500, .shot "ov-0-built",
+        .expect list ["1 of 4 fine, 1 sorry", "not built Lib/After.lean", "not built Lib/Bad.lean",
+          "checked Lib/Base.lean", "built 1 Lib/Hole.lean"],
+        -- Bad is the second row.
+        .type "n", .type "c", .until_ (has "errors 1 Lib/Bad.lean"), .shot "ov-1-checked",
+        .expect "(buffer-name (window-buffer (selected-window)))" ["*slender-overview: overview*"],
+        .type "f", .wait 300, .expect s!"(list {has "Lib/Base.lean"} (natnump {has "Lib/Hole.lean"}))" ["(nil t)"],
+        .type "f", .wait 300,
+        -- Change the base, so that Bad is right and Hole is out of date.
+        .chord ["alt"] "<", .type "n", .type "n", .key "Return", .wait 800,
+        .chord ["alt"] ">", ctrl "b", .key "BackSpace", .type "2", ctrl "x", ctrl "s",
+        .until_ (has "import changed 1 Lib/Hole.lean"), .until_ (has "checked Lib/Bad.lean"), .shot "ov-2-changed",
+        ctrl "x", .type "o", .type "b", .until_ (has "\\n built Lib/After.lean"), .wait 500, .shot "ov-3-built",
+        .expect list ["3 of 4 fine, 1 sorry", "checked Lib/Bad.lean", "checked Lib/Base.lean"],
+        .expect "(with-current-buffer \"*compilation*\" (list (string-search \"\\e\" (buffer-string)) (natnump (string-search \"\\nwarning: Lib/Hole.lean:3:8:\" (buffer-string)))))" ["(nil t)"]] do
       s.play r st
     let sock := (s.runtime / "emacs" / "drive").toString
     let (_, out) ← (s.tool sh!"emacsclient -s {sock} --eval slender-rpc-errors").capture
@@ -1446,6 +1486,9 @@ def doomCommands (r : Report) : IO Unit := do
     .expect (text "*slender-expand*") ["2 + 2"]]
     ++ edit "imports.lean" ++ [.wait 9000] ++ leader "ci" ++ [.wait 4000, .shot "dc9-imports",
     .expect (text "*slender-imports: imports.lean*") ["4 import(s) in imports.lean"], .type "q", .wait 500]
+    ++ leader "O" ++ [.wait 3000, .shot "dc10-overview",
+    .expect "(with-current-buffer (window-buffer (selected-window)) (list major-mode (natnump (string-search \"imports.lean\" (buffer-string)))))" ["(slender-overview-mode t)"],
+    .type "f", .wait 500, .expect "(current-message)" ["Only files with something left to do"], .type "q", .wait 500]
     ++ edit "search.lean" ++ leader "cQ" ++ answer "$a + 0" ++ [.wait 3000, .shot "dc10-search",
     .expect (text "*slender-search*") ["4 match(es) of $a + 0"], .type "q", .wait 500]
     ++ edit "search.lean" ++ leader "cq" ++ answer "$a + 0" ++ answer "$a" ++ [.wait 2500, .type "!", .wait 1500,
@@ -1607,7 +1650,7 @@ partial def suiteItem (r : Report) (label : String) (args : List String) (second
 def suite (r : Report) : IO Unit := do
   for (name, _) in scenarios do
     suiteItem r name ["drive", name] 130
-  for t in ["multi", "visible", "mcp", "check"] do
+  for t in ["multi", "overview", "visible", "mcp", "check"] do
     suiteItem r t [t] 200
   if (← doomEnv).isSome then
     suiteItem r "doom" ["doom"] 280
@@ -1690,6 +1733,8 @@ def root : Command where
       run := fun _ => do let r ← Report.new; mcpCheck r; r.finish },
     { name := "mcp-agent", help := "a live Claude Code session using only the MCP server's tools",
       run := fun _ => do let r ← Report.new; mcpAgent r; r.finish },
+    { name := "overview", help := "drive the overview of a small Lake project",
+      run := fun _ => do let r ← Report.new; overviewFile r; r.finish },
     { name := "multi", help := "check cross-file rechecking in a Lake project",
       run := fun _ => do let r ← Report.new; multiFile r; r.finish },
     { name := "visible", help := "check visibility-driven checking on a long file",
