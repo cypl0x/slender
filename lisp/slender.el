@@ -356,6 +356,36 @@ and Lean's watchdog quits on anything but `initialized' there."
   (when (fboundp 'slender-rpc--stop-session)
     (slender-rpc--stop-session)))
 
+(defcustom slender-restart-limit 3
+  "How often within a minute a server that ended by itself is started again.
+Then it is left alone, as one that cannot run would end at once each
+time.  Zero never starts it again."
+  :type 'natnum :group 'slender)
+
+(defvar slender--ends (make-hash-table :test #'equal)
+  "When the servers of each root last ended by themselves, newest first.")
+
+(defun slender--restart-after-end (root)
+  "Start the server of ROOT again, unless it ended too often.
+Return non-nil when it will be."
+  (let* ((now (float-time))
+         (ends (cl-remove-if (lambda (end) (> (- now end) 60)) (gethash root slender--ends))))
+    (when (puthash root (and (< (length ends) slender-restart-limit) (cons now ends))
+                   slender--ends)
+      ;; Not from the sentinel: what ended the server may still be going on.
+      (run-with-timer
+       0.5 nil
+       (lambda ()
+         (unless (gethash root slender--connections)
+           (when-let* ((buffer (cl-find-if
+                                (lambda (b)
+                                  (with-current-buffer b
+                                    (and (derived-mode-p 'slender-mode) buffer-file-name
+                                         (equal (slender--root) root))))
+                                (buffer-list))))
+             (with-current-buffer buffer (slender-restart-server))))))
+      t)))
+
 (defun slender--on-exit (conn)
   "Clean up after the server of CONN exits."
   (remhash (slender-conn-root conn) slender--connections)
@@ -365,7 +395,9 @@ and Lean's watchdog quits on anything but `initialized' there."
         (slender--forget-session)
         (setq slender--conn nil slender--attached nil)))
     (when buffers
-      (message "Lean server stopped: M-x slender-restart-server, M-x slender-doctor explains"))))
+      (message (if (slender--restart-after-end (slender-conn-root conn))
+                   "Lean server ended, starting it again"
+                 "Lean server stopped: M-x slender-restart-server, M-x slender-doctor explains")))))
 
 (defun slender-restart-server ()
   "Start the server of this project anew, and reopen its files."

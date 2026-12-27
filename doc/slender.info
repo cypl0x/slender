@@ -1049,6 +1049,7 @@ Option                            Default               Meaning
 ‘slender-program’                 "slender"             The binary
 ‘slender-server-command’          nil                   Command list; nil selects automatically
 ‘slender-start-server’            t                     nil gives the lexer tier only
+‘slender-restart-limit’           3                     Restarts a minute of a server that ended; 0 for none
 ‘slender-download-server’         ask                   Offer the released server when there is none
 ‘slender-release-url’             GitHub                Where the releases are
 ‘slender-build-for-pinned-lean’   t                     Build for a project's Lean
@@ -1094,6 +1095,10 @@ The buffer is white, with no colours.
      The server did not start, or is still building imports.
      ‘slender-doctor’ shows which, with the server's stderr.  Check the
      ‘*slender-build*’ buffer too.
+The server ended by itself.
+     It is started again, and the files are opened as they are in your
+     buffers.  After three ends within a minute it is left alone;
+     ‘slender-doctor’ shows its last words.
 New commands are missing in Doom.
      Run ‘doom sync’ and restart.  Doom loads compiled copies.
 Errors in another file are out of date.
@@ -1191,10 +1196,10 @@ Node: Org40821
 Node: Doom Emacs (1)41105
 Node: AI agents41739
 Node: Customization42276
-Node: Troubleshooting45434
-Node: Developing slender46833
-Node: Limits47470
-Node: Index48186
+Node: Troubleshooting45547
+Node: Developing slender47159
+Node: Limits47796
+Node: Index48512
 
 End Tag Table
 

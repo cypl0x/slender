@@ -715,6 +715,7 @@ All options are in the customize group =slender=.
 | =slender-program=                 | "slender"   | The binary                                    |
 | =slender-server-command=          | nil         | Command list; nil selects automatically       |
 | =slender-start-server=            | t           | nil gives the lexer tier only                 |
+| =slender-restart-limit=           | 3           | Restarts a minute of a server that ended; 0 for none |
 | =slender-download-server=         | ask         | Offer the released server when there is none  |
 | =slender-release-url=             | GitHub      | Where the releases are                        |
 | =slender-build-for-pinned-lean=   | t           | Build for a project's Lean                    |
@@ -755,6 +756,8 @@ directories, so read it before you post it.
 
 - The buffer is white, with no colours. :: The server did not start, or is still building imports.
   =slender-doctor= shows which, with the server's stderr. Check the =*slender-build*= buffer too.
+- The server ended by itself. :: It is started again, and the files are opened as they are in your
+  buffers. After three ends within a minute it is left alone; =slender-doctor= shows its last words.
 - New commands are missing in Doom. :: Run =doom sync= and restart. Doom loads compiled copies.
 - Errors in another file are out of date. :: Run =slender-restart-file=, or save the imported file.
 - A file checks forever. :: =slender-abort= stops it, and =slender-timing= or =slender-profile= shows

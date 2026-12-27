@@ -102,6 +102,7 @@ Features with no counterpart found in the surveyed tools. That survey is not exh
 | Semantic diff against HEAD                 | V, statement, definition or proof changed, and theorems a definition changed under |
 | Time of each tactic, beside it             | V, =slender-profile=, from Lean's own trace |
 | Doctor that repairs                        | V, =slender-doctor=: a button for each fault slender can put right, and a report to copy |
+| Server that ended is started again         | V, with the unsaved text, at most three times a minute |
 | Koans                                      | V, eleven files to finish, judged by Lean on the text as it stands, with hints |
 | Manual in Info, held to the code           | V, tests fail on undocumented commands and options, unbound keys, names that are gone |
 | Org Babel blocks, with sessions            | V      |
