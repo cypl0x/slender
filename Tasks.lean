@@ -882,7 +882,8 @@ def scenarios : List (String × List Step) := [
      .expect shown ["(3 . \"  ✗ false for a = 0, b = 1\")", "(6 . \"  ✗ false for α = Nat, xs = [0], ys = [0, 1]\")",
        "(15 . \"  ✗ false for t = Tree.leaf\")"],
      -- What is true or proved, or cannot be evaluated, has no mark.
-     .expect s!"(length {shown})" ["3"]]
+     .expect shown ["(29 . \"  ✗ false for h = 0\")", "(31 . \"  ✗ false for q = 1 / 2\")"],
+     .expect s!"(length {shown})" ["5"]]
     -- An edit takes the mark away at once; the new statement is false too, and then it is true.
     ++ gotoLine 3 ++ [ctrl "s", .type "a - b", .key "Return", .key "BackSpace", .wait 100,
      .expect s!"(list (assq 3 {shown}))" ["(nil)"], .type "a", .until_ s!"(assq 3 {shown})", .wait 300, .shot "rf-1-edited",

@@ -37,9 +37,19 @@ def evaluated (p inst : Expr) (holds : Bool) : MetaM (Option Expr) := do
   | .ok _ => return some proof
   | .error _ => return none
 
+mutual
+
 /-- Small closed values of the closed type `type`, the simplest first. -/
 partial def values (type : Expr) (depth : Nat) : MetaM (Array Expr) := do
-  let type ← whnf type
+  let plain ← whnf type
+  let found ← plainValues plain depth
+  if type == plain then return found
+  -- `ZMod 6` is `Fin 6`, but the search for instances does not look: the value has to say it.
+  let level ← getLevel type
+  return found.map (mkApp2 (mkConst ``id [level]) type ·)
+
+/-- The values of a type in head normal form. -/
+partial def plainValues (type : Expr) (depth : Nat) : MetaM (Array Expr) := do
   match type with
   | .sort .zero => return #[mkConst ``True, mkConst ``False]
   | .sort _ => return #[mkConst ``Nat, mkConst ``Bool]
@@ -51,6 +61,10 @@ partial def values (type : Expr) (depth : Nat) : MetaM (Array Expr) := do
   | _ =>
     if type.isConstOf ``Nat then return #[0, 1, 2, 3, 5].map (toExpr (α := Nat))
     if type.isConstOf ``Int then return #[0, 1, -1, 2, -3].map (toExpr (α := Int))
+    if type.isConstOf ``Rat then
+      let number (n : Nat) := mkNumeral type n
+      return #[← number 0, ← number 1, ← number 2, ← mkAppM ``Neg.neg #[← number 1],
+        ← mkAppM ``HDiv.hDiv #[← number 1, ← number 2]]
     if type.isConstOf ``String then return #["", "a", "ab"].map toExpr
     if type.isConstOf ``Char then return #['a', 'b'].map toExpr
     let .const ind us := type.getAppFn | return #[]
@@ -75,6 +89,14 @@ partial def values (type : Expr) (depth : Nat) : MetaM (Array Expr) := do
         partials := next.extract 0 24
       out := out ++ partials
     return out.extract 0 24
+
+end
+
+/-- A value as it is shown, without what `values` said about its type. -/
+partial def bare (v : Expr) : Expr := v.replace fun
+  | .app (.app (.app (.const ``Fin.mk _) _) v) _ => some v
+  | .app (.app (.const ``id _) _) v => some (bare v)
+  | _ => none
 
 /-- Values for the variables of a statement, by name. -/
 abbrev Choice := Array (Name × Expr)
@@ -123,7 +145,7 @@ def concrete (info : ConstantVal) : Expr :=
   info.type.instantiateLevelParams info.levelParams (info.levelParams.map fun _ => 0)
 
 def describe (c : Choice) : MetaM String := do
-  let parts ← c.mapM fun (n, v) => return s!"{n.eraseMacroScopes} = {(← ppExpr v).pretty 1000}"
+  let parts ← c.mapM fun (n, v) => return s!"{n.eraseMacroScopes} = {(← ppExpr (bare v)).pretty 1000}"
   return ", ".intercalate parts.toList
 
 structure Params where
