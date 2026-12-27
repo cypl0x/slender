@@ -86,7 +86,7 @@
   (interactive)
   (let ((default-directory (slender--root)))
     (compile (mapconcat #'shell-quote-argument
-                        (append (slender-lake-command) '("build")) " "))))
+                        (append (slender-lake-command) '("--no-ansi" "build")) " "))))
 
 ;;; Runnables
 
@@ -143,10 +143,10 @@ The program of this file comes first, then what the lakefile declares."
                (pcase kind
                  ('exe (list (format "exe %s" name) (append lake (list "exe" name)) t))
                  ('script (list (format "script %s" name) (append lake (list "run" name)) t))
-                 ('lib (list (format "build %s" name) (append lake (list "build" name)) nil))
-                 (_ (list "test" (append lake '("test")) nil))))
+                 ('lib (list (format "build %s" name) (append lake (list "--no-ansi" "build" name)) nil))
+                 (_ (list "test" (append lake '("--no-ansi" "test")) nil))))
              targets)
-     (list (list "build" (append lake '("build")) nil)))))
+     (list (list "build" (append lake '("--no-ansi" "build")) nil)))))
 
 (defun slender-run--start (root command interactive)
   "Run COMMAND, a string, in ROOT; INTERACTIVE gives the program a terminal."
