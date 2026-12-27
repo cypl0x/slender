@@ -71,7 +71,7 @@ MCP. Projects that pin another Lean version start on that version's own server w
 itself for it in the background. A doctor (=M-x slender-doctor=) says what is wrong with a setup.
 
 All features, with a picture each: [[file:doc/screenshots.org][doc/screenshots.org]]. The manual, with a tutorial:
-[[file:doc/slender.org][doc/slender.org]], also in Info as =M-x slender-manual=.
+[[file:doc/slender.org][doc/slender.org]], also in Info as =M-x slender-info=.
 
 * Other Lean modes for Emacs
 
@@ -220,7 +220,7 @@ Open a =.lean= file. Then:
 
 - =C-c C-i= opens the goal panel.
 - =C-c RET= opens a menu of every command.
-- =M-x slender-manual= opens the manual. Its tutorial takes a few minutes.
+- =M-x slender-info= opens the manual. Its tutorial takes a few minutes.
 - =M-x slender-koans= teaches Lean with small files to finish, and hints.
 - =M-x slender-doctor= checks the setup when something does not work.
 
@@ -253,8 +253,9 @@ The manual lists every key, command and option.
 - *New.* Written in the autumn of 2026. It has been used by one person, on Linux, with a development
   build of Emacs 32 and Lean 4.35 to 4.37. Emacs 30.2 passes the byte-compiler and the unit tests, but has
   not been used day to day. macOS and Windows are untested.
-- *Measured on two Mathlib files only*, three runs each, see [[*Measurements]]. Larger Mathlib
-  files and slower machines are untried.
+- *Little tried on Mathlib.* Two files were measured three times each, see [[*Measurements]], a third
+  once, and one more was checked. Files above 1503 lines, slower machines and work on Mathlib day
+  to day are untried.
 - *The Nix build cannot read Mathlib's prebuilt files.* Lean refuses =.olean= files written by
   another build of Lean, and the Lean of nixpkgs is such a build. Build the server with =lake build=
   and the official toolchain from elan, for Mathlib and any project that downloads =.olean= files.

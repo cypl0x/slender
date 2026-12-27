@@ -717,7 +717,7 @@
 (ert-deftest slender-readme-points-at-the-manual ()
   (with-temp-buffer
     (insert-file-contents (expand-file-name "README.org"))
-    (should (search-forward "slender-manual" nil t))))
+    (should (search-forward "slender-info" nil t))))
 
 (ert-deftest slender-input-table-loaded ()
   (should (> (length slender-input--table) 500))

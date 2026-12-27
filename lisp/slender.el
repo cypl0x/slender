@@ -141,11 +141,14 @@ another build of the same version."
            (or (string-empty-p commit)
                (equal commit (slender--lean-commit root)))))))
 
-(defun slender-manual ()
-  "Read the manual of slender-mode."
+(defun slender-info ()
+  "Read the manual of slender-mode in Info."
   (interactive)
   (let ((file (expand-file-name "doc/slender.info" (slender--source-root))))
     (info file)))
+
+;; What it was called up to 0.2.1.
+(defalias 'slender-manual #'slender-info)
 
 ;;; A server for each Lean
 
@@ -661,7 +664,7 @@ The workers rerun `lake setup-file', which rebuilds what they import."
 (define-key slender-mode-map (kbd "C-c C-x a") #'slender-abort)
 (define-key slender-mode-map (kbd "C-c C-x d") #'slender-trace)
 (define-key slender-mode-map (kbd "C-c C-x s") #'slender-spec-check)
-(define-key slender-mode-map (kbd "C-c C-x m") #'slender-manual)
+(define-key slender-mode-map (kbd "C-c C-x m") #'slender-info)
 (define-key slender-mode-map (kbd "C-c C-x n") #'slender-snippet)
 (define-key slender-mode-map (kbd "C-c C-x w") #'slender-watch-add)
 (define-key slender-mode-map (kbd "C-c C-x W") #'slender-watch-clear)

@@ -114,8 +114,8 @@ It looks past the proof.
    If you are new here, read *note the first ten minutes: The first ten
 minutes.  If something does not work, run ‘M-x slender-doctor’, which
 says what is wrong and how to fix it.  ‘slender-menu’, on ‘C-c RET’,
-lists everything, and ‘slender-manual’, on ‘C-c C-x m’, opens this
-manual.
+lists everything, and ‘slender-info’ (also ‘slender-manual’), on ‘C-c
+C-x m’, opens this manual.
 
 
 File: slender.info,  Node: Installation,  Next: The first ten minutes,  Prev: Introduction,  Up: Top
@@ -1143,9 +1143,9 @@ What slender does not do, so that you need not find out the hard way.
      files.
    • Verified means accepted by the elaborator within a budget.  See
      *note What verified means: What verified means.
-   • It was developed and tested on Linux with Lean 4.35 to 4.37.
-     Mathlib has not been tested.  Large files were measured on core
-     Lean sources of up to 5427 lines.
+   • It was developed and tested on Linux with Lean 4.35 to 4.37.  In
+     Mathlib four files of 525 to 1503 lines were tried, with Lean 4.35.
+     The largest file measured is one of Lean's own, of 5427 lines.
 
 
 File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
@@ -1157,49 +1157,49 @@ File: slender.info,  Node: Index,  Prev: Limits,  Up: Top
 Tag Table:
 Node: Top180
 Node: Introduction1340
-Node: Installation2887
-Node: Plain Emacs3148
-Node: Doom Emacs3895
-Node: The released server4362
-Node: Which server a project gets6058
-Node: What opening a file runs7370
-Node: The first ten minutes7731
-Node: How it works10529
-Node: What verified means10762
-Node: Checking11366
-Node: Tiers11902
-Node: Unsaved edits across files12338
-Node: Reading and navigating12809
-Node: Proving14950
-Node: Semantic tokens in the echo area and the panel16411
-Node: The goal panel17632
-Node: Writing proofs19310
-Node: Fixing errors24040
-Node: Is the statement any good?24911
-Node: Testing statements25378
-Node: Hardening proofs26720
-Node: Minimizing proofs27258
-Node: Running code27630
-Node: Evaluating28251
-Node: Watches28630
-Node: Recording a run29262
-Node: Logpoints30582
-Node: Reviewing changes30875
-Node: Semantic diff31328
-Node: Trust32186
-Node: Performance32901
-Node: Projects and files34020
-Node: Working with other packages39901
-Node: Completion and search40185
-Node: Diagnostics40524
-Node: Org40821
-Node: Doom Emacs (1)41105
-Node: AI agents41739
-Node: Customization42276
-Node: Troubleshooting45547
-Node: Developing slender47159
-Node: Limits47796
-Node: Index48512
+Node: Installation2913
+Node: Plain Emacs3174
+Node: Doom Emacs3921
+Node: The released server4388
+Node: Which server a project gets6084
+Node: What opening a file runs7396
+Node: The first ten minutes7757
+Node: How it works10555
+Node: What verified means10788
+Node: Checking11392
+Node: Tiers11928
+Node: Unsaved edits across files12364
+Node: Reading and navigating12835
+Node: Proving14976
+Node: Semantic tokens in the echo area and the panel16437
+Node: The goal panel17658
+Node: Writing proofs19336
+Node: Fixing errors24066
+Node: Is the statement any good?24937
+Node: Testing statements25404
+Node: Hardening proofs26746
+Node: Minimizing proofs27284
+Node: Running code27656
+Node: Evaluating28277
+Node: Watches28656
+Node: Recording a run29288
+Node: Logpoints30608
+Node: Reviewing changes30901
+Node: Semantic diff31354
+Node: Trust32212
+Node: Performance32927
+Node: Projects and files34046
+Node: Working with other packages39927
+Node: Completion and search40211
+Node: Diagnostics40550
+Node: Org40847
+Node: Doom Emacs (1)41131
+Node: AI agents41765
+Node: Customization42302
+Node: Troubleshooting45573
+Node: Developing slender47185
+Node: Limits47822
+Node: Index48575
 
 End Tag Table
 

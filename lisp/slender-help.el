@@ -277,7 +277,7 @@ Where slender can put it right, a button does."
     ("U" "Record a run and step it" slender-trace)
     ("V" "Test the statements" slender-spec-check)
     ("H" "Pin simp and grind" slender-harden)
-    ("M" "Read the manual" slender-manual)
+    ("M" "Read the manual" slender-info)
     ("F" "First steps: koans" slender-koans)
     ("=" "Semantic diff" slender-semantic-diff)
     ("%" "Time each tactic" slender-profile)

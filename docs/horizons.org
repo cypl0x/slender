@@ -49,6 +49,23 @@ Status: *-* missing, *partly* some of it exists.
 | Literate documents rendered (Verso)               | Agda literate, Org         | docstrings, Verso ones too | yes, Verso |
 | Linters of the environment (=#lint=)              | checkdoc, package-lint     | V, =slender-lint=: four linters of its own; simp normal form is not among them | Batteries only    |
 
+* Isabelle/jEdit: what is still missing
+
+From the manual's source (=JEdit.thy=, read 27 December 2026) beside [[file:matrix.org][matrix.org]].
+
+| Isabelle/jEdit                                             | slender                                             |
+|------------------------------------------------------------+-----------------------------------------------------|
+| Theories panel: the state of every theory of the session   | - only open files; Lake builds the rest             |
+| Imports not open are loaded and checked live               | - Lake builds them; unsaved text only of open files |
+| Theories marked required are checked whatever is visible   | -                                                   |
+| Counterexamples searched by itself (quickcheck)            | partly: =slender-spec-check= on request             |
+| Find theorems by role: intro, elim, simp, solves; negation | partly: by name and constants                       |
+| Find constants by type                                     | partly: by constants in the type                    |
+| Document panel: PDF of the session, BibTeX citations       | - docstrings only                                   |
+| Debugger with breakpoints                                  | declined, recording instead                         |
+| Sledgehammer with external provers                         | declined                                            |
+| Overview of messages beside the scroll bar                 | -                                                   |
+
 * Suggested order
 
 1. Macro and notation expansion: the data is there, nobody in Lean's editors shows it step by step.

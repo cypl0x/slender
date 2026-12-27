@@ -31,7 +31,7 @@ Three things set it apart.
 
 If you are new here, read [[#tutorial][the first ten minutes]]. If something does not work, run
 =M-x slender-doctor=, which says what is wrong and how to fix it. =slender-menu=, on =C-c RET=,
-lists everything, and =slender-manual=, on =C-c C-x m=, opens this manual.
+lists everything, and =slender-info= (also =slender-manual=), on =C-c C-x m=, opens this manual.
 
 * Installation
 :PROPERTIES:
@@ -788,8 +788,9 @@ What slender does not do, so that you need not find out the hard way.
 - JavaScript widgets appear as text.
 - Lean's interpreter limits what a recording or watch can see across files.
 - Verified means accepted by the elaborator within a budget. See [[#verified][What verified means]].
-- It was developed and tested on Linux with Lean 4.35 to 4.37. Mathlib has not been tested. Large files were
-  measured on core Lean sources of up to 5427 lines.
+- It was developed and tested on Linux with Lean 4.35 to 4.37. In Mathlib four files of
+  525 to 1503 lines were tried, with Lean 4.35. The largest file measured is one of Lean's own, of 5427
+  lines.
 
 * Index
 :PROPERTIES:

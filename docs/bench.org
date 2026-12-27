@@ -62,6 +62,22 @@ finished prefix, so text beyond that prefix stays unhighlighted until a later ed
 Whole-file ground truth: =slender-tok-verify= compares client state with a fresh full server
 response. 0 of 1083 lines differ, 3039 tokens on both sides, after incremental line patches.
 
+* Mathlib, 27 December 2026
+
+Mathlib v4.35.0 with its prebuilt files, on a 12-core machine that others used too (load 5 to 7), slender
+built with the official Lean 4.35.0. =Mathlib/GroupTheory/OrderOfElement.lean=, 1503 lines, one run each:
+
+| Metric                                | slender | eglot |
+|---------------------------------------+---------+-------|
+| First semantic token on screen, s     | 1.15    | none  |
+| Distinct semantic faces at EOF        | 14      | 0     |
+| Typing: stalls over 16 ms, of 75 keys | 13      | 23    |
+| Typing: longest stall, ms             | 40      | 34    |
+
+Four files (=Gamma/Basic=, =Filter/Basic=, =OrderOfElement=, =Ideal/Operations=, 525 to 1503 lines) were
+checked through =slender mcp= without a diagnostic, in 6 to 18 s with the start of the server. An error planted
+at the end of =OrderOfElement= was found, and the fixes and next steps offered for it were right.
+
 * Reading this honestly
 - Clear wins: time to first semantic paint (about 11x over Eglot), startup stall, completeness
   and richness of tokens.
