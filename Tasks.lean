@@ -997,6 +997,25 @@ def scenarios : List (String × List Step) := [
     .key "Tab", .wait 400, .key "Tab", .wait 700, .shot "41-query-results", ctrl "g", .wait 300,
     ctrl "c", ctrl "s", .wait 800, .shot "42-timing",
     .observe "(with-current-buffer \"*slender-timing*\" (buffer-substring-no-properties (point-min) (min (point-max) 400)))"]),
+  -- Theorems found by what they can do for the goal at point, by pattern and by type.
+  ("roles",
+    let ask (q : String) (want : List String) (shot : String) : List Step :=
+      [ctrl "c", ctrl "q", .wait 300, .type q, .key "Return", .until_ "(> (minibuffer-depth) 0)", .wait 2500,
+       .key "Tab", .wait 400, .key "Tab", .wait 600, .shot shot,
+       .expect "(with-current-buffer \"*Completions*\" (buffer-substring-no-properties (point-min) (point-max)))" want,
+       ctrl "g", .wait 400]
+    [settled] ++ gotoLine 4 ++ [ctrl "e"]
+    ++ ask ":solves" ["Nat.le_of_lt "] "ro-0-solves"
+    -- Not the theorem itself, which would prove it in a circle.
+    ++ [.expect "(with-current-buffer \"*Completions*\" (list (string-search \"weaker\" (buffer-string))))" ["(nil)"]]
+    ++ ask ":intro, trans" ["Nat.le_trans "] "ro-1-intro"
+    ++ gotoLine 7 ++ [ctrl "e"] ++ ask ":elim" ["Or.elim "] "ro-2-elim"
+    ++ ask "?a + ?b = ?b + ?a, Nat" ["Nat.add_comm "] "ro-3-pattern"
+    ++ ask ": Nat → Nat → Bool" ["Nat.ble ", "Nat.beq "] "ro-4-type"
+    ++ [ctrl "c", ctrl "q", .wait 300, .type ":nonsense", .key "Return", .wait 1000,
+      .expect "(with-current-buffer \"*Messages*\" (buffer-string))" ["no role :nonsense"], ctrl "c", ctrl "q", .wait 300,
+      .type "Nat.add, comm", .key "Return", .wait 1500, .type "Nat.add_comm", .key "Return", .wait 500,
+      .expect "(with-current-buffer \"roles.lean\" (buffer-string))" ["sorryNat.add_comm"]]),
   ("typing", [.wait 5000] ++ gotoLine 13 ++ [
     ctrl "e", .type " ", .wait 50, .type "Point.add", .wait 20, .shot "20-typed-instant",
     .wait 1500, .shot "21-typed-settled",
@@ -1041,6 +1060,7 @@ def drive (r : Report) (name : String) : IO Unit := do
     else if name == "expand" || name == "seltype" then "test/expand.lean"
     else if name == "guards" then "test/guards.lean"
     else if name == "holes" then "test/holes.lean"
+    else if name == "roles" then "test/roles.lean"
     else if name == "imports" then "test/imports.lean"
     else if name == "lint" then "test/lint.lean"
     else if name == "verso" then "test/verso.lean"

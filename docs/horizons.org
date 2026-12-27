@@ -59,8 +59,8 @@ From the manual's source (=JEdit.thy=, read 27 December 2026) beside [[file:matr
 | Imports not open are loaded and checked live               | - Lake builds them; unsaved text only of open files |
 | Theories marked required are checked whatever is visible   | -                                                   |
 | Counterexamples searched by itself (quickcheck)            | partly: =slender-spec-check= on request             |
-| Find theorems by role: intro, elim, simp, solves; negation | partly: by name and constants                       |
-| Find constants by type                                     | partly: by constants in the type                    |
+| Find theorems by role: intro, elim, simp, solves; negation | V, =slender-query=: =:intro=, =:solves=, =:elim=, =:dest=, =:simp=, =-= |
+| Find constants by type                                     | V, =slender-query= with =: type=                      |
 | Document panel: PDF of the session, BibTeX citations       | - docstrings only                                   |
 | Debugger with breakpoints                                  | declined, recording instead                         |
 | Sledgehammer with external provers                         | declined                                            |

@@ -386,9 +386,29 @@ the Lean sources of your toolchain, read-only, or the sources of a Lake
 package.  These files join the server of the project you came from, so
 no second server starts.
 
-   ‘slender-query’ searches the environment by name and by type, and
-inserts the chosen constant.  ‘slender-consult-query’ does the same as
-you type, through Consult.
+   ‘slender-query’ searches everything imported and defined, without an
+index or the network, and inserts the chosen constant.
+‘slender-consult-query’ does the same as you type, through Consult.  A
+query is a list of terms separated by commas.  All must hold, and ‘-’
+before a term excludes what meets it:
+
+Term                   Finds
+-------------------------------------------------------------------------------------------
+‘Nat.add’              what has this constant in its type or its name
+‘comm’                 what has this in its name
+‘_ * (_ + _)’          what has this pattern somewhere in its type
+‘?a + ?b = ?b + ?a’    the same, with holes that must agree
+‘⊢ _ < _’              what concludes this; ‘\vert- _ < _’ works too
+‘: Nat → Nat → Bool’   what has this type, implicit arguments aside
+‘:simp’                simp lemmas
+‘:intro’               what applies to the goal at point
+‘:solves’              what applies and leaves nothing that a hypothesis does not settle
+‘:elim’                what takes a hypothesis of the goal apart, whatever the goal
+‘:dest’                what draws a consequence from a hypothesis
+
+   So ‘_ + _ = _ + _, Nat, -:simp’ finds equations of sums about ‘Nat’
+that ‘simp’ does not use.  A pattern is cut off after three seconds;
+name a constant beside it when a large library has too many candidates.
 
    ‘slender-expand-selection’ selects the syntax around point, and then
 what encloses it.  Lean's parser decides, so it never selects half a
@@ -1106,6 +1126,7 @@ Option                            Default               Meaning
 ‘slender-panel-max-pieces’        2000                  Most printed pieces that get semantic tokens
 ‘slender-lens-width’              70                    Longest goal in a lens
 ‘slender-graph-limit’             150                   Most declarations drawn
+‘slender-query-timeout’           15                    Seconds to wait for a theorem search
 ‘slender-trace-seconds’           10                    Longest recording
 ‘slender-watch-history’           8                     Values kept per watch
 ‘slender-rpc-log-size’            0                     Messages logged; 0 disables
@@ -1202,37 +1223,37 @@ Node: Checking11414
 Node: Tiers11950
 Node: Unsaved edits across files12386
 Node: Reading and navigating12857
-Node: Proving14998
-Node: Semantic tokens in the echo area and the panel16459
-Node: The goal panel17680
-Node: Writing proofs19358
-Node: Fixing errors24088
-Node: Is the statement any good?24959
-Node: Testing statements25426
-Node: Hardening proofs26768
-Node: Minimizing proofs27306
-Node: Running code27678
-Node: Evaluating28299
-Node: Watches28678
-Node: Recording a run29310
-Node: Logpoints30630
-Node: Reviewing changes30923
-Node: Semantic diff31445
-Node: Trust32303
-Node: The whole project33044
-Node: Performance34366
-Node: Projects and files35485
-Node: Working with other packages41366
-Node: Completion and search41650
-Node: Diagnostics41989
-Node: Org42286
-Node: Doom Emacs (1)42570
-Node: AI agents43204
-Node: Customization43741
-Node: Troubleshooting47012
-Node: Developing slender48624
-Node: Limits49261
-Node: Index50014
+Node: Proving16256
+Node: Semantic tokens in the echo area and the panel17717
+Node: The goal panel18938
+Node: Writing proofs20616
+Node: Fixing errors25346
+Node: Is the statement any good?26217
+Node: Testing statements26684
+Node: Hardening proofs28026
+Node: Minimizing proofs28564
+Node: Running code28936
+Node: Evaluating29557
+Node: Watches29936
+Node: Recording a run30568
+Node: Logpoints31888
+Node: Reviewing changes32181
+Node: Semantic diff32703
+Node: Trust33561
+Node: The whole project34302
+Node: Performance35624
+Node: Projects and files36743
+Node: Working with other packages42624
+Node: Completion and search42908
+Node: Diagnostics43247
+Node: Org43544
+Node: Doom Emacs (1)43828
+Node: AI agents44462
+Node: Customization44999
+Node: Troubleshooting48367
+Node: Developing slender49979
+Node: Limits50616
+Node: Index51369
 
 End Tag Table
 

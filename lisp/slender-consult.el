@@ -21,18 +21,33 @@
 (defvar embark-general-map)
 (defvar marginalia-annotators)
 
+(defcustom slender-query-timeout 15
+  "Seconds to wait for the answer to a theorem search.  Any key ends the wait."
+  :type 'number :group 'slender)
+
+(defvar slender-query--error nil "Why the last search gave no answer, or nil.")
+
+(defun slender-query--say (why)
+  "Show WHY there is no answer, and keep it for the command."
+  (setq slender-query--error why)
+  (message "slender-query: %s" why))
+
 (defun slender-query--hits (query)
   "Return candidates for QUERY, tagged with their data."
   (slender-require-server)
+  (setq slender-query--error nil)
   (let* ((done nil) (hits nil) (pos (slender-doc-position)))
     (slender-rpc-call "Slender.query" (list :query query :position pos) pos
                       (lambda (r) (setq hits r done t))
                       (lambda (e)
                         (setq done t)
-                        (message "slender-query: %s" (plist-get e :message))))
-    (let ((deadline (+ (float-time) 5)))
+                        (slender-query--say (plist-get e :message))))
+    (let ((deadline (+ (float-time) slender-query-timeout)))
       (while (and (not done) (not (input-pending-p)) (< (float-time) deadline))
-        (accept-process-output nil 0.01)))
+        (accept-process-output nil 0.01))
+      (when (and (not done) (>= (float-time) deadline))
+        (slender-query--say (format "no answer in %s s, see `slender-query-timeout'"
+                                    slender-query-timeout))))
     (cl-map 'list
             (lambda (h)
               (propertize (plist-get h :name) 'slender-hit h))
@@ -50,13 +65,19 @@
 ;;;###autoload
 (defun slender-query (query)
   "Search the environment for QUERY and insert the chosen constant.
-Terms are comma separated.  A term naming a constant must occur in the
-type, any other term in the name: \"Nat.add, comm\"."
+Terms are comma separated and must all hold; `-' before one excludes.
+ Nat.add, comm      constants and parts of names
+ _ * (_ + _)        a pattern found in the type, ?a being a named hole
+ ⊢ _ < _            a pattern for the conclusion
+ : Nat → Nat → Bool the whole type, implicit arguments aside
+ :simp              simp lemmas
+ :intro :solves     what applies to the goal at point, or finishes it
+ :elim :dest        what takes a hypothesis apart, or follows from one"
   (interactive "sFind theorem: ")
   (let* ((hits (slender-query--hits query))
          (completion-extra-properties
           (list :annotation-function #'slender-query--annotate)))
-    (unless hits (user-error "Nothing found"))
+    (unless hits (user-error "%s" (or slender-query--error "Nothing found")))
     (slender-query--insert
      (completing-read "Constant: "
                       (lambda (s p a)

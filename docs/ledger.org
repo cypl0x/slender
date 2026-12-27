@@ -95,6 +95,7 @@ of =test/slender-tests.el=, =drive:= a scenario, =task:= a task of =Tasks.lean=,
 | Dependency graph coloured by trust           | drive:graph, ert:slender-graph-depths-order-users-after-used |
 | Goal lens beside each tactic                 | drive:craft                                               |
 | State of every file of the project, open or not | task:overview                                          |
+| Theorems by pattern, conclusion, type, role for the goal, and exclusion | drive:roles |
 | Logpoints on a private copy                  | drive:log                                                 |
 | Unsaved text through imports for Lean        | task:multi                                                |
 | MCP server exposing verified tools to agents | task:mcp, task:mcp-agent                                  |

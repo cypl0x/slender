@@ -188,8 +188,8 @@ def tools : List Tool := [
       let (l, col) := position a
       return showActions (← codeActions c uri l col (some "source.slender.step")) "no step works" },
   { name := "lean_search"
-    description := "Search constants. Comma separated terms: 'Nat.add, comm'."
-    properties := [fileProp, lineProp, ("query", "Search terms")]
+    description := "Search constants. Comma separated terms, all must hold, '-' before one excludes: a constant or part of a name ('Nat.add, comm'), a pattern in the type ('_ * (_ + _)', '?a + ?b = ?b + ?a'), '⊢ _ < _' for the conclusion, ': Nat → Bool' for the whole type, ':simp' for simp lemmas, and for the goal at the position ':intro', ':solves', ':elim', ':dest'."
+    properties := [fileProp, lineProp, colProp, ("query", "Search terms")]
     run := fun c a => do
       let uri ← c.sync (str a "file")
       let (l, col) := position a

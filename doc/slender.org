@@ -230,8 +230,27 @@ Going to a definition works for anything, including =Nat=: it opens the Lean sou
 toolchain, read-only, or the sources of a Lake package. These files join the server of the
 project you came from, so no second server starts.
 
-=slender-query= searches the environment by name and by type, and inserts the chosen constant.
-=slender-consult-query= does the same as you type, through Consult.
+=slender-query= searches everything imported and defined, without an index or the network, and inserts
+the chosen constant. =slender-consult-query= does the same as you type, through Consult. A query is a
+list of terms separated by commas. All must hold, and =-= before a term excludes what meets it:
+
+| Term                 | Finds                                                              |
+|----------------------+--------------------------------------------------------------------|
+| =Nat.add=            | what has this constant in its type or its name                     |
+| =comm=               | what has this in its name                                          |
+| =_ * (_ + _)=        | what has this pattern somewhere in its type                        |
+| =?a + ?b = ?b + ?a=  | the same, with holes that must agree                               |
+| =⊢ _ < _=            | what concludes this; =\vert- _ < _= works too                         |
+| =: Nat → Nat → Bool= | what has this type, implicit arguments aside                       |
+| =:simp=              | simp lemmas                                                        |
+| =:intro=             | what applies to the goal at point                                  |
+| =:solves=            | what applies and leaves nothing that a hypothesis does not settle  |
+| =:elim=              | what takes a hypothesis of the goal apart, whatever the goal       |
+| =:dest=              | what draws a consequence from a hypothesis                         |
+
+So =_ + _ = _ + _, Nat, -:simp= finds equations of sums about =Nat= that =simp= does not use. A pattern
+is cut off after three seconds; name a constant beside it when a large library has too many
+candidates.
 
 =slender-expand-selection= selects the syntax around point, and then what encloses it. Lean's
 parser decides, so it never selects half a term. =slender-contract-selection= undoes one step.
@@ -759,6 +778,7 @@ All options are in the customize group =slender=.
 | =slender-panel-max-pieces=        | 2000        | Most printed pieces that get semantic tokens  |
 | =slender-lens-width=              | 70          | Longest goal in a lens                        |
 | =slender-graph-limit=             | 150         | Most declarations drawn                       |
+| =slender-query-timeout=           | 15          | Seconds to wait for a theorem search          |
 | =slender-trace-seconds=           | 10          | Longest recording                             |
 | =slender-watch-history=           | 8           | Values kept per watch                         |
 | =slender-rpc-log-size=            | 0           | Messages logged; 0 disables                   |
