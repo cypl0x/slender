@@ -41,5 +41,11 @@ unsafe def main (args : List String) : IO UInt32 := do
     IO.eprintln Slender.usage
     return 2
   | other =>
-    IO.eprintln s!"slender: cannot make sense of: {" ".intercalate other}\n\n{Slender.usage}"
-    return 2
+    -- However many dashes: whoever asks for help should get it.
+    match other, Slender.askedWord other with
+    | [_], "help" => IO.println Slender.usage; return 0
+    | [_], "version" => IO.println (← Slender.describeVersion); return 0
+    | _, _ =>
+      let hint := ((Slender.didYouMean other).map (s!"\nDid you mean: {·}")).getD ""
+      IO.eprintln s!"slender: cannot make sense of: {" ".intercalate other}{hint}\n\n{Slender.usage}"
+      return 2

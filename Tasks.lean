@@ -1249,6 +1249,10 @@ def commandLine (r : Report) : IO Unit := do
     ask #[word] 0 [s!"slender {version} (built in a checkout)", s!"Lean {Lean.versionString}", ".lake/build/bin/slender"]
   for word in ["help", "--help", "-help", "-h"] do ask #[word] 0 ["usage: slender", "serve", "--version"]
   ask #[] 2 ["usage: slender"]
+  ask #["----help"] 0 ["usage: slender"]
+  ask #["---version"] 0 [s!"slender {version}"]
+  for typo in [#["--hepl"], #["--", "helpsl"]] do ask typo 2 ["Did you mean: slender --help"]
+  ask #["audit"] 2 ["Did you mean: slender audit FILE"]
   ask #["nonsense"] 2 ["cannot make sense of: nonsense", "usage: slender"]
 
 /-- Talks to `slender mcp` as an agent would and checks what comes back. -/
