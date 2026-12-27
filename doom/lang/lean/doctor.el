@@ -32,8 +32,8 @@
                   (let ((project (string-trim (shell-command-to-string "lean --short-version"))))
                     (unless (equal version project)
                       (warn! "slender is built for Lean %s, but `lean' here is %s" version project)
-                      (explain! "Projects pinned to another version use their own `lake serve'\n"
-                                "and lose the slender-only features.")))))
+                      (explain! "For a project pinned to another version slender builds itself in the\n"
+                                "background; until that is done the project's own server is used.")))))
             (warn! "%s does not answer `lean-version'" program))))))
   (unless (modulep! :completion vertico)
     (warn! "Without :completion vertico, theorem search has no live results"))
