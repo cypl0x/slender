@@ -37,6 +37,15 @@
       (and (eql 0 (call-process slender-program nil t nil "lean-version"))
            (string-trim (buffer-string))))))
 
+(defun slender-doctor--build ()
+  "Return what the configured binary says it is, such as its version and commit."
+  (or (when (executable-find slender-program)
+        (with-temp-buffer
+          (and (eql 0 (call-process slender-program nil t nil "version"))
+               (progn (goto-char (point-min))
+                      (buffer-substring (point) (line-end-position))))))
+      "slender 0.2.1 or older"))
+
 (defun slender-doctor--pin (root)
   "Return the toolchain pinned in ROOT, or nil."
   (let ((file (expand-file-name "lean-toolchain" root)))
@@ -84,7 +93,8 @@ LABEL names the button that calls FIX in this buffer."
            "set `slender-start-server'; in Doom add +lsp to :lang lean"
            "Start it in this session" #'slender-doctor--start)
      (list (and version t)
-           (format "binary %s: %s" (abbreviate-file-name slender-program) (or version "not found"))
+           (format "binary %s: %s" (abbreviate-file-name slender-program) (if version (format "%s, Lean %s" (slender-doctor--build) version)
+                                                                      "not found"))
            "the released one can be downloaded; the manual says how to build it"
            "Download it" #'slender-download)
      (list (or (not pin) (not version) (string-suffix-p version pin)

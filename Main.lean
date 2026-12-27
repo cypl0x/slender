@@ -4,6 +4,7 @@ import Slender.Server.Host
 import Slender.Server.Shim
 import Slender.Mcp
 import Slender.Audit
+import Slender.Version
 import Lean.Util.LakePath
 
 unsafe def main (args : List String) : IO UInt32 := do
@@ -30,6 +31,15 @@ unsafe def main (args : List String) : IO UInt32 := do
     -- Empty for a Lean that reads the .olean files of every build of its version.
     IO.println Lean.githash
     return 0
-  | _ =>
-    IO.eprintln "usage: slender serve"
+  | ["version"] | ["--version"] | ["-version"] | ["-V"] =>
+    IO.println (← Slender.describeVersion)
+    return 0
+  | ["help"] | ["--help"] | ["-help"] | ["-h"] =>
+    IO.println Slender.usage
+    return 0
+  | [] =>
+    IO.eprintln Slender.usage
+    return 2
+  | other =>
+    IO.eprintln s!"slender: cannot make sense of: {" ".intercalate other}\n\n{Slender.usage}"
     return 2

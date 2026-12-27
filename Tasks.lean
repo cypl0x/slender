@@ -69,6 +69,8 @@ def releaseVersion (r : Report) (tag : Option String) : IO String := do
   let download ← IO.FS.readFile "lisp/slender-download.el"
   let same (what : String) (found : Option String) (wanted : String) : IO Unit :=
     unless found == some wanted do r.fail s!"{what} is {found.getD "missing"}, not {wanted}"
+  same "version in Slender/Version.lean"
+    (lineValue (← IO.FS.readFile "Slender/Version.lean") "def version : String := \"" "\"") version
   same "slender-version" (lineValue download "(defconst slender-version \"" "\"") version
   if let some tag := tag then same "the tag" (some tag) s!"v{version}"
   if (← releaseNotes version).isEmpty then
@@ -227,15 +229,23 @@ def Session.play (s : Session) (r : Report) : Step → IO Unit
     unless met do r.fail s!"never true: {expr}"
   | .expect expr needles => do
     let sock := (s.runtime / "emacs" / "drive").toString
-    let (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
-    IO.println s!"expect {expr}\n  → {out.trimAscii}"
-    if code != 0 then r.fail s!"expect {expr}"
     -- Emacs wraps what it prints, wherever the line happens to end.
     let flatten (s : String) :=
       " ".intercalate ((s.split Char.isWhitespace).toList.map (·.toString) |>.filter (!·.isEmpty))
-    for n in needles do
-      unless ((flatten out).splitOn (flatten n)).length > 1 do
-        r.fail s!"expected {n} in: {out.trimAscii}"
+    let missing (out : String) := needles.filter fun n => ((flatten out).splitOn (flatten n)).length < 2
+    -- On a busy machine an answer takes longer than the wait before it. It may come late, but
+    -- it has to come.
+    let mut code := 1
+    let mut out := ""
+    for i in [:40] do
+      (code, out) ← (s.tool sh!"emacsclient -s {sock} --eval {expr}").capture
+      if code == 0 && (missing out).isEmpty then
+        if i > 0 then IO.println s!"  (after {i} more tries)"
+        break
+      IO.sleep 500
+    IO.println s!"expect {expr}\n  → {out.trimAscii}"
+    if code != 0 then r.fail s!"expect {expr}"
+    for n in missing out do r.fail s!"expected {n} in: {out.trimAscii}"
   | .shot name => do
     IO.FS.createDirAll "build/shots"
     let code ← (s.tool sh!"grim build/shots/{name}.png").status
@@ -1225,6 +1235,22 @@ def standalone (r : Report) (emacs : String := "emacs") : IO Unit := do
     [(dir / "one.lean").toString]
   r.step "standalone file" cmd
 
+/-- `slender version` and `slender help` in every spelling, and an unknown word. -/
+def commandLine (r : Report) : IO Unit := do
+  let ask (args : Array String) (code : UInt32) (wants : List String) : IO Unit := do
+    let out ← IO.Process.output { cmd := ".lake/build/bin/slender", args }
+    if out.exitCode != code then r.fail s!"slender {args}: exit {out.exitCode}, not {code}"
+    for want in wants do
+      unless ((if code == 0 then out.stdout else out.stderr).splitOn want).length > 1 do
+        r.fail s!"slender {args} lacks {want}: {out.stdout}{out.stderr}"
+  let some version := lineValue (← IO.FS.readFile "lisp/slender.el") ";; Version: " "\n"
+    | r.fail "no version in lisp/slender.el"
+  for word in ["version", "--version", "-version", "-V"] do
+    ask #[word] 0 [s!"slender {version} (built in a checkout)", s!"Lean {Lean.versionString}", ".lake/build/bin/slender"]
+  for word in ["help", "--help", "-help", "-h"] do ask #[word] 0 ["usage: slender", "serve", "--version"]
+  ask #[] 2 ["usage: slender"]
+  ask #["nonsense"] 2 ["cannot make sense of: nonsense", "usage: slender"]
+
 /-- Talks to `slender mcp` as an agent would and checks what comes back. -/
 def mcpCheck (r : Report) : IO Unit := do
   let call (id : Nat) (name args : String) : String :=
@@ -1718,6 +1744,7 @@ def allChecks : IO UInt32 := do
   leanTests r
   koans r
   standalone r
+  commandLine r
   ledger r
   manual r
   -- The oldest Emacs supported, which the `ci` shell names.

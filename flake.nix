@@ -73,8 +73,8 @@
           '';
 
           # The server has no Lake dependencies, so the build needs no network.
-          slender = pkgs.stdenv.mkDerivation {
-            pname = "slender";
+          slender-server = pkgs.stdenv.mkDerivation {
+            pname = "slender-server";
             inherit version;
             src = lib.fileset.toSource {
               root = ./.;
@@ -85,22 +85,32 @@
                 ./Slender
               ];
             };
-            nativeBuildInputs = [ lean4 pkgs.makeWrapper ];
+            nativeBuildInputs = [ lean4 ];
             buildPhase = ''
               export HOME=$TMPDIR
               lake build slender
             '';
             installPhase = ''
               install -Dm755 .lake/build/bin/slender $out/bin/slender
-              wrapProgram $out/bin/slender \
-                --set-default LEAN_SYSROOT ${lean4} \
-                --prefix PATH : ${lean4}/bin
             '';
             # Lean's own runtime paths live in the binary and must stay.
             dontStrip = true;
             dontPatchELF = true;
-            passthru = { inherit lean4; };
           };
+
+          # With its Lean, and with its commit for `slender version`. A package of its own, so
+          # that a commit that does not touch the server does not build it again.
+          slender = pkgs.runCommand "slender-${version}" {
+            pname = "slender";
+            inherit version;
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            passthru = { inherit lean4; };
+          } ''
+            makeWrapper ${slender-server}/bin/slender $out/bin/slender \
+              --set-default LEAN_SYSROOT ${lean4} \
+              --prefix PATH : ${lean4}/bin \
+              --set SLENDER_BUILD "${slender-server}/bin/slender ${inputs.self.shortRev or inputs.self.dirtyShortRev or "unknown"}"
+          '';
 
           slender-el = pkgs.emacsPackages.trivialBuild {
             pname = "slender";

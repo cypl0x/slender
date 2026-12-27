@@ -1166,12 +1166,12 @@ File: slender.info,  Node: Troubleshooting,  Next: Developing slender,  Prev: Cu
 15 Troubleshooting
 ******************
 
-Start with ‘M-x slender-doctor’.  It reports the binary, the toolchain,
-what is running, and what to do about each.  Where slender can put it
-right, there is a button: download the server, restart it, show
-diagnostics again.  In the report, ‘g’ checks again and ‘w’
-(‘slender-doctor-copy’) copies it for a bug report.  It names
-directories, so read it before you post it.
+Start with ‘M-x slender-doctor’.  It reports the binary (in a shell
+‘slender --version’ does too), the toolchain, what is running, and what
+to do about each.  Where slender can put it right, there is a button:
+download the server, restart it, show diagnostics again.  In the report,
+‘g’ checks again and ‘w’ (‘slender-doctor-copy’) copies it for a bug
+report.  It names directories, so read it before you post it.
 
 The buffer is white, with no colours.
      The server did not start, or is still building imports.
@@ -1281,9 +1281,9 @@ Node: Doom Emacs (1)45064
 Node: AI agents45698
 Node: Customization46235
 Node: Troubleshooting49802
-Node: Developing slender51414
-Node: Limits52051
-Node: Index52804
+Node: Developing slender51460
+Node: Limits52097
+Node: Index52850
 
 End Tag Table
 

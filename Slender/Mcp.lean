@@ -9,6 +9,7 @@ are offered. An agent that checks a proof with these tools does not have to gues
 -/
 import Lean.Data.Lsp.Communication
 import Lean.Data.Lsp.Extra
+import Slender.Version
 
 namespace Slender.Mcp
 open Lean Lsp JsonRpc
@@ -248,7 +249,7 @@ private def answer (c : Client) (method : String) (params : Json) : IO (Option J
   match method with
   | "initialize" => return some <| json% {
       protocolVersion: "2025-06-18", capabilities: {tools: {}},
-      serverInfo: {name: "slender", version: "0.1.0"}}
+      serverInfo: {name: "slender", version: $(Slender.version)}}
   | "ping" => return some (json% {})
   | "tools/list" => return some (Json.mkObj [("tools", toJson (tools.map toolSchema))])
   | "tools/call" => return some (← callTool c params)
