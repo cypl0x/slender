@@ -12,13 +12,17 @@
 
 (require 'cl-lib)
 (require 'transient)
+(require 'flymake)
 (require 'slender-panel)
+(require 'slender-diag)
+(require 'slender-download)
 
 (defvar slender-program)
 (defvar slender-start-server)
 (defvar slender-diagnostics-ui)
 (defvar slender-diag--items)
 (declare-function slender--root "slender")
+(declare-function slender-restart-server "slender")
 (declare-function slender--pinned-command "slender")
 (declare-function slender--server-command "slender")
 (declare-function slender-doc-range "slender-doc")
@@ -41,8 +45,32 @@
         (insert-file-contents file)
         (string-trim (buffer-string))))))
 
+(defun slender-doctor--start ()
+  "Let slender start servers, and start the one of this buffer."
+  (setq slender-start-server t)
+  (slender-restart-server))
+
+(defun slender-doctor--show ()
+  "Turn the display of diagnostics in this buffer on again."
+  (slender-diag-enable)
+  (when (bound-and-true-p flymake-mode)
+    ;; Only turning the mode on anew forgets that a backend was disabled.
+    (flymake-mode -1)
+    (flymake-mode 1)
+    (flymake-start)))
+
+(defun slender-doctor--diagnostics-shown-p ()
+  "Return non-nil when what the server reports can be seen in this buffer."
+  (pcase slender-diagnostics-ui
+    ('flymake (and (bound-and-true-p flymake-mode)
+                   (memq 'slender-diag-backend (flymake-running-backends))
+                   (not (memq 'slender-diag-backend (flymake-disabled-backends)))))
+    ('flycheck (bound-and-true-p flycheck-mode))
+    (_ t)))
+
 (defun slender-doctor--findings ()
-  "Return findings of this buffer as (OK TEXT . REMEDY)."
+  "Return findings of this buffer as (OK TEXT REMEDY LABEL FIX).
+LABEL names the button that calls FIX in this buffer."
   (let* ((root (slender--root))
          (version (slender-doctor--version))
          (pin (slender-doctor--pin root))
@@ -51,51 +79,99 @@
                        (process-live-p (slender-conn-process slender--conn))
                        (process-command (slender-conn-process slender--conn)))))
     (list
-     (cl-list* (and slender-start-server t)
-            (format "server enabled: %s" slender-start-server)
-            "set `slender-start-server'; in Doom add +lsp to :lang lean")
-     (cl-list* (and version t)
-            (format "binary %s: %s" (abbreviate-file-name slender-program) (or version "not found"))
-            "M-x slender-download gets the released one; the manual says how to build it")
-     (cl-list* (or (not pin) (not version) (string-suffix-p version pin)
-                   (slender--pinned-command root))
-            (format "toolchain of %s: %s" (abbreviate-file-name root) (or pin "none pinned"))
-            (format "the binary is Lean %s: reopen this file to build slender for this version, see *slender-build*"
-                    version))
-     (cl-list* (and running (equal running expected))
-            (format "running %s" (if running
-                                        (string-join (mapcar #'abbreviate-file-name running) " ")
-                                      "nothing"))
-            (format "expected %s; M-x slender-restart-server. %s"
-                    (if expected (string-join expected " ") "no Lean anywhere")
-                    (let ((b (get-buffer " *slender-stderr*")))
-                      (if b (with-current-buffer b
-                              (string-trim (buffer-substring-no-properties
-                                            (max (point-min) (- (point-max) 300)) (point-max))))
-                        ""))))
-     (cl-list* (slender-server-p)
-            (format "rich features: %s" (if (slender-server-p) "yes" "no"))
-            "this project runs the stock Lean server, see the two lines above")
-     (cl-list* slender--attached
-            (format "document open on the server: %s" (if slender--attached "yes" "no"))
-            "the server has not answered yet, or failed to start")
-     (cl-list* (null slender-rpc-errors)
-            (format "handler errors: %d" (length slender-rpc-errors))
-            (format "first: %S" (car slender-rpc-errors)))
-     (cl-list* t (format "diagnostics through %s" slender-diagnostics-ui) ""))))
+     (list (and slender-start-server t)
+           (format "server enabled: %s" slender-start-server)
+           "set `slender-start-server'; in Doom add +lsp to :lang lean"
+           "Start it in this session" #'slender-doctor--start)
+     (list (and version t)
+           (format "binary %s: %s" (abbreviate-file-name slender-program) (or version "not found"))
+           "the released one can be downloaded; the manual says how to build it"
+           "Download it" #'slender-download)
+     (list (or (not pin) (not version) (string-suffix-p version pin)
+               (slender--pinned-command root))
+           (format "toolchain of %s: %s" (abbreviate-file-name root) (or pin "none pinned"))
+           (format "the binary is Lean %s: reopen this file to build slender for this version, see *slender-build*"
+                   version))
+     (list (and running (equal running expected))
+           (format "running %s" (if running
+                                    (string-join (mapcar #'abbreviate-file-name running) " ")
+                                  "nothing"))
+           (format "expected %s. %s"
+                   (if expected (string-join (mapcar #'abbreviate-file-name expected) " ")
+                     "no Lean anywhere")
+                   (let ((b (get-buffer " *slender-stderr*")))
+                     (if b (with-current-buffer b
+                             (string-trim (buffer-substring-no-properties
+                                           (max (point-min) (- (point-max) 300)) (point-max))))
+                       "")))
+           (and expected "Restart the server") #'slender-restart-server)
+     (list (slender-server-p)
+           (format "rich features: %s" (if (slender-server-p) "yes" "no"))
+           (if running "this project runs the stock Lean server, see the lines above"
+             "no server is running, see the line above"))
+     (list slender--attached
+           (format "document open on the server: %s" (if slender--attached "yes" "no"))
+           "the server has not answered yet, or failed to start")
+     (list (null slender-rpc-errors)
+           (format "handler errors: %d" (length slender-rpc-errors))
+           (format "first: %S" (car slender-rpc-errors)))
+     (let ((shown (slender-doctor--diagnostics-shown-p)))
+       (list shown
+             (format "diagnostics through %s: %s" slender-diagnostics-ui
+                     (if shown "shown" "not shown in the text"))
+             "the goal panel has them, but nothing is underlined"
+             "Show them" #'slender-doctor--show)))))
+
+(defvar-local slender-doctor--buffer nil "The buffer this report is about.")
+
+(defvar-keymap slender-doctor-mode-map
+  :parent (make-composed-keymap button-buffer-map special-mode-map)
+  "w" #'slender-doctor-copy)
+
+(define-derived-mode slender-doctor-mode special-mode "Doctor"
+  "What `slender-doctor' found."
+  (setq-local revert-buffer-function
+              (lambda (&rest _)
+                (unless (buffer-live-p slender-doctor--buffer)
+                  (user-error "The buffer of this report is gone"))
+                (with-current-buffer slender-doctor--buffer (slender-doctor))))
+  (setq-local word-wrap t truncate-lines nil))
 
 (defun slender-doctor ()
-  "Show what this buffer is running, and the remedy for what is wrong."
+  "Show what this buffer is running, and the remedy for what is wrong.
+Where slender can put it right, a button does."
   (interactive)
-  (let ((findings (slender-doctor--findings)))
+  (let ((findings (slender-doctor--findings)) (origin (current-buffer)))
     (with-current-buffer (get-buffer-create "*slender-doctor*")
+      (slender-doctor-mode)
+      (setq slender-doctor--buffer origin)
       (let ((inhibit-read-only t))
         (erase-buffer)
-        (pcase-dolist (`(,ok ,text . ,remedy) findings)
+        (pcase-dolist (`(,ok ,text ,remedy ,label ,fix) findings)
           (insert (propertize (if ok "✓ " "✗ ") 'face (if ok 'success 'error)) text "\n")
-          (unless ok (insert "    " remedy "\n"))))
-      (special-mode)
+          (unless ok
+            (insert "    " remedy "\n")
+            (when label
+              (insert "    ")
+              (insert-text-button label 'follow-link t
+                                  'action (lambda (_)
+                                            (with-current-buffer origin (funcall fix))
+                                            (message "%s: done or under way.  g checks again" label)))
+              (insert "\n"))))
+        (insert "\n" (propertize "g checks again, w copies this for a bug report, q closes"
+                                'face 'shadow)
+                "\n"))
+      (goto-char (point-min))
       (display-buffer (current-buffer)))))
+
+(defun slender-doctor-copy ()
+  "Copy the report with the versions of slender and Emacs, for a bug report."
+  (interactive)
+  (kill-new (format "slender %s, Emacs %s, %s\n\n%s" slender-version emacs-version
+                    system-configuration
+                    (buffer-substring-no-properties
+                     (point-min) (save-excursion (goto-char (point-max)) (forward-line -2) (point)))))
+  (message "Copied.  It names directories: read it before you post it"))
 
 ;;; Explanations
 

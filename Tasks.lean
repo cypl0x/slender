@@ -952,6 +952,23 @@ def scenarios : List (String × List Step) := [
     .observe "(with-current-buffer \"slow.lean\" (list :progress slender-progress :limit slender-doc--limit :paused slender-doc--paused))"]),
   ("stock", [.wait 4500, ctrl "c", ctrl "q", .wait 300, .type "Nat.add", .key "Return", .wait 1500, .shot "b0-stock",
     .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 300)) (point-max)))"]),
+  -- Two things broken, each put right by its button: underlines turned off, then a dead server.
+  ("doctor",
+    let report := "(with-current-buffer \"*slender-doctor*\" (buffer-string))"
+    let file (e : String) := s!"(with-current-buffer \"fixme.lean\" {e})"
+    [settled, .until_ (file "(flymake-diagnostics)"),
+    .chord ["alt"] "x", .wait 300, .type "flymake-mode", .key "Return", .wait 300,
+    .expect (file "(list (flymake-diagnostics))") ["(nil)"],
+    .chord ["alt"] "x", .wait 300, .type "slender-doctor", .key "Return", .wait 800,
+    .expect report ["✗ diagnostics through flymake: not shown", "Show them"],
+    ctrl "x", .type "o", .key "Tab", .wait 200, .shot "doctor-0-broken", .key "Return",
+    .until_ (file "(flymake-diagnostics)"), .type "g", .wait 800,
+    .expect report ["✓ diagnostics through flymake: shown"],
+    .expect (file "(progn (delete-process (slender-conn-process slender--conn)) 'dead)") ["dead"], .wait 500,
+    .type "g", .wait 800, .shot "doctor-1-dead", .expect report ["✗ running nothing", "Restart the server"],
+    .key "Tab", .key "Return", .until_ (file "(and slender--attached (flymake-diagnostics))"), .type "g", .wait 800,
+    .expect report ["✓ running", "✓ document open on the server"], .shot "doctor-2-well",
+    .type "w", .wait 300, .expect "(current-kill 0)" ["slender 0.", "Emacs ", "✓ running"]]),
   ("help", [.wait 5000, .observe "(with-current-buffer \"fixme.lean\" (mapcar (lambda (d) (plist-get d :code)) slender-diag--items))"]
     ++ gotoLine 4 ++ [ctrl "c", .type "?", .wait 5000, .shot "e0-explain",
     .observe "(with-current-buffer \"*Messages*\" (buffer-substring-no-properties (max (point-min) (- (point-max) 240)) (point-max)))",
@@ -998,7 +1015,7 @@ def desktopEnv (withLean := false) : IO (List String) := do
 def drive (r : Report) (name : String) : IO Unit := do
   let some (_, steps) := scenarios.find? (·.1 == name)
     | r.fail s!"no scenario {name}"
-  let file := if name.startsWith "fix" || name == "help" then "test/fixme.lean"
+  let file := if name.startsWith "fix" || name == "help" || name == "doctor" then "test/fixme.lean"
     else if name == "proof2" || name == "termgoal" || name == "docgoals" then "test/proof.lean"
     else if name == "log" || name == "trace" || name == "watch" then "test/prog.lean"
     else if name == "abort" then "test/slow.lean"
